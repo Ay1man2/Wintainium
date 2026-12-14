@@ -71,11 +71,13 @@ Official builds of Wintainium come only from this repository's [Releases page](h
 To check that a `Wintainium.exe` or portable zip is an official build:
 
 ```powershell
-Get-FileHash .\Wintainium.exe -Algorithm SHA256                # must match Wintainium.exe.sha256 from the release
-gh attestation verify .\Wintainium.exe --repo Ay1man2/Wintainium   # needs the GitHub CLI; confirms this repository's workflow built it
+Get-FileHash .\Wintainium.exe -Algorithm SHA256   # must match Wintainium.exe.sha256 from the release
+gh attestation verify .\Wintainium.exe --repo Ay1man2/Wintainium --signer-workflow Ay1man2/Wintainium/.github/workflows/build.yml
 ```
 
-The second check is the stronger one: it proves the file was built by this repository's GitHub Actions workflow from a tagged commit, not just that it matches a checksum.
+For the portable zip, use its file name in both commands and compare with `Wintainium-<version>-portable.zip.sha256`. The second command needs the [GitHub CLI](https://cli.github.com/), signed in once with `gh auth login`.
+
+The second check is the stronger one: it confirms the file was built by this repository's GitHub Actions release workflow, not just that it matches a checksum.
 
 ## Install
 
