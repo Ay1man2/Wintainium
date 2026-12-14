@@ -66,7 +66,7 @@ A safe way to start is `Wintainium.exe --list` from a terminal, which only reads
 
 ## Official downloads
 
-Official builds of Wintainium come only from this repository's [Releases page](https://github.com/Ay1man2/Wintainium/releases). Forks and builds shared anywhere else are unofficial: they may contain different code, and they aren't supported here. I don't review, build or vouch for them, so if you use one, you do so at your own risk and I'm not responsible for what it does. Like Wintainium itself, they come with no warranty (see [License](#license)).
+Official builds of Wintainium come only from this repository's [Releases page](https://github.com/Ay1man2/Wintainium/releases). Forks and builds shared anywhere else are unofficial: they may contain different code, and they aren't supported here. I don't review, build or vouch for them, so if you use one, you do so at your own risk and I'm not responsible for what it does.
 
 To check that a `Wintainium.exe` or portable zip is an official build:
 
