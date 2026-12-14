@@ -46,7 +46,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 
 ## Contents
 
-[Features](#features) - [Before you run it](#before-you-run-it) - [Install](#install) - [Updating and uninstalling](#updating-and-uninstalling) - [Use](#use) - [Your app list](#your-app-list) - [GitHub token](#github-token-optional) - [Find what you have](#find-what-you-have) - [Notes and limits](#notes-and-limits) - [Tests](#tests) - [Security](#security) - [Contributing](#contributing)
+[Features](#features) - [Before you run it](#before-you-run-it) - [Official downloads](#official-downloads) - [Install](#install) - [Updating and uninstalling](#updating-and-uninstalling) - [Use](#use) - [Your app list](#your-app-list) - [GitHub token](#github-token-optional) - [Find what you have](#find-what-you-have) - [Notes and limits](#notes-and-limits) - [Tests](#tests) - [Security](#security) - [Contributing](#contributing)
 
 ## Before you run it
 
@@ -62,11 +62,22 @@ What it does to keep that reasonable:
 
 A safe way to start is `Wintainium.exe --list` from a terminal, which only reads and prints the status table.
 
-`Wintainium.exe` isn't code-signed, so the first time you open it Windows SmartScreen may say "Windows protected your PC". Click **More info** and then **Run anyway** if you're comfortable, or build it yourself from the source. Each release publishes a `.sha256` file next to `Wintainium.exe` and the portable zip, so you can check your download:
+`Wintainium.exe` isn't code-signed, so the first time you open it Windows SmartScreen may say "Windows protected your PC". Click **More info** and then **Run anyway** if you're comfortable, or build it yourself from the source. Check your download first; see [Official downloads](#official-downloads).
+
+## Official downloads
+
+Official builds of Wintainium come only from this repository's [Releases page](https://github.com/Ay1man2/Wintainium/releases). Forks and builds shared anywhere else are unofficial: they may contain different code, and they aren't supported here.
+
+To check that a `Wintainium.exe` or portable zip is an official build:
 
 ```powershell
-Get-FileHash .\Wintainium.exe -Algorithm SHA256   # compare with Wintainium.exe.sha256 from the release
+Get-FileHash .\Wintainium.exe -Algorithm SHA256   # must match Wintainium.exe.sha256 from the release
+gh attestation verify .\Wintainium.exe --repo Ay1man2/Wintainium --signer-workflow Ay1man2/Wintainium/.github/workflows/build.yml
 ```
+
+For the portable zip, use its file name in both commands and compare with `Wintainium-<version>-portable.zip.sha256`. The second command needs the [GitHub CLI](https://cli.github.com/), signed in once with `gh auth login`.
+
+The second check is the stronger one: it confirms the file was built by this repository's GitHub Actions release workflow, not just that it matches a checksum.
 
 ## Install
 
