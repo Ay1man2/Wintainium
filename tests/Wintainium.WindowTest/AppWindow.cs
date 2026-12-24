@@ -40,8 +40,8 @@ internal sealed class AppWindow : IDisposable
         process = Process.Start(start) ?? throw new StepFailedException($"{exe} did not start");
     }
 
-    /// <summary>Takes a screenshot named after the current step.</summary>
-    public Action<string> OnShot { get; set; } = _ => { };
+    /// <summary>Takes a screenshot named after the current step; false when it is blank.</summary>
+    public Func<string, bool> OnShot { get; set; } = _ => true;
 
     public TimeSpan SinceStart => sinceStart.Elapsed;
 
@@ -51,7 +51,13 @@ internal sealed class AppWindow : IDisposable
     /// <summary>The app names in the list, top to bottom.</summary>
     public IReadOnlyList<string> Apps => [.. Rows().Select(r => Texts(r)[0])];
 
-    public void Shot(string part = "") => OnShot(part);
+    public void Shot(string part = "")
+    {
+        if (!OnShot(part))
+        {
+            throw new StepFailedException("the screenshot is blank");
+        }
+    }
 
     /// <summary>Waits for the main window, makes it fill the screen and keeps it on top.</summary>
     public void WaitForMainWindow()

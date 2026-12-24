@@ -66,7 +66,8 @@ internal static class Native
         keybd_event(VkEscape, 0, KeyUp, UIntPtr.Zero);
     }
 
-    public static void Screenshot(string file)
+    /// <summary>Saves the whole screen. False when the picture is a single colour, so there was no screen to see.</summary>
+    public static bool Screenshot(string file)
     {
         Rectangle screen = System.Windows.Forms.SystemInformation.VirtualScreen;
         using var picture = new Bitmap(screen.Width, screen.Height);
@@ -76,6 +77,17 @@ internal static class Native
         }
 
         picture.Save(file, ImageFormat.Png);
+        var colors = new HashSet<int>();
+        for (int y = 0; y < picture.Height; y += 8)
+        {
+            for (int x = 0; x < picture.Width; x += 8)
+            {
+                colors.Add(picture.GetPixel(x, y).ToArgb());
+            }
+        }
+
+        Console.WriteLine($"      {System.IO.Path.GetFileName(file)}: {picture.Width}x{picture.Height}, {colors.Count} colours sampled");
+        return colors.Count > 1;
     }
 
     private static void MoveTo(System.Windows.Point at)

@@ -34,8 +34,8 @@ foreach ((string name, Action<AppWindow, SampleData> run) in Steps.All)
     {
         // the later steps would start from an unknown window, so stop here
         Console.WriteLine($"FAIL  {name}: {(ex is StepFailedException ? ex.Message : ex)}");
-        app.OnShot("FAILED");
         Console.WriteLine(app.Describe());
+        app.OnShot("FAILED");
         return 1;
     }
 }
