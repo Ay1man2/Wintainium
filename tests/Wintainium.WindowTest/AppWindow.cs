@@ -138,6 +138,10 @@ internal sealed class AppWindow : IDisposable
     public static string? Selected(AutomationElement dialog) => All(dialog, ControlType.ListItem)
         .FirstOrDefault(i => ((SelectionItemPattern)i.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected)?.Current.Name;
 
+    /// <summary>True when a dialog's button can be pressed.</summary>
+    public static bool IsEnabled(AutomationElement dialog, string button) =>
+        All(dialog, ControlType.Button).First(b => b.Current.Name == button).Current.IsEnabled;
+
     /// <summary>Double-clicks a row of a choice with the real mouse.</summary>
     public static void DoubleClickRow(AutomationElement dialog, string row) =>
         Native.DoubleClick(Middle(All(dialog, ControlType.ListItem).First(i => i.Current.Name == row)), TimeSpan.FromMilliseconds(300));
