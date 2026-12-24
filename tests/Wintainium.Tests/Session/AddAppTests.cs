@@ -551,6 +551,14 @@ public sealed class AddAppTests : IDisposable
     }
 
     [Fact]
+    public async Task An_unreachable_site_is_named()
+    {
+        AddApp flow = Failing(new LookupException("raw text", null, "", unreachable: true));
+        AddPlan plan = await flow.PlanAsync(AddApp.ParseSource("https://codeberg.org/o/tool")!);
+        Assert.Equal("Could not read the releases: codeberg.org can't be reached. Check your internet connection, then press Look up again.", plan.Missing());
+    }
+
+    [Fact]
     public async Task No_windows_file_is_said_before_installing()
     {
         latest = Release("v1", "tool-linux.tar.gz", "tool.AppImage");

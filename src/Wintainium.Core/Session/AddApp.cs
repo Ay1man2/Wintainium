@@ -157,6 +157,11 @@ public sealed partial class AddApp
                 : "there is no release at that link (404).";
         }
 
+        if (ex is LookupException { Unreachable: true })
+        {
+            return $"{ReleaseSources.SiteName(app)} can't be reached. Check your internet connection, then press Look up again.";
+        }
+
         return LookupStatus.For(ex, app) switch
         {
             Statuses.TokenRejected => $"GitHub rejected the saved token (expired or deleted). {LookupNotes.TokenHint}",

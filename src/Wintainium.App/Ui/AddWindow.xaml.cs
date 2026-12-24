@@ -24,6 +24,9 @@ public partial class AddWindow : BoxWindow
 {
     private const int StepLines = 5;
 
+    /// <summary>About the height with every field open; the window grows down to it.</summary>
+    private const double FullHeight = 600;
+
     private readonly AddApp add;
     private readonly WindowLog log;
     private readonly ObservableCollection<LogLine> steps = [];
@@ -39,6 +42,7 @@ public partial class AddWindow : BoxWindow
     {
         InitializeComponent();
         Over(owner);
+        LeaveRoomBelow(owner);
         this.log = log;
         add = session.AddApp(new WindowPrompts(this, log), shell, threats, new StepLog(this));
         Steps.ItemsSource = steps;
@@ -54,6 +58,21 @@ public partial class AddWindow : BoxWindow
         var w = new AddWindow(owner, session, log, shell, threats);
         w.ShowDialog();
         return w.added;
+    }
+
+    /// <summary>
+    /// The window starts small and grows down as the summary and fields appear, so it opens where its
+    /// full height is centred on the main window, and never above that window's top.
+    /// </summary>
+    private void LeaveRoomBelow(Window owner)
+    {
+        DpiScale dpi = VisualTreeHelper.GetDpi(owner);
+        Point corner = owner.PointToScreen(default);
+        double ownerTop = corner.Y / dpi.DpiScaleY;
+        double lowest = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - FullHeight;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = (corner.X / dpi.DpiScaleX) + ((owner.ActualWidth - Width) / 2);
+        Top = Math.Max(Math.Min(ownerTop, Math.Max(lowest, 0)), Math.Min(lowest, ownerTop + ((owner.ActualHeight - FullHeight) / 2)));
     }
 
     // ---- the link ----
