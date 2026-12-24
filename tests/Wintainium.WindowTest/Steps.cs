@@ -69,7 +69,7 @@ internal static class Steps
         app.Press(app.Dialog($"How do you want to update {SampleData.Updatable}?"), "zip install");
         AutomationElement which = app.Dialog("Which file?");
         app.Shot("which-file");
-        IReadOnlyList<string> choices = app.Buttons(which);
+        IReadOnlyList<string> choices = AppWindow.Buttons(which);
         True(choices.SequenceEqual([SampleData.WindowsFile + "  (suggested)", SampleData.OtherFile, "Cancel"]), $"\"Which file?\" has the buttons {string.Join(" | ", choices)}");
         app.Answer(which, "Cancel");
         app.WaitUntilReady();

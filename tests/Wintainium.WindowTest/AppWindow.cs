@@ -113,7 +113,7 @@ internal sealed class AppWindow : IDisposable
         Press(Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)));
 
     /// <summary>The texts of the buttons inside a dialog, top to bottom, without those of its title bar.</summary>
-    public IReadOnlyList<string> Buttons(AutomationElement dialog) =>
+    public static IReadOnlyList<string> Buttons(AutomationElement dialog) =>
         [.. All(dialog, ControlType.Button).Where(b => b.Current.FrameworkId == "WPF").Select(b => b.Current.Name)];
 
     public void WaitForNoDialog() => WaitFor("the dialog to close", () => !OtherWindows(titled: true).Any());
