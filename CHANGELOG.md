@@ -8,6 +8,7 @@
 ### Changed
 - Choosing how to update, which file to download and which program is the main one no longer needs a number typed: click one, then **Confirm**. A click only selects, so nothing starts by mistake. The suggested or first choice is already selected, so Confirm or Enter takes it right away; when no file is suggested, Confirm stays off until one is picked. The arrow keys work too, long lists scroll, and Cancel, Esc or closing the box cancels.
 - "Which file?" suggests a file only when it clearly fits your PC better than the others. When several fit equally well, such as one file per screen shape, or an installer and a zip of the same version, nothing is selected and you pick the one you want.
+- Every question box has the same size, frame and button bar now, instead of a thin strip for Yes / No and a larger box for a choice. Only a long list makes a box taller.
 - The grey text above a question shows only what belongs to that action, not messages from an earlier check.
 - The app list appears as soon as Wintainium opens, filled in from the last check, instead of staying empty until every release source has answered. Rows still being checked are dimmed with "..." after their status (or say "checking..." when there is no earlier answer) and change in place as answers come in, while the line under the title counts down. The list is sorted once, at the end, and the selected app and scroll position are kept. Refresh and Re-check all work the same way.
 
