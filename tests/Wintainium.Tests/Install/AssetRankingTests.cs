@@ -60,6 +60,9 @@ public sealed class AssetRankingTests
     private static IReadOnlyList<string> Order(string[] names, Architecture os) =>
         [.. AssetRanking.Order([.. names.Select(n => new ReleaseAsset(n, "https://dl.example/" + n))], os).Select(a => a.Name)];
 
+    private static string? Suggested(string[] names) =>
+        AssetRanking.Suggested([.. names.Select(n => new ReleaseAsset(n, "https://dl.example/" + n))], Architecture.X64)?.Name;
+
     [Fact(DisplayName = "xemu: the Windows x86_64 zip comes first on an x64 PC")]
     public void Xemu_x64_zip_first()
     {
@@ -132,7 +135,7 @@ public sealed class AssetRankingTests
     public void Ties_keep_order() =>
         Assert.Equal(["b.zip", "a.zip", "c.exe"], Order(["b.zip", "a.zip", "c.exe"], Architecture.X64));
 
-    [Theory(DisplayName = "suggested only for a likely match: '<name>'")]
+    [Theory(DisplayName = "a likely match for this PC: '<name>'")]
     [InlineData("xemu-0.8.139-windows-x86_64.zip", true)]
     [InlineData("tool.zip", true)]
     [InlineData("xemu-0.8.139-windows-arm64.zip", false)]
@@ -140,6 +143,45 @@ public sealed class AssetRankingTests
     [InlineData("xemu-0.8.139-x86_64.AppImage", false)]
     public void Likely_match(string name, bool likely) =>
         Assert.Equal(likely, AssetRanking.IsLikelyMatch(name, Architecture.X64));
+
+    [Theory(DisplayName = "a clear winner is suggested")]
+    [InlineData("tool-x64.zip", "tool-arm64.zip", "tool-x86.zip", "tool-x64.zip")]
+    [InlineData("tool-windows.zip", "tool.zip", "tool-windows.zip", "tool-windows-symbols.zip")]
+    [InlineData("mod-1.2.zip", "mod-1.2.zip", "mod-1.2-src.zip", "mod-1.2.zip.sha256")]
+    public void Clear_winner_is_suggested(string best, params string[] names) =>
+        Assert.Equal(best, Suggested(names));
+
+    [Theory(DisplayName = "files that tie for best are not suggested")]
+    [InlineData("mod-16x10.zip", "mod-21x9.zip", "mod-32x9.zip")] // screen shapes
+    [InlineData("tool-x64-setup.exe", "tool-x64.zip", "tool-arm64.zip")] // installer or zip of one build
+    [InlineData("tool-linux.tar.gz", "tool-win-x64-full.7z", "tool-win-x64-lite.7z")] // a lower file between them
+    [InlineData("tool-linux.tar.gz", "tool-macos.dmg")] // nothing for Windows
+    public void Tie_is_not_suggested(params string[] names) =>
+        Assert.Null(Suggested(names));
+
+    [Fact(DisplayName = "real release lists still get a suggestion")]
+    public void Real_lists_keep_their_suggestion()
+    {
+        Assert.Equal("xemu-0.8.139-windows-x86_64.zip", Suggested(Xemu));
+        Assert.Equal("duckstation-windows-x64-release.zip", Suggested(DuckStation));
+        Assert.Equal("pcsx2-v2.2.0-windows-x64-Qt.7z", Suggested(Pcsx2));
+        Assert.Equal("cemu-2.6-windows-x64.zip", Suggested(Cemu));
+        Assert.Null(Suggested([]));
+    }
+
+    [Fact(DisplayName = "Which file? with a tie for best selects nothing and keeps the release's order")]
+    public void Picker_with_a_tie_selects_nothing()
+    {
+        AppRow row = Row(
+            new ReleaseAsset("mod-1.2-src.zip", "https://dl.example/src"),
+            new ReleaseAsset("mod-1.2-21x9.zip", "https://dl.example/21"),
+            new ReleaseAsset("mod-1.2-16x10.zip", "https://dl.example/16"));
+        var prompts = new FakePrompts();
+        prompts.Choices.Enqueue(1);
+        Assert.Equal("https://dl.example/16", AssetPicker.Select(row, prompts)!.Url);
+        Assert.Equal("Which file?: mod-1.2-21x9.zip | mod-1.2-16x10.zip | mod-1.2-src.zip", prompts.Asked[0]);
+        Assert.Null(Assert.Single(prompts.EnterPicks));
+    }
 
     [Fact(DisplayName = "Which file? lists the best file first, marks it, and selects it")]
     public void Picker_offers_best_first()
