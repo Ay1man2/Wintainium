@@ -54,6 +54,20 @@ public class ReleaseCacheTests
         Assert.Equal("", cache.Get("B")!.Release.Notes);
     }
 
+    [Fact(DisplayName = "X-29: the digest is kept in the cache and left out when there is none")]
+    public void Digest_round_trips_and_is_optional()
+    {
+        using var dir = new TempDir();
+        string path = dir.File(DataFolder.CacheFileName);
+        ReleaseCache cache = ReleaseCache.Load(path);
+        ReleaseAsset with = new("a.zip", "https://a/a.zip", "sha256:" + new string('a', 64));
+        ReleaseAsset without = new("b.zip", "https://a/b.zip");
+        cache.Set("A", new ReleaseInfo { Tag = "1", Assets = [with, without] }, DateTime.UtcNow);
+        cache.Save();
+        Assert.Equal([with, without], ReleaseCache.Load(path).Get("A")!.Release.Assets);
+        Assert.Single(File.ReadAllText(path).Split("\"digest\"").Skip(1));
+    }
+
     [Fact]
     public void Cutting_notes_does_not_split_an_emoji()
     {

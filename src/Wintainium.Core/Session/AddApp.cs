@@ -285,6 +285,14 @@ public sealed partial class AddApp
         }
 
         var pickEntry = new AppEntry { Name = def.Name, Asset = WindowsFiles };
+        if (def.Source == "github")
+        {
+            // so the release can be looked up again when a file was replaced meanwhile (X-29)
+            pickEntry.Source = def.Source;
+            pickEntry.Repo = def.Repo;
+            pickEntry.Prerelease = def.Prerelease;
+        }
+
         var pick = new AppRow
         {
             Entry = pickEntry,
@@ -384,7 +392,17 @@ public sealed partial class AddApp
         await ctx.Delay(TimeSpan.FromSeconds(2), cancel).ConfigureAwait(false);
         if (!File.Exists(main))
         {
-            await QuarantineHelp.ShowAsync(latest.Assets, Path.GetFileName(main), ctx, updater.Downloader, cancel).ConfigureAwait(false);
+            // GitHub's SHA-256 is of the downloaded file, so it only fits when that file is the program itself
+            string name = Path.GetFileName(main);
+            ReleaseAsset? asset = name == Path.GetFileName(file) ? latest.Assets.FirstOrDefault(a => a.Name == name) : null;
+            await QuarantineHelp.ShowAsync(
+                latest.Assets,
+                name,
+                ctx,
+                updater.Downloader,
+                asset?.Digest ?? "",
+                asset is null ? null : c => updater.CurrentDigestAsync(pickEntry, asset, c),
+                cancel).ConfigureAwait(false);
             log.Write($"  Not adding {def.Name}.", LogColor.Red);
             return false;
         }

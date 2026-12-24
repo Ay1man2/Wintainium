@@ -248,6 +248,29 @@ public sealed class AddAppTests : IDisposable
         Assert.Equal(rig.Dir.File("Apps/Sum/sum.exe"), Saved().Exe);
     }
 
+    [Theory(DisplayName = "X-29: a file replaced while a question was open is checked against GitHub's current SHA-256")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Install_now_asks_again_on_a_mismatch(bool replaced)
+    {
+        latest = Release("v1.4.2", "Setup-1.4.2.exe");
+        ReleaseAsset asset = latest.Assets[0];
+        using HttpResponseMessage resp = await rig.Client.GetAsync(asset.Url);
+        string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(await resp.Content.ReadAsByteArrayAsync()));
+        latest = latest with { Assets = [asset with { Digest = "sha256:" + new string('0', 64) }] };
+        ReleaseInfo now = replaced ? latest with { Assets = [asset with { Digest = "sha256:" + hash }] } : latest;
+        AppEntry? asked = null;
+        var updater = new Updater(rig.Ctx, list, (e, _) =>
+        {
+            asked = e;
+            return Task.FromResult<ReleaseInfo?>(now);
+        });
+        Answers("o/tool", "Tool", "", rig.Dir.File("Here"));
+        AppEntry? added = await new AddApp(rig.Ctx, updater, list, rig.Dir.File("Apps"), (_, _) => Task.FromResult<ReleaseInfo?>(latest)).RunAsync();
+        Assert.Equal(replaced, added is not null);
+        Assert.Equal(("github", "o/tool"), (asked!.Source, asked.Repo));
+    }
+
     [Fact]
     public async Task Install_now_copies_a_non_archive()
     {

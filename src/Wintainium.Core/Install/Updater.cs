@@ -11,10 +11,13 @@ public sealed class Updater
     private readonly InstallContext ctx;
     private readonly AppList? list;
     private readonly Downloader downloader;
+    private readonly Func<AppEntry, CancellationToken, Task<ReleaseInfo?>>? latestRelease;
 
     /// <param name="list">The app list, so mods can record the release now installed.</param>
-    public Updater(InstallContext ctx, AppList? list)
+    /// <param name="latestRelease">Looks an app's release up without the cache; null when the rows are always fresh.</param>
+    public Updater(InstallContext ctx, AppList? list, Func<AppEntry, CancellationToken, Task<ReleaseInfo?>>? latestRelease = null)
     {
+        this.latestRelease = latestRelease;
         this.ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
         this.list = list;
         downloader = new Downloader(ctx);
@@ -190,7 +193,7 @@ public sealed class Updater
         DownloadOutcome got = await downloader.SaveAsync(asset.Url, file, Path.GetFileName(file), cancel).ConfigureAwait(false);
         if (got == DownloadOutcome.Removed)
         {
-            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, cancel).ConfigureAwait(false);
+            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
             return null;
         }
 
@@ -199,10 +202,10 @@ public sealed class Updater
             return null;
         }
 
-        ChecksumOutcome check = await Checksums.VerifyAsync(row.Assets, asset.Name, file, ctx, downloader, cancel).ConfigureAwait(false);
+        ChecksumOutcome check = await Checksums.VerifyAsync(row.Assets, asset.Name, file, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
         if (check == ChecksumOutcome.Removed)
         {
-            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, cancel).ConfigureAwait(false);
+            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
             return null;
         }
 
@@ -213,6 +216,26 @@ public sealed class Updater
         }
 
         return file;
+    }
+
+    /// <summary>GitHub's SHA-256 of the file as it is now, or "" when it can't be asked.</summary>
+    internal async Task<string> CurrentDigestAsync(AppEntry app, ReleaseAsset asset, CancellationToken cancel)
+    {
+        if (latestRelease is null)
+        {
+            return asset.Digest;
+        }
+
+        try
+        {
+            ReleaseInfo? now = await latestRelease(app, cancel).ConfigureAwait(false);
+            return now?.Assets.FirstOrDefault(a => a.Url == asset.Url)?.Digest ?? "";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancel.IsCancellationRequested)
+        {
+            // as in ReleaseLookup, any failure only means no newer answer: the mismatch stands
+            return "";
+        }
     }
 
     /// <summary>Records the release now installed, for apps tracked by release tag (mods, data packs).</summary>
