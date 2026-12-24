@@ -30,6 +30,34 @@ public class ReleaseSourcesTests
         Assert.Contains("application/vnd.github+json", req.Headers.Accept.ToString(), StringComparison.Ordinal);
     }
 
+    [Theory(DisplayName = "X-29: GitHub's digest is read for every kind of GitHub lookup")]
+    [InlineData("""{ "source": "github", "repo": "o/d" }""", "releases/latest", false)]
+    [InlineData("""{ "source": "github", "repo": "o/d", "tag": "nightly" }""", "releases/tags/nightly", false)]
+    [InlineData("""{ "source": "github", "repo": "o/d", "prerelease": true }""", "releases?per_page=10", true)]
+    public async Task GitHub_digest_is_read(string app, string path, bool list)
+    {
+        const string release = """
+            { "tag_name": "v1", "assets": [ { "name": "a.zip", "browser_download_url": "https://x/a.zip", "digest": "sha256:ab" },
+                                            { "name": "old.zip", "browser_download_url": "https://x/old.zip", "digest": null },
+                                            { "name": "older.zip", "browser_download_url": "https://x/older.zip" } ] }
+            """;
+        var http = new FakeHttp().OnJson("https://api.github.com/repos/o/d/" + path, list ? $"[{release}]" : release);
+        using HttpClient client = http.Client();
+        ReleaseInfo r = (await new ReleaseSources(client).GetLatestAsync(App(app)))!;
+        Assert.Equal(["sha256:ab", "", ""], r.Assets.Select(a => a.Digest));
+    }
+
+    [Fact(DisplayName = "X-29: only GitHub's digest is used")]
+    public async Task Gitea_digest_is_ignored()
+    {
+        const string api = "https://git.example/api/v1/repos/x/fj/releases/latest";
+        var http = new FakeHttp().OnJson(api,
+            """{ "tag_name": "v3.0", "assets": [ { "name": "a.zip", "browser_download_url": "https://x/a.zip", "digest": "sha256:ab" } ] }""");
+        using HttpClient client = http.Client();
+        ReleaseInfo r = (await new ReleaseSources(client).GetLatestAsync(App($$"""{ "source": "gitea", "api": "{{api}}" }""")))!;
+        Assert.Equal("", Assert.Single(r.Assets).Digest);
+    }
+
     [Fact]
     public async Task GitHub_rolling_tag_uses_the_newest_asset_date()
     {
