@@ -3,7 +3,7 @@
 ## v0.5.0 - unreleased
 
 ### Added
-- **Update** button on every row marked UPDATE. One click updates the app by its first method ("Update via"); the other methods are still in the right-click menu. A zip update starts without the "Continue?" question, and the app folder is still backed up first. Installers and EmuDeck updates still ask before anything runs.
+- The **UPDATE** label in the Status column is now a button. One click on it updates the app by its first method ("Update via"); the other methods are still in the right-click menu. A zip update starts without the "Continue?" question, and the app folder is still backed up first. Installers and EmuDeck updates still ask before anything runs.
 - A progress bar with the download's size, and a **Cancel** button, at the bottom of the window while an update runs. Cancelling leaves the app as it was. Once the backup starts, Cancel is off until the new files are in place, so Cancel never leaves an app half updated.
 - Integrity check for more downloads: when a GitHub release has no checksum file, the download is now checked against the SHA-256 GitHub itself lists for the file, and deleted when it doesn't match. If the file may have been replaced since the last check (nightly builds), GitHub is asked again before a download is refused. A checksum file the project publishes is still used first. Files GitHub lists no SHA-256 for, and other sites, work as before. This catches damaged or altered downloads, not a bad release.
 

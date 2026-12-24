@@ -150,14 +150,24 @@
         <DataGridTemplateColumn Header="Status" Width="140" SortMemberPath="Status">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <Border x:Name="pill" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left" Background="#313244">
-                <TextBlock x:Name="pt" Text="{Binding StatusText}" FontSize="12" Foreground="#A6ADC8"/>
-              </Border>
+              <Grid HorizontalAlignment="Left">
+                <Border x:Name="pill" CornerRadius="10" Padding="10,2" Background="#313244">
+                  <TextBlock x:Name="pt" Text="{Binding StatusText}" FontSize="12" Foreground="#A6ADC8"/>
+                </Border>
+                <Button x:Name="go" Style="{StaticResource PillButton}" Visibility="Collapsed"
+                        IsEnabled="{Binding IsEnabled, ElementName=BtnUpdate}"
+                        AutomationProperties.Name="{Binding App, StringFormat='Update {0}'}"
+                        PreviewMouseLeftButtonDown="RowUpdate_PreviewMouseLeftButtonDown" Click="RowUpdate_Click">
+                  <Button.ToolTip>
+                    <ToolTip Content="{Binding Via}" ContentStringFormat="Click to update ({0})"/>
+                  </Button.ToolTip>
+                  <TextBlock Text="{Binding StatusText}"/>
+                </Button>
+              </Grid>
               <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Status}" Value="UPDATE">
-                  <Setter TargetName="pill" Property="Background" Value="#F9E2AF"/>
-                  <Setter TargetName="pt" Property="Foreground" Value="#1E1E2E"/>
-                  <Setter TargetName="pt" Property="FontWeight" Value="SemiBold"/>
+                  <Setter TargetName="pill" Property="Visibility" Value="Collapsed"/>
+                  <Setter TargetName="go" Property="Visibility" Value="Visible"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="up to date">
                   <Setter TargetName="pill" Property="Background" Value="#26352B"/>
@@ -186,6 +196,8 @@
                 <DataTrigger Binding="{Binding Checking}" Value="True">
                   <Setter TargetName="pill" Property="Opacity" Value="0.6"/>
                   <Setter TargetName="pill" Property="ToolTip" Value="From the last check. Looking for a newer release now..."/>
+                  <Setter TargetName="go" Property="Opacity" Value="0.6"/>
+                  <Setter TargetName="go" Property="ToolTip" Value="From the last check. Looking for a newer release now..."/>
                 </DataTrigger>
               </DataTemplate.Triggers>
             </DataTemplate>
@@ -202,23 +214,6 @@
         </DataGridTextColumn>
         <DataGridTextColumn Header="Released" Binding="{Binding Released}" Width="100"/>
         <DataGridTextColumn Header="Update via" Binding="{Binding Via}" Width="110"/>
-        <DataGridTemplateColumn Width="100" CanUserSort="False" CanUserResize="False">
-          <DataGridTemplateColumn.CellTemplate>
-            <DataTemplate>
-              <Button x:Name="go" Content="Update" Style="{StaticResource Primary}" Padding="12,3" Margin="0"
-                      HorizontalAlignment="Left" Visibility="Collapsed" Focusable="False"
-                      IsEnabled="{Binding IsEnabled, ElementName=BtnUpdate}"
-                      AutomationProperties.Name="{Binding App, StringFormat='Update {0}'}"
-                      ToolTip="{Binding Via, StringFormat='Update now ({0})'}"
-                      PreviewMouseLeftButtonDown="RowUpdate_PreviewMouseLeftButtonDown" Click="RowUpdate_Click"/>
-              <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Status}" Value="UPDATE">
-                  <Setter TargetName="go" Property="Visibility" Value="Visible"/>
-                </DataTrigger>
-              </DataTemplate.Triggers>
-            </DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
       </DataGrid.Columns>
     </DataGrid>
 

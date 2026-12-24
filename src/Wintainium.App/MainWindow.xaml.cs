@@ -332,7 +332,7 @@ public partial class MainWindow : Window
         updating?.Cancel();
     }
 
-    /// <summary>The Update button of a row: starts at once, with the app's first method.</summary>
+    /// <summary>The UPDATE status of a row, which is a button: starts at once, with the app's first method.</summary>
     private async void RowUpdate_Click(object sender, RoutedEventArgs e)
     {
         if (busy || (sender as FrameworkElement)?.DataContext is not AppRow { Status: Statuses.Update } r)
