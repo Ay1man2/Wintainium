@@ -1,9 +1,8 @@
 <ui:BoxWindow x:Class="Wintainium.App.Ui.PromptDialog"
               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-              xmlns:ui="clr-namespace:Wintainium.App.Ui"
-              VerticalContentAlignment="Center">
-  <TextBox x:Name="Input" Style="{StaticResource BoxInput}" VerticalAlignment="Top" Margin="0,12,0,0"/>
+              xmlns:ui="clr-namespace:Wintainium.App.Ui">
+  <TextBox x:Name="Input" Style="{StaticResource BoxInput}"/>
   <ui:BoxWindow.Buttons>
     <StackPanel Orientation="Horizontal">
       <Button x:Name="B1" Style="{StaticResource BoxPrimary}" Click="B1_Click"/>

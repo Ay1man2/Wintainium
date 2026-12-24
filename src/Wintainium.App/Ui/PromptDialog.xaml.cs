@@ -18,7 +18,12 @@ public partial class PromptDialog : BoxWindow
         Over(owner);
         this.textMode = textMode;
         Context = context;
-        Question = question.Trim();
+
+        // of a long text only the last line asks something: it stays visible while the rest scrolls
+        question = question.Trim();
+        int lastLine = question.LastIndexOf('\n') + 1;
+        Details = question[..lastLine].TrimEnd();
+        Question = question[lastLine..];
         if (textMode)
         {
             B1.Content = "OK";
@@ -29,8 +34,7 @@ public partial class PromptDialog : BoxWindow
         }
         else
         {
-            Input.Visibility = Visibility.Collapsed;
-            ShowMark = true;
+            Content = null; // no text box
             B1.Content = "Yes";
             B1.IsDefault = yesIsDefault;
             B2.Content = "No";

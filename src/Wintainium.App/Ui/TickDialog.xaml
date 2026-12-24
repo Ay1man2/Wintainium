@@ -2,12 +2,13 @@
               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
               xmlns:ui="clr-namespace:Wintainium.App.Ui">
-  <ScrollViewer MaxHeight="340" VerticalAlignment="Top" Margin="0,12,0,0" Focusable="False" VerticalScrollBarVisibility="Auto">
+  <!-- the last row brings its own gap -->
+  <ScrollViewer MaxHeight="340" VerticalAlignment="Top" Margin="0,0,0,-8" Focusable="False" VerticalScrollBarVisibility="Auto">
     <StackPanel x:Name="Choices"/>
   </ScrollViewer>
   <ui:BoxWindow.Buttons>
     <StackPanel Orientation="Horizontal">
-      <Button x:Name="AllButton" Style="{StaticResource BoxButton}" Margin="0,0,16,0" Click="All_Click"/>
+      <Button x:Name="AllButton" Style="{StaticResource BoxButton}" Margin="0,0,12,0" Click="All_Click"/>
       <Button x:Name="ConfirmButton" Style="{StaticResource BoxPrimary}" Content="Confirm" IsDefault="True" Click="Confirm_Click"/>
       <Button x:Name="CancelButton" Style="{StaticResource BoxButton}" Content="Cancel" IsCancel="True"/>
     </StackPanel>
