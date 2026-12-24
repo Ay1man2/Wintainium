@@ -1,0 +1,12 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The font of every window (Fonts/, SIL Open Font License); Segoe UI fills in letters it lacks. -->
+  <FontFamily x:Key="UiFont">pack://application:,,,/Fonts/#Montserrat, Segoe UI</FontFamily>
+  <!-- menus and tooltips don't take the font from their window -->
+  <Style TargetType="ContextMenu">
+    <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+  </Style>
+  <Style TargetType="ToolTip">
+    <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+  </Style>
+</ResourceDictionary>

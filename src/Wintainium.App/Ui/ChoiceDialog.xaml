@@ -1,0 +1,13 @@
+<ui:BoxWindow x:Class="Wintainium.App.Ui.ChoiceDialog"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:ui="clr-namespace:Wintainium.App.Ui">
+  <ListBox x:Name="Choices" Style="{StaticResource BoxList}" VerticalAlignment="Top"
+           SelectionChanged="Choices_SelectionChanged"/>
+  <ui:BoxWindow.Buttons>
+    <StackPanel Orientation="Horizontal">
+      <Button x:Name="ConfirmButton" Style="{StaticResource BoxPrimary}" Content="Confirm" IsDefault="True" IsEnabled="False" Click="Confirm_Click"/>
+      <Button x:Name="CancelButton" Style="{StaticResource BoxButton}" Content="Cancel" IsCancel="True"/>
+    </StackPanel>
+  </ui:BoxWindow.Buttons>
+</ui:BoxWindow>

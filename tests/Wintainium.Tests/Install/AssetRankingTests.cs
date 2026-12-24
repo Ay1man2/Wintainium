@@ -141,7 +141,7 @@ public sealed class AssetRankingTests
     public void Likely_match(string name, bool likely) =>
         Assert.Equal(likely, AssetRanking.IsLikelyMatch(name, Architecture.X64));
 
-    [Fact(DisplayName = "Which file? lists the best file first, marks it, and Enter takes it")]
+    [Fact(DisplayName = "Which file? lists the best file first, marks it, and selects it")]
     public void Picker_offers_best_first()
     {
         // names whose order doesn't depend on the test machine's architecture
@@ -150,16 +150,16 @@ public sealed class AssetRankingTests
             new ReleaseAsset("tool-1.2-linux.tar.gz", "https://dl.example/tar"),
             new ReleaseAsset("tool-1.2-windows.zip", "https://dl.example/win"));
         var prompts = new FakePrompts();
-        prompts.Choices.Enqueue(0); // Enter = 1
+        prompts.Choices.Enqueue(0);
         ReleaseAsset? got = AssetPicker.Select(row, prompts, out bool cancelled);
         Assert.False(cancelled);
         Assert.Equal("tool-1.2-windows.zip", got!.Name);
         Assert.Equal("Which file?: tool-1.2-windows.zip  (suggested) | tool-1.2-windows-pdb.zip | tool-1.2-linux.tar.gz", prompts.Asked[0]);
-        Assert.Equal(AssetPicker.SuggestedPrompt, prompts.Prompts[0]);
+        Assert.Equal(0, Assert.Single(prompts.EnterPicks));
     }
 
-    [Fact(DisplayName = "Which file? without a suggested file keeps Enter = cancel")]
-    public void Picker_without_suggestion_keeps_enter_cancel()
+    [Fact(DisplayName = "Which file? without a suggested file selects nothing")]
+    public void Picker_without_suggestion_selects_nothing()
     {
         AppRow row = Row(
             new ReleaseAsset("tool-1.2-linux.tar.gz", "https://dl.example/tar"),
@@ -168,11 +168,11 @@ public sealed class AssetRankingTests
         Assert.Null(AssetPicker.Select(row, prompts, out bool cancelled));
         Assert.True(cancelled);
         Assert.DoesNotContain(AssetPicker.SuggestedMark, prompts.Asked[0], StringComparison.Ordinal);
-        Assert.Equal(AssetPicker.ChoicePrompt, prompts.Prompts[0]);
+        Assert.Null(Assert.Single(prompts.EnterPicks));
     }
 
-    [Fact(DisplayName = "Which file? picks the file shown at that number, not the release's order")]
-    public void Picker_maps_number_to_shown_file()
+    [Fact(DisplayName = "Which file? picks the file on the chosen row, not the release's order")]
+    public void Picker_maps_the_row_to_the_shown_file()
     {
         AppRow row = Row(
             new ReleaseAsset("tool-1.2-windows-pdb.zip", "https://dl.example/pdb"),
@@ -181,33 +181,6 @@ public sealed class AssetRankingTests
         prompts.Choices.Enqueue(1);
         Assert.Equal("https://dl.example/pdb", AssetPicker.Select(row, prompts)!.Url);
     }
-
-    [Theory(DisplayName = "Which file? with a suggested file, answer '<answer>'")]
-    [InlineData("", 0)]
-    [InlineData("  ", 0)]
-    [InlineData("2", 1)]
-    [InlineData("3", 2)]
-    [InlineData("x", null)]
-    [InlineData("n", null)]
-    [InlineData("cancel", null)]
-    [InlineData("9", null)]
-    [InlineData("0", null)]
-    [InlineData("-1", null)]
-    [InlineData("1x", null)]
-    public void Picker_answers_with_suggestion(string answer, int? index) =>
-        Assert.Equal(index, Wintainium.Core.Session.ChoiceAnswer.Parse(answer, 3, AssetPicker.SuggestedPrompt));
-
-    [Theory(DisplayName = "Which file? without a suggested file, answer '<answer>'")]
-    [InlineData("", null)]
-    [InlineData("2", 1)]
-    [InlineData("n", null)]
-    [InlineData("9", null)]
-    public void Picker_answers_without_suggestion(string answer, int? index) =>
-        Assert.Equal(index, Wintainium.Core.Session.ChoiceAnswer.Parse(answer, 3, AssetPicker.ChoicePrompt));
-
-    [Fact(DisplayName = "closing the Which file? dialog cancels")]
-    public void Closing_cancels() =>
-        Assert.Null(Wintainium.Core.Session.ChoiceAnswer.Parse(null, 3, AssetPicker.SuggestedPrompt));
 
     private static AppRow Row(params ReleaseAsset[] assets) => new()
     {

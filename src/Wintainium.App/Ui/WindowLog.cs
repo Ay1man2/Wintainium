@@ -53,13 +53,15 @@ public sealed class WindowLog : ILog
     /// <summary>Sets the status bar ("Ready" or a busy label).</summary>
     public void SetStatus(string text) => Progress(text);
 
+    /// <summary>An action starts: its questions show only lines written from here on, not those of an earlier check.</summary>
+    internal void StartPromptContext() => promptContext.Clear();
+
     /// <summary>
-    /// The last 12 lines written since the previous question (or more, so a long numbered list
-    /// shows whole), then forgets them (Show-Prompt).
+    /// The last 12 lines written since the previous question, then forgets them (Show-Prompt).
     /// </summary>
-    internal string TakePromptContext(int atLeast = ContextLines)
+    internal string TakePromptContext()
     {
-        string ctx = string.Join("\n", promptContext.TakeLast(Math.Max(ContextLines, atLeast)));
+        string ctx = string.Join("\n", promptContext.TakeLast(ContextLines));
         promptContext.Clear();
         return ctx;
     }

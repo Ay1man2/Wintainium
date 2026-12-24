@@ -43,13 +43,20 @@ internal static class Native
     /// <summary>Keeps the window above everything else on the desktop, so mouse clicks land on it.</summary>
     public static void KeepOnTop(IntPtr window) => SetWindowPos(window, -1, 0, 0, 0, 0, 0x0001 | 0x0002); // no size, no move
 
-    public static void DoubleClick(System.Windows.Point at)
+    public static void DoubleClick(System.Windows.Point at) => DoubleClick(at, TimeSpan.Zero);
+
+    /// <summary>A double-click with a pause between its two clicks, as a hand makes it.</summary>
+    public static void DoubleClick(System.Windows.Point at, TimeSpan pause)
     {
         MoveTo(at);
         for (int i = 0; i < 2; i++)
         {
             mouse_event(LeftDown, 0, 0, 0, UIntPtr.Zero);
             mouse_event(LeftUp, 0, 0, 0, UIntPtr.Zero);
+            if (i == 0 && pause > TimeSpan.Zero)
+            {
+                Thread.Sleep(pause);
+            }
         }
     }
 

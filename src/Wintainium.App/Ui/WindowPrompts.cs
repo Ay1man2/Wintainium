@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.Windows;
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
-using Wintainium.Core.Session;
 
 namespace Wintainium.App.Ui;
 
@@ -25,18 +23,17 @@ public sealed class WindowPrompts : IUserPrompts
 
     public string? Ask(string question) => OnUi(() => PromptDialog.AskText(owner, log.TakePromptContext(), question));
 
-    /// <summary>The title and numbered items go to the log (and so into the dialog's context), then the number is asked.</summary>
-    public int? Choose(string title, IReadOnlyList<string> items, string prompt)
+    /// <summary>One row per item, then Confirm. The answer goes to the log, so it can be read back later.</summary>
+    public int? Choose(string title, IReadOnlyList<string> items, int? enterPicks)
     {
         ArgumentNullException.ThrowIfNull(items);
-        log.Write("  " + title);
-        for (int i = 0; i < items.Count; i++)
+        int? pick = OnUi(() => ChoiceDialog.Ask(owner, log.TakePromptContext(), title, items, enterPicks));
+        if (pick is int i)
         {
-            log.Write(string.Format(CultureInfo.InvariantCulture, "   {0,2}  {1}", i + 1, items[i]));
+            log.Write($"  {title} {items[i]}");
         }
 
-        string? answer = OnUi(() => PromptDialog.AskText(owner, log.TakePromptContext(items.Count + 1), prompt));
-        return ChoiceAnswer.Parse(answer, items.Count, prompt);
+        return pick;
     }
 
     private T OnUi<T>(Func<T> ask) => owner.Dispatcher.CheckAccess() ? ask() : owner.Dispatcher.Invoke(ask);
