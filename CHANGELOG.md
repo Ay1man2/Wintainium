@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.0 - unreleased
+
+### Added
+- Integrity check for more downloads: when a GitHub release has no checksum file, the download is now checked against the SHA-256 GitHub itself lists for the file, and deleted when it doesn't match. If the file may have been replaced since the last check (nightly builds), GitHub is asked again before a download is refused. A checksum file the project publishes is still used first. Files GitHub lists no SHA-256 for, and other sites, work as before. This catches damaged or altered downloads, not a bad release.
+
 ## v0.4.1 - 2026-11-30
 
 ### Added

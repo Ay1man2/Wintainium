@@ -14,7 +14,20 @@ public static partial class QuarantineHelp
     public const string VirusTotalBase = "https://www.virustotal.com/gui/file/";
     public const string FalsePositiveForm = "https://www.microsoft.com/en-us/wdsi/filesubmission";
 
-    public static async Task ShowAsync(IReadOnlyList<ReleaseAsset> assets, string name, InstallContext ctx, Downloader downloader, CancellationToken cancel = default)
+    /// <param name="digest">The digest known for the file; "" when there is none.</param>
+    /// <param name="currentDigest">
+    /// Asks GitHub for the digest as it is now. The known one can be from a saved lookup, and its hash
+    /// would then be that of an older file: a clean VirusTotal result must not be about another file.
+    /// Not called when a checksum file is published or no digest is known.
+    /// </param>
+    public static async Task ShowAsync(
+        IReadOnlyList<ReleaseAsset> assets,
+        string name,
+        InstallContext ctx,
+        Downloader downloader,
+        string digest = "",
+        Func<CancellationToken, Task<string>>? currentDigest = null,
+        CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ILog log = ctx.Log;
@@ -44,7 +57,12 @@ public static partial class QuarantineHelp
 
         log.Write("  Do not use \"Allow on device\": it allows the threat ID, which for a generic detection", LogColor.Yellow);
         log.Write("  also covers unrelated files. Avoid folder exclusions for the same reason.", LogColor.Yellow);
-        PublishedHash? p = await Checksums.FindAsync(assets, name, downloader, cancel).ConfigureAwait(false);
+        PublishedHash? p = await Checksums.FindAsync(assets, name, downloader, digest, cancel).ConfigureAwait(false);
+        if (p is { FromGitHub: true } && currentDigest is not null)
+        {
+            p = p with { Hash = Checksums.ParseDigest(await currentDigest(cancel).ConfigureAwait(false)) };
+        }
+
         if (p?.Hash is not null)
         {
             log.Write($"  Published SHA-256 ({p.From}): {p.Hash}");
