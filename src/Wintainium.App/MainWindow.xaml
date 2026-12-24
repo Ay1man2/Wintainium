@@ -19,7 +19,11 @@
         <!-- a wider glow, for the bigger letters -->
         <TextBlock.Effect><DropShadowEffect Color="#F5C542" BlurRadius="14" ShadowDepth="0" Opacity="0.5"/></TextBlock.Effect>
       </TextBlock>
-      <TextBlock x:Name="Summary" Foreground="#A6ADC8" Margin="0,2,0,0" Text="Checking..."/>
+      <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+        <TextBlock x:Name="VersionText" Foreground="#A6ADC8"/>
+        <TextBlock Foreground="#A6ADC8" Text="  -  "/>
+        <TextBlock x:Name="Summary" Foreground="#A6ADC8" Text="Checking..."/>
+      </StackPanel>
     </StackPanel>
 
     <WrapPanel Grid.Row="1" Margin="20,8,20,4">

@@ -7,11 +7,8 @@ using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Session;
 
-/// <summary>
-/// The What's new window's texts (Show-Notes, Get-NotesText). <paramref name="GoldName"/> is the start of
-/// the title that is shown in gold: Wintainium's own name while its row is gold, otherwise empty (X-32).
-/// </summary>
-public sealed record NotesView(string Title, string Subtitle, string Body, string Page, string GoldName = "");
+/// <summary>The What's new window's texts (Show-Notes, Get-NotesText).</summary>
+public sealed record NotesView(string Title, string Subtitle, string Body, string Page);
 
 /// <summary>Texts and filters the window shows for rows, kept here so they are tested without a window.</summary>
 public static partial class RowViews
@@ -40,7 +37,7 @@ public static partial class RowViews
         text = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("**", "", StringComparison.Ordinal);
         text = Headings().Replace(text, "");
         string sub = row.Released.Length > 0 ? $"Released {row.Released}  -  you have {row.Installed}" : $"You have {row.Installed}";
-        return new NotesView($"{row.App}  {row.Latest}", sub, text, row.Page, row.Gold ? row.App : "");
+        return new NotesView($"{row.App}  {row.Latest}", sub, text, row.Page);
     }
 
     /// <summary>
