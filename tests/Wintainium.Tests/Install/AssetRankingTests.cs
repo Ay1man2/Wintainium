@@ -147,6 +147,7 @@ public sealed class AssetRankingTests
     [Theory(DisplayName = "a clear winner is suggested")]
     [InlineData("tool-x64.zip", "tool-arm64.zip", "tool-x86.zip", "tool-x64.zip")]
     [InlineData("tool-windows.zip", "tool.zip", "tool-windows.zip", "tool-windows-symbols.zip")]
+    [InlineData("tool-x64.zip", "tool-x64-PDBs.zip", "tool-x64.zip")]
     [InlineData("mod-1.2.zip", "mod-1.2.zip", "mod-1.2-src.zip", "mod-1.2.zip.sha256")]
     public void Clear_winner_is_suggested(string best, params string[] names) =>
         Assert.Equal(best, Suggested(names));

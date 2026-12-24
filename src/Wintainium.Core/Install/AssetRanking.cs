@@ -15,7 +15,7 @@ public static class AssetRanking
 
     // Debug symbols, sources, other systems and checksum or signature files: never the program itself.
     private static readonly Regex NotTheProgram = new(
-        @"(?<![a-z0-9])(pdb|dbg|debug|debuginfo|symbols?|src|sources?|linux|ubuntu|debian|fedora|freebsd|macos|osx|mac|darwin|apple|android|ios|checksums?|sha\d*sums?)(?![a-z0-9])"
+        @"(?<![a-z0-9])(pdbs?|dbg|debug|debuginfo|symbols?|src|sources?|linux|ubuntu|debian|fedora|freebsd|macos|osx|mac|darwin|apple|android|ios|checksums?|sha\d*sums?)(?![a-z0-9])"
         + @"|\.(pdb|tar(\.[a-z0-9]+)?|tgz|tbz2?|txz|zst|gz|bz2|xz|appimage|dmg|pkg|deb|rpm|apk|aab|ipa|flatpak|flatpakref|snap|zsync|sha\d*|md5|sig|asc|minisig|pem|txt|json|ya?ml|blockmap)$",
         Options,
         Timeout);
