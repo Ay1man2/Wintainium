@@ -62,7 +62,7 @@
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
     <TextBlock Foreground="#BAC2DE" TextWrapping="Wrap" Margin="0,0,0,12"
-               Text="A project page on GitHub, GitLab, Codeberg or another Forgejo site, or an itch.io game."/>
+               Text="From GitHub, GitLab, Codeberg, another Forgejo site or itch.io."/>
     <StackPanel Grid.Row="1" Margin="0,0,0,10">
       <DockPanel>
         <Button x:Name="FindButton" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Look up" Click="Find_Click"/>
