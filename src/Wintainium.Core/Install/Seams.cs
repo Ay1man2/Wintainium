@@ -12,8 +12,11 @@ public interface IUserPrompts
     /// </summary>
     bool Confirm(string question, bool yesIsDefault = false);
 
-    /// <summary>A numbered choice. Returns the chosen index, or null when cancelled.</summary>
-    int? Choose(string title, IReadOnlyList<string> items, string prompt);
+    /// <summary>
+    /// One button per item. Returns the chosen index, or null when cancelled or closed.
+    /// <paramref name="enterPicks"/> is the highlighted item that Enter takes; with null, Enter cancels.
+    /// </summary>
+    int? Choose(string title, IReadOnlyList<string> items, int? enterPicks);
 
     /// <summary>Yes / No / Stop, for Update all. Closing the dialog means No.</summary>
     YesNoStop AskYesNoStop(string question);

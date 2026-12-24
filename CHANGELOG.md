@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.0 - unreleased
+
+### Changed
+- Choosing how to update, which file to download and which program is the main one is now one click: every choice is a button, instead of a number to type. The suggested or first choice is highlighted and Enter takes it; when no file is suggested, Enter cancels as before. Arrow keys work too, long lists scroll, and Cancel, Esc or closing the box cancels.
+
 ## v0.4.1 - 2026-11-30
 
 ### Added

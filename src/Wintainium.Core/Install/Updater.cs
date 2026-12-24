@@ -31,7 +31,7 @@ public sealed class Updater
         string method = row.Methods[0];
         if (row.Methods.Count > 1)
         {
-            int? pick = ctx.Prompts.Choose($"How do you want to update {row.App}?", [.. row.Methods.Select(StatusEngine.MethodLabel)], "how? (Enter = 1, x = cancel)");
+            int? pick = ctx.Prompts.Choose($"How do you want to update {row.App}?", [.. row.Methods.Select(StatusEngine.MethodLabel)], enterPicks: 0);
             if (pick is not int i || i < 0 || i >= row.Methods.Count)
             {
                 return;

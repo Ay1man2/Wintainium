@@ -370,7 +370,7 @@ public sealed partial class AddApp
         string main = cands[0];
         if (cands.Count > 1)
         {
-            int? n = ask.Choose("Which file is the main program?", [.. cands.Select(c => Path.GetRelativePath(dir, c))], "number (Enter = 1)");
+            int? n = ask.Choose("Which file is the main program?", [.. cands.Select(c => Path.GetRelativePath(dir, c))], enterPicks: 0);
             if (n is null)
             {
                 log.Write("  Cancelled.");

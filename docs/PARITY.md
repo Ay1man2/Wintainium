@@ -71,7 +71,7 @@ How to use it:
 
 ## 5. Updating an app
 
-- [x] **U-01** Several methods: choose which (Enter = first, x = cancel). Source: `Update-App`. Proof: `InstallTests.Update_app_asks_which_method_when_there_are_several`
+- [x] **U-01** Several methods: choose which (Enter = first; buttons since X-21). Source: `Update-App`. Proof: `InstallTests.Update_app_asks_which_method_when_there_are_several`
 - [x] **U-02** Update all: each outdated app asks Yes / No / Stop, uses its first method, skips the confirmations inside. Source: `Update-All`. Proof: `InstallTests.Update_all_asks_each_outdated_app_and_stops_when_asked`
 - [x] **U-03** "Nothing to update." when no app is outdated. Source: `Update-All`. Proof: `InstallTests.Update_all_asks_each_outdated_app_and_stops_when_asked`
 - [x] **U-04** Updating an app that isn't UPDATE asks "Run its update anyway?". Source: `Start-SelectedUpdate`. Proof: `SessionTests.Update_of_a_row_without_update_asks_first`
@@ -85,7 +85,7 @@ How to use it:
 
 ## 6. Downloads, checksums and Windows Security
 
-- [x] **W-01** Asset choice: `downloadUrl` with `{version}` first; else assets matching `asset`; one = used, several = numbered choice (Enter = cancel; see X-19); none = release page opened. Source: `Select-Asset`, `Get-AssetFile`. Proof: `DownloadTests.DownloadUrl_fills_version`, `Asset_pattern_picks_one_file_without_asking`, `Several_files_are_a_numbered_choice_and_closing_cancels`, `No_matching_download_opens_the_release_page`
+- [x] **W-01** Asset choice: `downloadUrl` with `{version}` first; else assets matching `asset`; one = used, several = a choice (Enter = cancel; see X-19 and X-21); none = release page opened. Source: `Select-Asset`, `Get-AssetFile`. Proof: `DownloadTests.DownloadUrl_fills_version`, `Asset_pattern_picks_one_file_without_asking`, `Several_files_are_a_numbered_choice_and_closing_cancels`, `No_matching_download_opens_the_release_page`
 - [x] **W-02** Safe file name: last part of the name only; refuses empty, `.`/`..`, control and `<>:"|?*` characters, trailing dot/space, device names (CON, PRN, AUX, NUL, CONIN$, CONOUT$, COM/LPT 0-9 and superscript 1-3, with or without extension); result must stay in the download folder. Source: `Get-SafeDownloadPath`. Proof: `DownloadTests.Safe_name_*`, `Traversal_name_lands_inside`, `Reserved_name_refused`
 - [x] **W-03** Downloads only over https; message and no file touched otherwise. Source: `Save-Download`, `Test-HttpsUrl`. Proof: `DownloadTests.Non_https_download_refused`
 - [ ] **W-04** Progress line with MB and seconds in the status bar; window stays responsive. Source: `Save-Download`. Proof:
@@ -113,7 +113,7 @@ How to use it:
 - [x] **A-04** Existing exe path: tracked with `download`, `page`. Source: `Add-App`. Proof: `AddAppTests.An_installed_exe_is_tracked_by_download`
 - [x] **A-05** Existing folder (mod): reads the release, refuses an empty folder, tracks the first `.ips` (else first file), asks if the latest release is the one installed (No = `unknown`), methods `zip`, `page`. Source: `Add-App`. Proof: `AddAppTests.An_installed_mod_folder_is_tracked_by_release`, `A_mod_folder_not_on_the_latest_release_is_unknown`, `An_empty_mod_folder_is_refused`
 - [x] **A-06** Install now: shows the latest release, asks the folder (default `<installRoot>\<name>`), asks before using a non-empty folder, offers only Windows files (zip/7z/exe/msi, not linux/appimage/macos/darwin/android/.sha256/.zsync), downloads with checksum, unpacks or copies. Source: `Add-App`. Proof: `AddAppTests.Install_now_unpacks_into_the_default_folder_and_saves_the_pattern`, `Install_now_copies_a_non_archive`, `A_folder_with_files_is_only_used_after_asking`, `Release_errors_are_reported` (checksums: `DownloadTests`)
-- [x] **A-07** After installing: picks the main program (numbered choice when several, Enter = 1); no exe = asks if it's a mod/data pack (tracked by release) or uses top-level files; nothing unpacked = not added. Source: `Add-App`. Proof: `AddAppTests.Several_programs_ask_which_is_main`, `A_data_pack_is_tracked_by_release`, `No_exe_and_not_a_pack_uses_the_top_files`
+- [x] **A-07** After installing: picks the main program (a choice when several, Enter = the first; see X-21); no exe = asks if it's a mod/data pack (tracked by release) or uses top-level files; nothing unpacked = not added. Source: `Add-App`. Proof: `AddAppTests.Several_programs_ask_which_is_main`, `A_data_pack_is_tracked_by_release`, `No_exe_and_not_a_pack_uses_the_top_files`
 - [x] **A-08** Program gone 2 s after install = Windows Security help, not added. Source: `Add-App`. Proof: `AddAppTests.A_program_removed_by_windows_security_is_not_added`
 - [x] **A-09** Saves an `asset` pattern with the version wildcarded, update method `zip` or `download` then `page`. Source: `Add-App`. Proof: `AddAppTests.Asset_pattern_wildcards_the_version`
 
@@ -163,9 +163,9 @@ Questions asked today (all become dialogs):
 | Where | Question |
 |---|---|
 | Update | "<app> is <status>. Run its update anyway? (y/N)" |
-| Update | "how? (Enter = 1, x = cancel)" (method choice) |
+| Update | "How do you want to update <app>?", one button per method, the first highlighted (X-21) |
 | Update all | "Update <app> via <method>? (y/N, q = stop)" |
-| Asset | "Which file?" list, best match first, "number (Enter = suggested, x = cancel)" when the first file is suggested, else "number (Enter to cancel)" (X-19) |
+| Asset | "Which file?" one button per file, best match first; the suggested file is highlighted, else Enter cancels (X-19, X-21) |
 | EmuDeck | "Continue? (y/N)" |
 | Zip | "Continue? (y/N)" (after the backup explanation) |
 | Installer | "Run the installer now? (y/N)" |
@@ -181,7 +181,7 @@ Questions asked today (all become dialogs):
 | Add app | "Install folder (Enter = <folder>)" |
 | Add app | "<folder> already has files in it. Install into it anyway? (y/N)" |
 | Add app | "There is no .exe in it. Is it a mod or data pack, to track by release? (Y/n)" |
-| Add app | "Which file is the main program?" list, "number (Enter = 1)" |
+| Add app | "Which file is the main program?", one button per program, the first highlighted (X-21) |
 
 ## 13. Setup wizard
 
@@ -281,8 +281,9 @@ CHANGELOG line. Numbers refer to SECURITY-REVIEW.md.
 - [x] **X-16** Cancel on any Add app question stops Add app (v0.3.0 took it as Enter, so Cancel on "Install folder" installed into the default folder). Files it already unpacked or copied, folders left empty and the download are removed again; files that were already in the folder stay. The same clean-up runs when an install-now add fails. (user decision) Proof: `AddAppTests.Cancel_on_the_link_stops`, `Cancel_on_the_install_folder_installs_nothing`, `Cancel_after_installing_removes_what_it_installed_but_not_files_that_were_there`
 - [x] **X-17** The hint line above the list also says "Del to remove" (the Delete key already removed the selected app after asking; owner asked for it to be listed). Proof: `SessionTests.Hint_text_names_the_keys`
 - [x] **X-18** Cancel (or Enter, unless a file is suggested; see X-19) at "Which file?" stops with "Cancelled." instead of saying "No matching download" and opening the release page; the page still opens when no file matches. Owner asked for it after the hands-on review. Proof: `DownloadTests.Cancelling_the_file_choice_does_not_open_the_page`, `No_matching_download_opens_the_release_page`
-- [x] **X-19** "Which file?" lists the likely Windows download for this PC first and marks it "(suggested)": no pdb/dbg/symbols, source, Linux, macOS, AppImage or checksum file, and the PC's architecture (x64, or arm64 on an ARM64 PC) before the others. Those other files are listed below it, all still selectable; files that look alike keep the release's order. When a file is suggested, Enter takes it and a listed number picks that file; anything else (x, n, a wrong number) or closing the dialog cancels. With no suggested file, Enter cancels as before. Owner asked for it after a tester added xemu. Proof: `AssetRankingTests.Xemu_x64_zip_first`, `Xemu_extras_at_the_bottom`, `Xemu_arm64_zip_first_on_arm`, `Picker_offers_best_first`, `Picker_maps_number_to_shown_file`, `Picker_without_suggestion_keeps_enter_cancel`, `Picker_answers_with_suggestion`, `Picker_answers_without_suggestion`
+- [x] **X-19** "Which file?" lists the likely Windows download for this PC first and marks it "(suggested)": no pdb/dbg/symbols, source, Linux, macOS, AppImage or checksum file, and the PC's architecture (x64, or arm64 on an ARM64 PC) before the others. Those other files are listed below it, all still selectable; files that look alike keep the release's order. When a file is suggested, Enter takes it; Cancel or closing the dialog cancels. With no suggested file, Enter cancels as before. Owner asked for it after a tester added xemu. Proof: `AssetRankingTests.Xemu_x64_zip_first`, `Xemu_extras_at_the_bottom`, `Xemu_arm64_zip_first_on_arm`, `Picker_offers_best_first`, `Picker_maps_the_button_to_the_shown_file`, `Picker_without_suggestion_keeps_enter_cancel`
 - [ ] **X-20** The row menu adds "Change exe path..." and "Switch to zip install..." after Open folder, so an entry is fixed in place instead of removed and added again (owner asked for it after a tester's xemu entry pointed at a stray exe). Change exe path takes an existing .exe only (shortcuts are followed to their program), keeps a leading %VARIABLE%, and says when "launch" still starts the old program. Switch to zip install makes zip the first method in place of download, sets or drops "installDir", and refuses drive roots, wide folders (profile, its parent, Desktop, Downloads, Documents, AppData, Program Files, Windows, ProgramData), folders that hold one of them, and folders without the exe. Not offered for Wintainium itself; zip not for itch.io or manual apps. Proof: `EntryEditsTests` (all cases); menu items and dialogs: PC check pending
+- [x] **X-21** A choice from a list (update method, "Which file?", main program) is one button per item instead of a typed number. The first method or program, or the suggested file, is highlighted and on Enter; when no file is suggested, Enter cancels (X-19). Cancel, Esc and closing the dialog cancel. Long lists scroll. The answer is written to the log. Proof: `InstallTests.Update_app_asks_which_method_when_there_are_several`, `AssetRankingTests.Picker_offers_best_first`, `Picker_without_suggestion_keeps_enter_cancel`, `Picker_maps_the_button_to_the_shown_file`, `AddAppTests.Several_programs_ask_which_is_main`, `Cancel_on_the_main_program_adds_nothing`; dialog: manual check of the published exe (mouse, Enter, arrow keys, Esc, X, long list)
 
 ## Dropped on purpose
 

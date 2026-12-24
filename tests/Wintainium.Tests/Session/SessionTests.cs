@@ -268,25 +268,6 @@ public sealed class SessionTests : IDisposable
         Assert.True(CommandLine.Parse(["--install-only"]).InstallOnly);
     }
 
-    // ---- ChoiceAnswer ----
-
-    [Theory]
-    [InlineData("2", 3, "how? (Enter = 1, x = cancel)", 1)]
-    [InlineData("", 3, "how? (Enter = 1, x = cancel)", 0)]
-    [InlineData("9", 3, "how? (Enter = 1, x = cancel)", 0)]
-    [InlineData("x", 3, "how? (Enter = 1, x = cancel)", null)]
-    [InlineData("X", 3, "how? (Enter = 1, x = cancel)", null)]
-    [InlineData(" 3 ", 3, "number (Enter to cancel)", 2)]
-    [InlineData("", 3, "number (Enter to cancel)", null)]
-    [InlineData("4", 3, "number (Enter to cancel)", null)]
-    [InlineData("-1", 3, "number (Enter to cancel)", null)]
-    public void Typed_choices_are_read_like_v030(string answer, int count, string prompt, int? expected) =>
-        Assert.Equal(expected, ChoiceAnswer.Parse(answer, count, prompt));
-
-    [Fact]
-    public void Closing_the_choice_dialog_cancels() =>
-        Assert.Null(ChoiceAnswer.Parse(null, 3, "how? (Enter = 1, x = cancel)"));
-
     // ---- AppSession ----
 
     [Fact]

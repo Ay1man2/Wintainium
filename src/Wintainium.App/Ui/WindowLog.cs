@@ -54,12 +54,11 @@ public sealed class WindowLog : ILog
     public void SetStatus(string text) => Progress(text);
 
     /// <summary>
-    /// The last 12 lines written since the previous question (or more, so a long numbered list
-    /// shows whole), then forgets them (Show-Prompt).
+    /// The last 12 lines written since the previous question, then forgets them (Show-Prompt).
     /// </summary>
-    internal string TakePromptContext(int atLeast = ContextLines)
+    internal string TakePromptContext()
     {
-        string ctx = string.Join("\n", promptContext.TakeLast(Math.Max(ContextLines, atLeast)));
+        string ctx = string.Join("\n", promptContext.TakeLast(ContextLines));
         promptContext.Clear();
         return ctx;
     }
