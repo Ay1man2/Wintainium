@@ -12,6 +12,7 @@
 - Wintainium uses the Montserrat font now, the same one Obtainium uses, in every window, menu and tooltip. It is built into the exe, so nothing needs installing. The log and release notes keep their fixed-width font.
 - The grey text above a question shows only what belongs to that action, not messages from an earlier check.
 - The app list appears as soon as Wintainium opens, filled in from the last check, instead of staying empty until every release source has answered. Rows still being checked are dimmed with "..." after their status (or say "checking..." when there is no earlier answer) and change in place as answers come in, while the line under the title counts down. The list is sorted once, at the end, and the selected app and scroll position are kept. Refresh and Re-check all work the same way.
+- "Which file?" suggests a file only when it clearly fits your PC better than the others. When several fit equally well, such as one file per screen shape, or an installer and a zip of the same version, nothing is selected and you pick the one you want.
 
 ## v0.4.1 - 2026-11-30
 

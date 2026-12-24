@@ -8,7 +8,7 @@ namespace Wintainium.Core.Install;
 /// <summary>Which file of a release to download (Select-Asset).</summary>
 public static class AssetPicker
 {
-    /// <summary>Added after the first file when it looks like the Windows download for this PC.</summary>
+    /// <summary>Added after the first file when it is clearly the best Windows download for this PC.</summary>
     public const string SuggestedMark = "  (suggested)";
 
     public static ReleaseAsset? Select(AppRow row, IUserPrompts prompts) => Select(row, prompts, out _);
@@ -50,11 +50,11 @@ public static class AssetPicker
             return assets[0];
         }
 
-        // Best match for this PC first, so it can start selected when it is suggested; every file stays on the list.
+        // Best match for this PC first, so it can start selected when it clearly beats the rest; every file stays on the list.
         Architecture os = RuntimeInformation.OSArchitecture;
         IReadOnlyList<ReleaseAsset> ordered = AssetRanking.Order(assets, os);
         string[] items = [.. ordered.Select(a => a.Name)];
-        bool suggested = AssetRanking.IsLikelyMatch(items[0], os);
+        bool suggested = AssetRanking.Suggested(assets, os) is not null;
         if (suggested)
         {
             items[0] += SuggestedMark;

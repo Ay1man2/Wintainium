@@ -15,7 +15,7 @@ public static class AssetRanking
 
     // Debug symbols, sources, other systems and checksum or signature files: never the program itself.
     private static readonly Regex NotTheProgram = new(
-        @"(?<![a-z0-9])(pdb|dbg|debug|debuginfo|symbols?|src|sources?|linux|ubuntu|debian|fedora|freebsd|macos|osx|mac|darwin|apple|android|ios|checksums?|sha\d*sums?)(?![a-z0-9])"
+        @"(?<![a-z0-9])(pdbs?|dbg|debug|debuginfo|symbols?|src|sources?|linux|ubuntu|debian|fedora|freebsd|macos|osx|mac|darwin|apple|android|ios|checksums?|sha\d*sums?)(?![a-z0-9])"
         + @"|\.(pdb|tar(\.[a-z0-9]+)?|tgz|tbz2?|txz|zst|gz|bz2|xz|appimage|dmg|pkg|deb|rpm|apk|aab|ipa|flatpak|flatpakref|snap|zsync|sha\d*|md5|sig|asc|minisig|pem|txt|json|ya?ml|blockmap)$",
         Options,
         Timeout);
@@ -36,8 +36,24 @@ public static class AssetRanking
         return [.. assets.Select((a, i) => (a, i, score: Score(a.Name, os))).OrderByDescending(x => x.score).ThenBy(x => x.i).Select(x => x.a)];
     }
 
-    /// <summary>True when the file looks like a Windows download for this PC, worth suggesting.</summary>
+    /// <summary>True when the file looks like a Windows download for this PC. <see cref="Suggested"/> also needs it to beat the others.</summary>
     public static bool IsLikelyMatch(string name, Architecture os) => Score(name, os) >= 1000 + (2 * 100);
+
+    /// <summary>
+    /// The one file to suggest, or null when none is a likely match or two or more share the best score.
+    /// The names don't say which of those is wanted: they may be variants (screen shapes, languages), or an
+    /// installer and a zip of the same build, where the choice is how to install it. The person picks.
+    /// </summary>
+    public static ReleaseAsset? Suggested(IReadOnlyList<ReleaseAsset> assets, Architecture os)
+    {
+        IReadOnlyList<ReleaseAsset> ordered = Order(assets, os);
+        if (ordered.Count == 0 || !IsLikelyMatch(ordered[0].Name, os))
+        {
+            return null;
+        }
+
+        return ordered.Count == 1 || Score(ordered[0].Name, os) > Score(ordered[1].Name, os) ? ordered[0] : null;
+    }
 
     /// <summary>
     /// Higher is better. Anything that isn't the program sits below every other file; then a matching
