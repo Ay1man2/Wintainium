@@ -16,6 +16,7 @@ internal static class Steps
         ("double-click confirm", DoubleClickConfirm),
         ("row update button", RowUpdateButton),
         ("update all", UpdateAll),
+        ("files alike", FilesAlike),
         ("whats new", WhatsNew),
         ("add app cancel", AddAppCancel),
         ("right-click menu", RightClickMenu),
@@ -126,10 +127,10 @@ internal static class Steps
         True(rows.SequenceEqual([($"{SampleData.Updatable}  (v1.0.0 to v1.2.0, zip install)", true)]), $"the tick list shows {string.Join(" | ", rows)}");
         app.Press(list, "Untick all");
         app.WaitFor("the app to be unticked", () => !AppWindow.Ticks(list)[0].Ticked);
-        True(!AppWindow.CanPress(list, "Confirm"), "Confirm should be off with nothing ticked");
+        True(!AppWindow.IsEnabled(list, "Confirm"), "Confirm should be off with nothing ticked");
         app.Shot("unticked");
         app.Press(list, "Tick all");
-        app.WaitFor("Confirm to be on", () => AppWindow.CanPress(list, "Confirm"));
+        app.WaitFor("Confirm to be on", () => AppWindow.IsEnabled(list, "Confirm"));
         app.Press(list, "Confirm");
         app.Answer(app.Dialog("Which file?"), "Cancel");
         app.WaitUntilReady();
@@ -137,6 +138,25 @@ internal static class Steps
 
         app.Click("BtnAll");
         app.Answer(app.Dialog("Which apps do you want to update?"), "Cancel");
+        app.WaitUntilReady();
+    }
+
+    /// <summary>Files that fit equally well: none is suggested, and Confirm waits for a pick.</summary>
+    private static void FilesAlike(AppWindow app, SampleData data)
+    {
+        app.Select(SampleData.UpToDate);
+        app.Click("BtnUpdate");
+        app.Press(app.Dialog($"{SampleData.UpToDate} is up to date. Run its update anyway?"), "Yes");
+        AutomationElement which = app.Dialog("Which file?");
+        app.Shot();
+        IReadOnlyList<string> files = AppWindow.Choices(which);
+        True(files.SequenceEqual(SampleData.AlikeFiles), $"\"Which file?\" lists {string.Join(" | ", files)}");
+        True(AppWindow.Selected(which) is null, $"\"{AppWindow.Selected(which)}\" is selected although the files are alike");
+        True(!AppWindow.IsEnabled(which, "Confirm"), "Confirm is on before a file is picked");
+        AppWindow.DoubleClickRow(which, files[1]);
+        app.WaitFor("Confirm to turn on", () => AppWindow.Selected(which) == files[1] && AppWindow.IsEnabled(which, "Confirm"));
+        app.Shot("picked");
+        app.Answer(which, "Cancel");
         app.WaitUntilReady();
     }
 
