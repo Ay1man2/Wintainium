@@ -112,6 +112,14 @@ internal sealed class AppWindow : IDisposable
     public void Press(AutomationElement dialog, string button) =>
         Press(Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)));
 
+    /// <summary>Double-clicks a dialog's button with the real mouse, slowly enough for a next dialog to open in between.</summary>
+    public void DoubleClick(AutomationElement dialog, string button)
+    {
+        AutomationElement b = Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(x => x.Current.Name == button));
+        System.Windows.Rect r = b.Current.BoundingRectangle;
+        Native.DoubleClick(new System.Windows.Point(r.X + (r.Width / 2), r.Y + (r.Height / 2)), TimeSpan.FromMilliseconds(300));
+    }
+
     /// <summary>The texts of the buttons inside a dialog, top to bottom, without those of its title bar.</summary>
     public static IReadOnlyList<string> Buttons(AutomationElement dialog) =>
         [.. All(dialog, ControlType.Button).Where(b => b.Current.FrameworkId == "WPF").Select(b => b.Current.Name)];

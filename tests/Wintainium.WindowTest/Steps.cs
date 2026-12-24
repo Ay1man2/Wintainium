@@ -13,6 +13,7 @@ internal static class Steps
         ("list", List),
         ("search and filter", SearchAndFilter),
         ("update questions", UpdateQuestions),
+        ("double-click a choice", DoubleClickAChoice),
         ("whats new", WhatsNew),
         ("add app cancel", AddAppCancel),
         ("right-click menu", RightClickMenu),
@@ -75,6 +76,19 @@ internal static class Steps
         app.WaitUntilReady();
         True(app.Log.Any(l => l.Contains("Cancelled.", StringComparison.Ordinal)), "the log doesn't say Cancelled.");
         Row(app, SampleData.Updatable, "UPDATE");
+    }
+
+    /// <summary>The second click lands where "Which file?" opens; it must not pick a file.</summary>
+    private static void DoubleClickAChoice(AppWindow app, SampleData data)
+    {
+        app.DoubleClick(SampleData.Updatable);
+        app.DoubleClick(app.Dialog($"How do you want to update {SampleData.Updatable}?"), "zip install");
+        Thread.Sleep(1000); // time for a wrong second click to be handled
+        AutomationElement which = app.Dialog("Which file?");
+        app.Shot();
+        True(!app.Log.Any(l => l.Contains("Downloading", StringComparison.Ordinal)), "the double-click picked a file");
+        app.Answer(which, "Cancel");
+        app.WaitUntilReady();
     }
 
     private static void WhatsNew(AppWindow app, SampleData data)

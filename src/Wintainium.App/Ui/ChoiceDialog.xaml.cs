@@ -17,6 +17,7 @@ public partial class ChoiceDialog : Window
     private ChoiceDialog(Window? owner, string context, string title, IReadOnlyList<string> items, int? enterPicks)
     {
         InitializeComponent();
+        DoubleClickGuard.Watch(this);
         if (owner is not null && owner.IsVisible)
         {
             Owner = owner;
@@ -47,6 +48,7 @@ public partial class ChoiceDialog : Window
             b.Click += (_, _) =>
             {
                 picked = index;
+                DoubleClickGuard.ChoiceMade();
                 Close();
             };
             Items.Children.Add(b);

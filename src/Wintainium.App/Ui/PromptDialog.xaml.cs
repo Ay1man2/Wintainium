@@ -16,6 +16,7 @@ public partial class PromptDialog : Window
     private PromptDialog(Window? owner, string context, string question, bool textMode, bool offerStop, bool yesIsDefault = false)
     {
         InitializeComponent();
+        DoubleClickGuard.Watch(this);
         if (owner is not null && owner.IsVisible)
         {
             Owner = owner;
