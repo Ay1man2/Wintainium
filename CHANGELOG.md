@@ -8,6 +8,7 @@
 ### Changed
 - Choosing how to update, which file to download and which program is the main one no longer needs a number typed: click one, then **Confirm**. A click only selects, so nothing starts by mistake. The suggested or first choice is already selected, so Confirm or Enter takes it right away; when no file is suggested, Confirm stays off until one is picked. The arrow keys work too, long lists scroll, and Cancel, Esc or closing the box cancels.
 - The buttons of every question box have the same size, style and place. In **Update all**, "Stop" is now called "Cancel"; it still ends the whole run, while No skips one app.
+- Wintainium uses the Montserrat font now, the same one Obtainium uses, in every window, menu and tooltip. It is built into the exe, so nothing needs installing. The log and release notes keep their fixed-width font.
 - The grey text above a question shows only what belongs to that action, not messages from an earlier check.
 - The app list appears as soon as Wintainium opens, filled in from the last check, instead of staying empty until every release source has answered. Rows still being checked are dimmed with "..." after their status (or say "checking..." when there is no earlier answer) and change in place as answers come in, while the line under the title counts down. The list is sorted once, at the end, and the selected app and scroll position are kept. Refresh and Re-check all work the same way.
 

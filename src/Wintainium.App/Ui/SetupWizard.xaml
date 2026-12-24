@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Wintainium setup" Width="660" Height="600" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="#1E1E2E" Foreground="#CDD6F4"
-        FontFamily="Segoe UI" FontSize="13" ShowInTaskbar="False">
+        FontFamily="{StaticResource UiFont}" FontSize="13" ShowInTaskbar="False">
   <Window.Resources>
     <Style TargetType="TextBlock" x:Key="Body">
       <Setter Property="TextWrapping" Value="Wrap"/>
