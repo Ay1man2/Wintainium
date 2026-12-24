@@ -89,7 +89,7 @@ public sealed partial class EditApp
     [
         ("zip", "backs up the folder, then unpacks the release"),
         ("installer", "downloads the installer and offers to run it"),
-        ("download", "only downloads the file and shows it in Explorer"),
+        ("download", "downloads the file and shows it in Explorer"),
         ("inapp", "starts the app, to use its own updater"),
         ("emudeck", "uses EmuDeck's own installer"),
         ("page", "opens the release page in your browser"),
