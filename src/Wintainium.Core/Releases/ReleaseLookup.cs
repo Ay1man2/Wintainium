@@ -27,12 +27,22 @@ public sealed class ReleaseLookup
     /// <summary>How many sources are asked at the same time.</summary>
     public const int MaxParallel = 6;
 
-    private readonly ReleaseSources sources;
+    private readonly Func<CancellationToken, Task<ReleaseSources>> sources;
     private readonly ReleaseCache cache;
     private readonly Func<DateTime> utcNow;
     private readonly object gate = new();
 
     public ReleaseLookup(ReleaseSources sources, ReleaseCache cache, int cacheMinutes, Func<DateTime>? utcNow = null)
+        : this(_ => Task.FromResult(sources), cache, cacheMinutes, utcNow)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+    }
+
+    /// <param name="sources">
+    /// Gets the sources when lookups start. Checking the token can take a request of its own, and
+    /// <see cref="Saved"/> must not wait for it.
+    /// </param>
+    public ReleaseLookup(Func<CancellationToken, Task<ReleaseSources>> sources, ReleaseCache cache, int cacheMinutes, Func<DateTime>? utcNow = null)
     {
         this.sources = sources ?? throw new ArgumentNullException(nameof(sources));
         this.cache = cache ?? throw new ArgumentNullException(nameof(cache));
@@ -42,7 +52,11 @@ public sealed class ReleaseLookup
 
     public int CacheMinutes { get; }
 
-    public async Task<LookupResult> LookupAsync(AppEntry app, bool force, CancellationToken cancel = default)
+    /// <summary>
+    /// The saved answer (null when there is none), and whether it is recent enough to be used
+    /// without asking the source. No network.
+    /// </summary>
+    public (CachedRelease? Answer, bool Recent) Saved(AppEntry app, bool force)
     {
         ArgumentNullException.ThrowIfNull(app);
         CachedRelease? c;
@@ -52,7 +66,17 @@ public sealed class ReleaseLookup
         }
 
         // a fetch time in the future (clock changed) counts as stale
-        if (!force && c?.FetchedUtc is DateTime fetched && (utcNow() - fetched) is { TotalMinutes: >= 0 } age && age.TotalMinutes < CacheMinutes)
+        bool recent = !force && c?.FetchedUtc is DateTime fetched && (utcNow() - fetched) is { TotalMinutes: >= 0 } age && age.TotalMinutes < CacheMinutes;
+        return (c, recent);
+    }
+
+    public async Task<LookupResult> LookupAsync(AppEntry app, bool force, CancellationToken cancel = default) =>
+        await LookupAsync(await sources(cancel).ConfigureAwait(false), app, force, cancel).ConfigureAwait(false);
+
+    private async Task<LookupResult> LookupAsync(ReleaseSources from, AppEntry app, bool force, CancellationToken cancel)
+    {
+        (CachedRelease? c, bool recent) = Saved(app, force);
+        if (c is not null && recent)
         {
             return new LookupResult { Release = c.Release };
         }
@@ -60,7 +84,7 @@ public sealed class ReleaseLookup
         ReleaseInfo? release;
         try
         {
-            release = await sources.GetLatestAsync(app, cancel).ConfigureAwait(false);
+            release = await from.GetLatestAsync(app, cancel).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancel.IsCancellationRequested)
         {
@@ -91,11 +115,15 @@ public sealed class ReleaseLookup
         return new LookupResult { Release = release };
     }
 
-    /// <summary>Looks up every app (except manual ones), a few at a time, then saves the cache.</summary>
+    /// <summary>
+    /// Looks up every app (except manual ones), a few at a time, then saves the cache.
+    /// <paramref name="found"/> gets each answer as it comes in, from any thread.
+    /// </summary>
     public async Task<IReadOnlyDictionary<AppEntry, LookupResult>> LookupAllAsync(
-        IEnumerable<AppEntry> apps, bool force, IProgress<string>? progress = null, CancellationToken cancel = default)
+        IEnumerable<AppEntry> apps, bool force, IProgress<string>? progress = null, Action<AppEntry, LookupResult>? found = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(apps);
+        ReleaseSources from = await sources(cancel).ConfigureAwait(false);
         var results = new Dictionary<AppEntry, LookupResult>();
         using var gateParallel = new SemaphoreSlim(MaxParallel);
         var tasks = apps
@@ -106,11 +134,13 @@ public sealed class ReleaseLookup
                 try
                 {
                     progress?.Report($"checking {app.Name}...");
-                    LookupResult r = await LookupAsync(app, force, cancel).ConfigureAwait(false);
+                    LookupResult r = await LookupAsync(from, app, force, cancel).ConfigureAwait(false);
                     lock (results)
                     {
                         results[app] = r;
                     }
+
+                    found?.Invoke(app, r);
                 }
                 finally
                 {

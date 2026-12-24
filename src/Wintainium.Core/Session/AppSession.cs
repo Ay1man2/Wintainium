@@ -46,7 +46,7 @@ public sealed class AppSession : IDisposable
 
     public TokenStore Token { get; }
 
-    /// <summary>The rows of the last refresh, in grid order.</summary>
+    /// <summary>The rows of the last refresh, in grid order. While one runs with a display, the rows it shows.</summary>
     public IReadOnlyList<AppRow> Rows { get; private set; } = [];
 
     /// <summary>
@@ -114,16 +114,30 @@ public sealed class AppSession : IDisposable
     /// <summary>
     /// Looks every app up again (Get-AppRows). Settings and the app list are read again first, so
     /// changes made by Setup, Scan or by hand show up. The lookup notes come after the table or
-    /// grid is shown: call <see cref="WriteLookupNotes"/>.
+    /// grid is shown: call <see cref="WriteLookupNotes"/>. With <paramref name="display"/>, rows made
+    /// from the saved lookups are shown before anything is asked, and change as answers come in.
     /// </summary>
-    public async Task<IReadOnlyList<AppRow>> RefreshAsync(bool force, IProgress<string>? progress = null, CancellationToken cancel = default)
+    public async Task<IReadOnlyList<AppRow>> RefreshAsync(
+        bool force, IProgress<string>? progress = null, IRowsDisplay? display = null, CancellationToken cancel = default)
     {
         Settings = Settings.Load(Data.SettingsFile);
         List = AppList.Load(Data.AppsFile, Log);
-        string? token = await Token.GetLookupTokenAsync(Http, Log, cancel).ConfigureAwait(false);
-        var lookup = new ReleaseLookup(new ReleaseSources(Http, token), Cache, Settings.CacheMinutes);
-        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, cancel).ConfigureAwait(false);
+        var lookup = new ReleaseLookup(
+            async c => new ReleaseSources(Http, await Token.GetLookupTokenAsync(Http, Log, c).ConfigureAwait(false)), Cache, Settings.CacheMinutes);
+        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), Rows, cancel).ConfigureAwait(false);
         return Rows;
+    }
+
+    /// <summary>Keeps <see cref="Rows"/> the same as what is on screen, also when a check stops part-way.</summary>
+    private sealed class ShownRows(AppSession session, IRowsDisplay display) : IRowsDisplay
+    {
+        public void Show(IReadOnlyList<AppRow> rows)
+        {
+            session.Rows = rows;
+            display.Show(rows);
+        }
+
+        public void Update(AppRow shown, AppRow fresh) => display.Update(shown, fresh);
     }
 
     /// <summary>Explains failed or fallback lookups of the last refresh (Show-LookupNotes).</summary>
