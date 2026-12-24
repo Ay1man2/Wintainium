@@ -1,0 +1,104 @@
+using System.Globalization;
+using System.IO;
+using System.Text.Json.Nodes;
+
+namespace Wintainium.WindowTest;
+
+/// <summary>
+/// A temporary data folder with made-up apps. Every lookup is already in the cache and stays
+/// fresh, so the window has a full list without the network.
+/// </summary>
+internal sealed class SampleData : IDisposable
+{
+    public const string Updatable = "Paper Kite";
+    public const string UpToDate = "Copper Lantern";
+    public const string Missing = "Velvet Compass";
+    public const string Manual = "Quiet Harbor";
+    public const string AlsoUpToDate = "Amber Notebook";
+
+    /// <summary>The order the list shows them in: updates, problems, manual checks, up to date.</summary>
+    public static readonly string[] InListOrder = [Updatable, Missing, Manual, AlsoUpToDate, UpToDate];
+
+    private readonly JsonArray apps = [];
+    private readonly JsonObject cache = [];
+    private readonly byte[] listAtStart;
+
+    public SampleData()
+    {
+        Folder = Directory.CreateTempSubdirectory("wintainium-window-test-").FullName;
+        Add(Updatable, installed: "v1.0.0", latest: "v1.2.0", update: ["zip", "page"]);
+        Add(UpToDate, installed: "v3.1.0", latest: "v3.1.0", update: ["zip"]);
+        Add(AlsoUpToDate, installed: "v2.0.0", latest: "v2.0.0", update: ["page"]);
+        Add(Missing, installed: "v0.9.0", latest: "v0.9.0", update: ["page"], programExists: false);
+        apps.Add(new JsonObject { ["name"] = Manual, ["exe"] = Program(Manual, create: true), ["source"] = "manual" });
+
+        File.WriteAllText(ListFile, apps.ToJsonString());
+        File.WriteAllText(Path.Combine(Folder, "wintainium-cache.json"), cache.ToJsonString());
+        File.WriteAllText(Path.Combine(Folder, "wintainium-settings.json"), new JsonObject
+        {
+            ["setupDone"] = true,
+            ["cacheMinutes"] = 600000,
+            ["installRoot"] = Path.Combine(Folder, "installs"),
+            ["downloadDir"] = Path.Combine(Folder, "downloads"),
+        }.ToJsonString());
+        listAtStart = File.ReadAllBytes(ListFile);
+    }
+
+    public string Folder { get; }
+
+    /// <summary>True while wintainium-apps.json is byte for byte what the test wrote.</summary>
+    public bool ListUnchanged => File.ReadAllBytes(ListFile).AsSpan().SequenceEqual(listAtStart);
+
+    private string ListFile => Path.Combine(Folder, "wintainium-apps.json");
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(Folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"Could not delete {Folder}: {ex.Message}");
+        }
+    }
+
+    private void Add(string name, string installed, string latest, string[] update, bool programExists = true)
+    {
+        string repo = "example/" + name.Replace(' ', '-');
+        apps.Add(new JsonObject
+        {
+            ["name"] = name,
+            ["exe"] = Program(name, programExists),
+            ["source"] = "github",
+            ["repo"] = repo,
+            ["update"] = new JsonArray([.. update.Select(u => (JsonNode)u)]),
+            ["installedTag"] = installed,
+        });
+        cache[name] = new JsonObject
+        {
+            ["Tag"] = latest,
+            ["Date"] = "2026-01-15T12:00:00Z",
+            ["Page"] = $"https://github.com/{repo}/releases/tag/{latest}",
+            ["Assets"] = new JsonArray(new JsonObject
+            {
+                ["name"] = "app-win-x64.zip",
+                ["browser_download_url"] = $"https://github.com/{repo}/releases/download/{latest}/app-win-x64.zip",
+            }),
+            ["Notes"] = $"What changed in {name}",
+            ["Fetched"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+        };
+    }
+
+    private string Program(string name, bool create)
+    {
+        string exe = Path.Combine(Folder, "apps", name, name + ".exe");
+        if (create)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+            File.WriteAllText(exe, "made-up program, never started");
+        }
+
+        return exe;
+    }
+}
