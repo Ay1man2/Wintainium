@@ -67,7 +67,7 @@ public sealed class Updater
 
     /// <summary>
     /// One tick list of every outdated app, then each ticked one in turn by its first method, without the
-    /// confirmations inside. Running apps are skipped; one that fails doesn't stop the others. Cancel ends the run.
+    /// confirmations inside; leftover files are only logged. Running apps are skipped; one that fails doesn't stop the others. Cancel ends the run.
     /// </summary>
     public async Task UpdateAllAsync(IReadOnlyList<AppRow> rows, CancellationToken cancel = default)
     {
@@ -112,7 +112,7 @@ public sealed class Updater
             bool ok = false;
             try
             {
-                ok = await TryMethodAsync(row, method, yes: true, cancel).ConfigureAwait(false);
+                ok = await TryMethodAsync(row, method, yes: true, cancel, offerFolder: false).ConfigureAwait(false);
             }
 #pragma warning disable CA1031 // one app's error is logged and the others go on
             catch (Exception ex)
@@ -145,12 +145,12 @@ public sealed class Updater
         method.Equals("zip", StringComparison.OrdinalIgnoreCase) || method.Equals("emudeck", StringComparison.OrdinalIgnoreCase);
 
     /// <summary><see cref="InvokeMethodAsync"/>, where Cancel is an answer and not an error.</summary>
-    private async Task<bool> TryMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel)
+    private async Task<bool> TryMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel, bool offerFolder = true)
     {
         ctx.Progress?.Working(canCancel: true);
         try
         {
-            return await InvokeMethodAsync(row, method, yes, cancel).ConfigureAwait(false);
+            return await InvokeMethodAsync(row, method, yes, offerFolder, cancel).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -160,7 +160,7 @@ public sealed class Updater
     }
 
     /// <summary>Runs one method. True when it did its part: updated the app, or handed over to an installer, page or folder.</summary>
-    public async Task<bool> InvokeMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel = default)
+    public async Task<bool> InvokeMethodAsync(AppRow row, string method, bool yes, bool offerFolder = true, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(row);
         ILog log = ctx.Log;
@@ -210,7 +210,7 @@ public sealed class Updater
             case "zip":
             {
                 string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
-                if (file is null || !await ZipInstaller.InstallAsync(app, file, ctx, yes, cancel).ConfigureAwait(false))
+                if (file is null || !await ZipInstaller.InstallAsync(app, file, ctx, yes, offerFolder, cancel).ConfigureAwait(false))
                 {
                     return false;
                 }

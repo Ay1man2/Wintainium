@@ -608,6 +608,23 @@ public sealed class InstallTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_all_logs_leftover_files_without_asking()
+    {
+        AppRow row = ZipRow("Tool");
+        rig.Dir.Write("apps/Tool/slot1.sav", "s");
+        zipBytes = MakeZip(("Tool.exe", "new"));
+        rig.Prompts.Ticks.Enqueue([0]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([row]);
+        Assert.Single(rig.Prompts.Asked); // the tick list
+        Assert.Contains($"  1 file(s) in {rig.Dir.File("apps/Tool")} are not in the new release. They were kept.\n    slot1.sav", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.True(File.Exists(rig.Dir.File("apps/Tool/slot1.sav")));
+
+        // a single update still offers to open the folder
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.Contains("Open the folder now?", rig.Prompts.Asked[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Update_all_goes_on_after_an_error()
     {
         AppRow bad = ZipRow("Bad"), good = ZipRow("Good");

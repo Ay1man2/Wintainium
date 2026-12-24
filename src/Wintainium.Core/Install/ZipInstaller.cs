@@ -20,9 +20,9 @@ public static partial class ZipInstaller
 
     /// <summary>
     /// Returns true when the new files were unpacked. <paramref name="yes"/> skips "Continue?"; the backup is
-    /// always made. Cancelling works until the backup starts and throws; the app folder is untouched then.
+    /// always made. With <paramref name="offerFolder"/> false, leftover files are only listed in the log. Cancelling works until the backup starts and throws; the app folder is untouched then.
     /// </summary>
-    public static async Task<bool> InstallAsync(AppEntry app, string file, InstallContext ctx, bool yes = false, CancellationToken cancel = default)
+    public static async Task<bool> InstallAsync(AppEntry app, string file, InstallContext ctx, bool yes = false, bool offerFolder = true, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(ctx);
@@ -123,7 +123,7 @@ public static partial class ZipInstaller
         PruneBackups(target, ctx.BackupsToKeep, log);
         if (hadFolder)
         {
-            ReportLeftovers(app, target, Leftovers(target, unpacked.Files), ctx);
+            ReportLeftovers(app, target, Leftovers(target, unpacked.Files), ctx, offerFolder);
         }
 
         return true;
@@ -162,10 +162,26 @@ public static partial class ZipInstaller
             .ToList();
     }
 
-    private static void ReportLeftovers(AppEntry app, string dir, IReadOnlyList<string> left, InstallContext ctx)
+    private static void ReportLeftovers(AppEntry app, string dir, IReadOnlyList<string> left, InstallContext ctx, bool offerFolder)
     {
         if (left.Count == 0)
         {
+            return;
+        }
+
+        ctx.Log.Write($"  {left.Count} file(s) in {dir} are not in the new release. They were kept.", LogColor.Yellow);
+        if (!offerFolder)
+        {
+            foreach (string f in left.Take(LeftoversListed))
+            {
+                ctx.Log.Write("    " + f, LogColor.DarkGray);
+            }
+
+            if (left.Count > LeftoversListed)
+            {
+                ctx.Log.Write($"    ...and {left.Count - LeftoversListed} more", LogColor.DarkGray);
+            }
+
             return;
         }
 
@@ -186,7 +202,6 @@ public static partial class ZipInstaller
 
         text.AppendLine();
         text.Append("Open the folder now?");
-        ctx.Log.Write($"  {left.Count} file(s) in {dir} are not in the new release. They were kept.", LogColor.Yellow);
         if (ctx.Prompts.Confirm(text.ToString()))
         {
             ctx.Shell.OpenFolder(dir);
