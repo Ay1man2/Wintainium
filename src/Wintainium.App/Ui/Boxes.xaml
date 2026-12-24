@@ -91,6 +91,34 @@
     <Setter Property="Padding" Value="6,5"/>
   </Style>
 
+  <!-- One of a few answers side by side: looks and works like the rows of a choice. -->
+  <Style TargetType="RadioButton" x:Key="BoxOption">
+    <Setter Property="Background" Value="#313244"/>
+    <Setter Property="Foreground" Value="#CDD6F4"/>
+    <Setter Property="Padding" Value="12,8"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="2" BorderBrush="Transparent">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#F9E2AF"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter Property="Background" Value="#CBA6F7"/>
+              <Setter Property="Foreground" Value="#1E1E2E"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- A full-width row that looks like a button; the selected one is highlighted. -->
   <Style TargetType="ListBoxItem" x:Key="BoxRow">
     <Setter Property="Background" Value="#313244"/>
@@ -134,6 +162,39 @@
             <!-- keep the rows clear of the scroll bar -->
             <Trigger SourceName="scroll" Property="ComputedVerticalScrollBarVisibility" Value="Visible">
               <Setter TargetName="rows" Property="Margin" Value="0,0,8,0"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A full-width row with a tick box; a click anywhere on the row ticks or unticks it. -->
+  <Style TargetType="CheckBox" x:Key="BoxTick">
+    <Setter Property="Background" Value="#313244"/>
+    <Setter Property="Foreground" Value="#CDD6F4"/>
+    <Setter Property="Margin" Value="0,0,0,8"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="14,10" BorderThickness="2" BorderBrush="Transparent">
+            <DockPanel>
+              <Border x:Name="box" DockPanel.Dock="Left" Width="18" Height="18" CornerRadius="4" BorderThickness="1"
+                      BorderBrush="#6C7086" Background="#1E1E2E" Margin="0,0,12,0" VerticalAlignment="Center">
+                <Path x:Name="tick" Data="M 3,8 L 6.5,11.5 L 13,4.5" Stroke="#1E1E2E" StrokeThickness="2" Visibility="Hidden"/>
+              </Border>
+              <ContentPresenter VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#CBA6F7"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="box" Property="Background" Value="#CBA6F7"/>
+              <Setter TargetName="box" Property="BorderBrush" Value="#CBA6F7"/>
+              <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
