@@ -158,8 +158,8 @@ public static class EntryEdits
         return CheckZipFolder(folder, row.App, row.Entry.ExpandedExe, "Use \"Change exe path...\" first", broad);
     }
 
-    /// <param name="fix">What to do first when the exe isn't in the folder ("Use ... first").</param>
-    internal static string? CheckZipFolder(string? folder, string app, string exe, string fix, IEnumerable<string> broad)
+    /// <param name="fix">What to do first when the exe isn't in the folder ("Use ... first"); null for a mod, whose file can't be picked.</param>
+    internal static string? CheckZipFolder(string? folder, string app, string exe, string? fix, IEnumerable<string> broad)
     {
         ArgumentNullException.ThrowIfNull(broad);
         string f = (folder ?? "").Trim().Trim('"');
@@ -182,7 +182,9 @@ public static class EntryEdits
 
         if (exe.Length > 0 && !IsInside(exe, full))
         {
-            return $"{app}'s exe ({exe}) is not in that folder, so updates would not change the version it shows. {fix}, or pick the folder it is in.";
+            return fix is null
+                ? $"{app}'s tracked file ({exe}) is not in that folder. Pick the folder the mod is in now."
+                : $"{app}'s exe ({exe}) is not in that folder, so updates would not change the version it shows. {fix}, or pick the folder it is in.";
         }
 
         return null;

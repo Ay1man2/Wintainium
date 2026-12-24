@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Json;
@@ -77,7 +79,7 @@ public sealed record GraceChoice(string Label, int? Days);
 /// The Edit window's work, without the window: what can be changed for an app, the checks, and
 /// saving. Only fields that were changed are written; the others, and their order, stay as they are.
 /// </summary>
-public sealed class EditApp
+public sealed partial class EditApp
 {
     public const string AskForFile = "Ask when there are several files";
 
@@ -98,7 +100,9 @@ public sealed class EditApp
     private readonly AppSession session;
     private readonly AppRow row;
     private readonly IReadOnlyList<string> broad;
-    private readonly Dictionary<string, ReleaseInfo> releases = new(StringComparer.Ordinal);
+
+    // filled by lookups off the window's thread
+    private readonly ConcurrentDictionary<string, ReleaseInfo> releases = new(StringComparer.Ordinal);
 
     /// <param name="broad">Folders that can't be one app's own; <see cref="EntryEdits.BroadFolders"/> when null.</param>
     public EditApp(AppSession session, AppRow row, IEnumerable<string>? broad = null)
@@ -232,11 +236,24 @@ public sealed class EditApp
         foreach (ReleaseAsset a in AssetRanking.Order([.. assets.Where(a => a.Url.Length > 0)], os))
         {
             // a file the current pattern already finds keeps that pattern
-            string pattern = rules.FirstOrDefault(r => only[r] == a) ?? AddApp.AssetPattern(a.Name, release!.Tag);
+            string pattern = rules.FirstOrDefault(r => only[r] == a) ?? PatternFor(a, release!);
             list.Add(new FileChoice(a.Name, pattern));
         }
 
         return list;
+    }
+
+    /// <summary>
+    /// The pattern saved for a file: Add app's, which allows any version number, with dates, build
+    /// numbers and commit ids allowed to change too. When that also finds another file of the release
+    /// (app-2.0.0.zip and app-2.0.0-arm64.zip), one that allows less in the version's place.
+    /// </summary>
+    private static string PatternFor(ReleaseAsset file, ReleaseInfo release)
+    {
+        string plain = AddApp.AssetPattern(file.Name, release.Tag);
+        string wide = BuildNumber().Replace(plain, "[0-9a-f-]+");
+        string[] tries = [wide, wide.Replace(".+", @"\d[\w.]*", StringComparison.Ordinal), wide.Replace(".+", @"[\d.]+", StringComparison.Ordinal), plain];
+        return tries.FirstOrDefault(p => Matching(p, release.Assets) is [ReleaseAsset one] && one == file) ?? plain;
     }
 
     /// <summary>What to know about the chosen file, or "" when there is nothing to say.</summary>
@@ -512,7 +529,7 @@ public sealed class EditApp
         session.Cache.Save();
     }
 
-    private string? CheckFolder(string dir, string exe) => EntryEdits.CheckZipFolder(dir, row.App, exe, PickProgramFirst, broad);
+    private string? CheckFolder(string dir, string exe) => EntryEdits.CheckZipFolder(dir, row.App, exe, row.Entry.HasInstalledTag ? null : PickProgramFirst, broad);
 
     private static IReadOnlyList<ReleaseAsset> Matching(string pattern, IReadOnlyList<ReleaseAsset> assets) =>
         [.. assets.Where(a => a.Url.Length > 0 && (pattern.Length == 0 || AssetPicker.Matches(a.Name, pattern)))];
@@ -523,4 +540,8 @@ public sealed class EditApp
     private static string Key(EntryForm form) => form.Follow == Follow.Tag ? "tag " + form.Tag.Trim() : form.Follow.ToString();
 
     private bool IsSource(string source) => row.Entry.Source.Equals(source, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A date (2026-12-24), a commit id with a digit in it, or a number of four digits or more.</summary>
+    [GeneratedRegex(@"\d{4}-\d{2}-\d{2}|(?<![0-9a-z])(?=[a-f]*\d)[0-9a-f]{7,40}(?![0-9a-z])|\d{4,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BuildNumber();
 }

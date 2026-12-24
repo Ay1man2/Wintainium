@@ -174,6 +174,26 @@ public sealed class EditAppTests : IDisposable
         Assert.Matches(files[1].Asset, "a-1.3.0-win-x64.zip");
     }
 
+    [Theory]
+    [InlineData("Foo-2.0.0.zip", "Foo-2.0.0-arm64.zip", "Foo-2.1.0.zip", "Foo-2.1.0-arm64.zip")]
+    [InlineData("Foo-2.0.0b.zip", "Foo-2.0.0b-arm64.zip", "Foo-2.1.0b.zip", "Foo-2.1.0b-arm64.zip")]
+    [InlineData("Foo-2.0.0-arm64.zip", "Foo-2.0.0.zip", "Foo-2.1.0-arm64.zip", "Foo-2.1.0.zip")]
+    [InlineData("foo-nightly-20261224-win.zip", "foo-nightly-20261224-linux.zip", "foo-nightly-20270103-win.zip", "foo-nightly-20270103-linux.zip")]
+    [InlineData("foo-2026-12-24-win.zip", "foo-2026-12-24-mac.zip", "foo-2027-01-03-win.zip", "foo-2027-01-03-mac.zip")]
+    [InlineData("foo-a1b2c3d-win.zip", "foo-a1b2c3d-mac.zip", "foo-9f8e7d6-win.zip", "foo-9f8e7d6-mac.zip")]
+    [InlineData("foo-x86_64.zip", "foo-arm64.zip", "foo-x86_64.zip", "foo-x86_32.zip")]
+    public void A_picked_file_is_the_only_one_its_pattern_finds(string picked, string other, string next, string nextOther)
+    {
+        EditApp edit = OpenA(assets: [new(other, "https://example.org/1"), new(picked, "https://example.org/2")]);
+        ReleaseInfo release = edit.Known(edit.Start)! with { Tag = picked.StartsWith("Foo", StringComparison.Ordinal) ? "v2.0.0" : "nightly" };
+        EntryForm form = edit.Start with { Asset = edit.Files(edit.Start, release).Single(f => f.Label == picked).Asset };
+
+        Assert.Equal(picked, edit.Files(form, release).Single(f => f.Asset == form.Asset).Label);
+        Assert.Equal("", EditApp.FileNote(form, release));
+        Assert.Matches("(?i)" + form.Asset, next);
+        Assert.DoesNotMatch("(?i)" + form.Asset, nextOther);
+    }
+
     [Fact]
     public void A_pattern_that_finds_one_file_is_shown_as_that_file()
     {
@@ -353,6 +373,8 @@ public sealed class EditAppTests : IDisposable
         EditApp edit = Open($$"""{ "name": "M", "exe": "{{Esc(old)}}", "installDir": "{{Esc(dir.File("Mods/M"))}}", "installedTag": "v1", "source": "github", "repo": "o/m", "update": ["zip"] }""");
         Assert.NotNull(edit.NoExe);
         Assert.False(edit.HasGraceDays);
+        Directory.CreateDirectory(dir.File("Empty"));
+        Assert.EndsWith("is not in that folder. Pick the folder the mod is in now.", edit.WithFolder(edit.Start, dir.File("Empty")).Problem, StringComparison.Ordinal);
         Assert.True(edit.Save(edit.WithFolder(edit.Start, dir.File("New/M")).Form));
         Assert.Equal(moved, Saved()["exe"]!.GetValue<string>());
         Assert.Equal(dir.File("New/M"), Saved()["installDir"]!.GetValue<string>());
