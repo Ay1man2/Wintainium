@@ -204,6 +204,20 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
+    public void Notes_show_the_name_in_gold_only_for_the_gold_row()
+    {
+        AppRow self = Row("""{ "name": "My Wintainium", "exe": "w.exe", "repo": "Ay1man2/Wintainium" }""");
+        self.Gold = true;
+        NotesView v = RowViews.Notes(self);
+        Assert.Equal("My Wintainium", v.GoldName);
+        Assert.StartsWith(v.GoldName, v.Title, StringComparison.Ordinal);
+
+        self.Gold = false;
+        Assert.Equal("", RowViews.Notes(self).GoldName);
+        Assert.Equal("", RowViews.Notes(Row("""{ "name": "A", "exe": "a.exe" }""")).GoldName);
+    }
+
+    [Fact]
     public void Empty_list_shows_0_updates() =>
         Assert.Equal(("0 update(s) available.", LogColor.Cyan), RowViews.Table([])[^1]);
 

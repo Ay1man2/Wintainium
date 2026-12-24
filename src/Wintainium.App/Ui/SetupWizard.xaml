@@ -36,7 +36,9 @@
     <Grid Grid.Row="1">
       <!-- 1: welcome -->
       <StackPanel x:Name="P1">
-        <TextBlock Style="{StaticResource H}" Text="Welcome to Wintainium"/>
+        <TextBlock Style="{StaticResource H}" AutomationProperties.Name="Welcome to Wintainium">
+          <Run Text="Welcome to "/><InlineUIContainer BaselineAlignment="Baseline"><TextBlock Style="{StaticResource NameText}" Text="Wintainium"/></InlineUIContainer>
+        </TextBlock>
         <TextBlock Style="{StaticResource Body}" Text="Wintainium keeps the apps you install by hand (emulators, PC ports, mods and tools) up to date, straight from their release pages on GitHub, GitLab, Codeberg and itch.io."/>
         <TextBlock Style="{StaticResource Body}" Text="This takes about a minute. You can change everything later with the Setup button."/>
         <Border Background="#2A2A3C" CornerRadius="8" Padding="14,10" Margin="0,6,0,0">

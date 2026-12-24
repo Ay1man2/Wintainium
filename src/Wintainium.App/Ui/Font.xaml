@@ -2,6 +2,17 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- The font of every window (Fonts/, SIL Open Font License); Segoe UI fills in letters it lacks. -->
   <FontFamily x:Key="UiFont">pack://application:,,,/Fonts/#Montserrat, Segoe UI</FontFamily>
+  <!-- The Wintainium name as a title or label: its own font and the gold glow, whatever UiFont is.
+       The font is a renamed Latin subset, see Fonts/OFL-WintainiumName.txt. -->
+  <FontFamily x:Key="NameFont">pack://application:,,,/Fonts/#Wintainium Name, Segoe UI</FontFamily>
+  <SolidColorBrush x:Key="NameGold" Color="#F5C542"/>
+  <DropShadowEffect x:Key="NameGlow" Color="#F5C542" BlurRadius="8" ShadowDepth="0" Opacity="0.55"/>
+  <Style TargetType="TextBlock" x:Key="NameText">
+    <Setter Property="FontFamily" Value="{StaticResource NameFont}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="Foreground" Value="{StaticResource NameGold}"/>
+    <Setter Property="Effect" Value="{StaticResource NameGlow}"/>
+  </Style>
   <!-- menus and tooltips don't take the font from their window -->
   <Style TargetType="ContextMenu">
     <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
