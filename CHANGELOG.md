@@ -3,6 +3,7 @@
 ## v0.5.0 - unreleased
 
 ### Added
+- **Edit...** in the right-click menu opens one window with everything about an app: its name, program, folder, which releases to follow (stable, pre-releases, or one rolling tag picked from a list), which file to get (picked from the files of the real release), the ways to update and their order, and the grace period. Everything but the name is changed by clicking. Nothing is written until **Save**, and only what you changed is written. Renaming an app keeps its last check, and an app or mod you moved is found again when you pick its new folder.
 - Integrity check for more downloads: when a GitHub release has no checksum file, the download is now checked against the SHA-256 GitHub itself lists for the file, and deleted when it doesn't match. If the file may have been replaced since the last check (nightly builds), GitHub is asked again before a download is refused. A checksum file the project publishes is still used first. Files GitHub lists no SHA-256 for, and other sites, work as before. This catches damaged or altered downloads, not a bad release.
 
 ### Changed

@@ -49,7 +49,7 @@ internal sealed class AppWindow : IDisposable
     public IReadOnlyList<string> Log => Texts(ById("LogScroll"));
 
     /// <summary>The app names in the list, top to bottom.</summary>
-    public IReadOnlyList<string> Apps => [.. Rows().Select(r => Texts(r)[0])];
+    public IReadOnlyList<string> Apps => [.. Rows().Select(Texts).Where(t => t.Count > 0).Select(t => t[0])];
 
     public void Shot(string part = "")
     {
@@ -129,6 +129,20 @@ internal sealed class AppWindow : IDisposable
         AutomationElement b = Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(x => x.Current.Name == button));
         Native.DoubleClick(Middle(b), TimeSpan.FromMilliseconds(300));
     }
+
+    /// <summary>The text in a dialog's field, by its x:Name.</summary>
+    public static string FieldText(AutomationElement dialog, string id) => ((ValuePattern)Part(dialog, id).GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
+
+    /// <summary>Fills in a dialog's field, by its x:Name.</summary>
+    public static void Fill(AutomationElement dialog, string id, string text) => ((ValuePattern)Part(dialog, id).GetCurrentPattern(ValuePattern.Pattern)).SetValue(text);
+
+    /// <summary>Ticks or unticks a dialog's check box by its text.</summary>
+    public static void Tick(AutomationElement dialog, string box) =>
+        ((TogglePattern)All(dialog, ControlType.CheckBox).First(b => b.Current.Name == box).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+
+    /// <summary>Selects a row of a choice.</summary>
+    public static void Pick(AutomationElement dialog, string row) =>
+        ((SelectionItemPattern)All(dialog, ControlType.ListItem).First(i => i.Current.Name == row).GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
 
     public void WaitForNoDialog() => WaitFor("the dialog to close", () => !OtherWindows(titled: true).Any());
 
@@ -228,10 +242,14 @@ internal sealed class AppWindow : IDisposable
         Main.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id))
         ?? throw new StepFailedException($"the window has no \"{id}\"");
 
+    private static AutomationElement Part(AutomationElement dialog, string id) =>
+        dialog.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id))
+        ?? throw new StepFailedException($"the dialog has no \"{id}\"");
+
     private IEnumerable<AutomationElement> Rows() => All(ById("Grid"), ControlType.DataItem);
 
     private AutomationElement Row(string appName) =>
-        Rows().FirstOrDefault(r => Texts(r)[0] == appName) ?? throw new StepFailedException($"{appName} is not in the list");
+        Rows().FirstOrDefault(r => Texts(r).FirstOrDefault() == appName) ?? throw new StepFailedException($"{appName} is not in the list");
 
     /// <summary>The middle of the app's name on screen.</summary>
     private System.Windows.Point NameOf(string appName) => Middle(All(Row(appName), ControlType.Text).First());

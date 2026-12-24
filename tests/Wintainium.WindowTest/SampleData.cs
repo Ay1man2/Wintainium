@@ -52,6 +52,13 @@ internal sealed class SampleData : IDisposable
     /// <summary>True while wintainium-apps.json is byte for byte what the test wrote.</summary>
     public bool ListUnchanged => File.ReadAllBytes(ListFile).AsSpan().SequenceEqual(listAtStart);
 
+    /// <summary>What wintainium-apps.json says about an app now, or null when it isn't in it.</summary>
+    public JsonObject? Saved(string appName) => JsonNode.Parse(File.ReadAllText(ListFile))!.AsArray()
+        .Select(a => a!.AsObject()).FirstOrDefault(a => a["name"]!.GetValue<string>() == appName);
+
+    /// <summary>Puts the list back as the test wrote it.</summary>
+    public void RestoreList() => File.WriteAllBytes(ListFile, listAtStart);
+
     private string ListFile => Path.Combine(Folder, "wintainium-apps.json");
 
     public void Dispose()

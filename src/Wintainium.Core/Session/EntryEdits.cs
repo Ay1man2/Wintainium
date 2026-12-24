@@ -109,9 +109,12 @@ public static class EntryEdits
             return "itch.io downloads go through its website, so Wintainium can't unpack them.";
         }
 
-        bool downloads = e.DownloadUrl.Length > 0 || DownloadSources.Contains(e.Source, StringComparer.OrdinalIgnoreCase);
-        return downloads ? null : $"{row.App} has no release files to download.";
+        return HasDownloads(e) ? null : $"{row.App} has no release files to download.";
     }
+
+    /// <summary>True when the entry's releases have files Wintainium can download.</summary>
+    internal static bool HasDownloads(AppEntry e) =>
+        e.DownloadUrl.Length > 0 || DownloadSources.Contains(e.Source, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The folder zip updates unpack into now (the exe's folder unless "installDir" is set).</summary>
     public static string DefaultZipFolder(AppRow row)
@@ -152,6 +155,12 @@ public static class EntryEdits
     public static string? CheckZipFolder(string? folder, AppRow row, IEnumerable<string> broad)
     {
         ArgumentNullException.ThrowIfNull(row);
+        return CheckZipFolder(folder, row.App, row.Entry.ExpandedExe, "Use \"Change exe path...\" first", broad);
+    }
+
+    /// <param name="fix">What to do first when the exe isn't in the folder ("Use ... first").</param>
+    internal static string? CheckZipFolder(string? folder, string app, string exe, string fix, IEnumerable<string> broad)
+    {
         ArgumentNullException.ThrowIfNull(broad);
         string f = (folder ?? "").Trim().Trim('"');
         if (f.Length == 0)
@@ -171,10 +180,9 @@ public static class EntryEdits
             return $"{full} holds much more than one app. Each update backs up and unpacks over the whole folder, so pick the app's own folder.";
         }
 
-        string exe = row.Entry.ExpandedExe;
         if (exe.Length > 0 && !IsInside(exe, full))
         {
-            return $"{row.App}'s exe ({exe}) is not in that folder, so updates would not change the version it shows. Use \"Change exe path...\" first, or pick the folder it is in.";
+            return $"{app}'s exe ({exe}) is not in that folder, so updates would not change the version it shows. {fix}, or pick the folder it is in.";
         }
 
         return null;
@@ -250,9 +258,11 @@ public static class EntryEdits
         }
 
         string pattern = row.Entry.Asset;
-        return row.Assets.Any(a => (pattern.Length == 0 || AssetPicker.Matches(a.Name, pattern))
-                                  && (a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || a.Name.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)));
+        return row.Assets.Any(a => (pattern.Length == 0 || AssetPicker.Matches(a.Name, pattern)) && IsArchive(a.Name));
     }
+
+    internal static bool IsArchive(string file) =>
+        file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".7z", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The new path, written with the old path's leading %VARIABLE% when the new one sits below the
@@ -285,7 +295,7 @@ public static class EntryEdits
     }
 
     /// <summary>The list's own entry for the row (rows can outlive a reload of the list).</summary>
-    private static AppEntry? Find(AppSession session, AppRow row)
+    internal static AppEntry? Find(AppSession session, AppRow row)
     {
         AppEntry? entry = session.List.Entries.FirstOrDefault(e => ReferenceEquals(e, row.Entry)) ?? session.List.Find(row.App);
         if (entry is null)
@@ -296,14 +306,14 @@ public static class EntryEdits
         return entry;
     }
 
-    private static string Trimmed(string path) =>
+    internal static string Trimmed(string path) =>
         path.Length > 3 ? path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : path;
 
-    private static bool SamePath(string a, string b) =>
+    internal static bool SamePath(string a, string b) =>
         a.Length > 0 && b.Length > 0 && string.Equals(Trimmed(Path.GetFullPath(a)), Trimmed(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True when the file is somewhere below the folder.</summary>
-    private static bool IsInside(string file, string folder)
+    internal static bool IsInside(string file, string folder)
     {
         string dir = Trimmed(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
         return Path.GetFullPath(file).StartsWith(dir, StringComparison.OrdinalIgnoreCase);

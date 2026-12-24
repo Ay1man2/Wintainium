@@ -128,11 +128,11 @@ Wintainium.exe --uninstall        # remove the installed copy (asks first)
 
 `Wintainium.exe` is a window program, so PowerShell doesn't capture what `--list` prints. To save the table to a file, use `Start-Process Wintainium.exe --list -Wait -NoNewWindow -RedirectStandardOutput list.txt`.
 
-In the window: double-click a row to update it, right-click for more, F5 refreshes and Delete removes the selected app from the list (asking first). The right-click menu can also point an app at a different exe (**Change exe path...**) or make it update by unpacking the release zip (**Switch to zip install...**) without removing and adding it again.
+In the window: double-click a row to update it, right-click for more, F5 refreshes and Delete removes the selected app from the list (asking first). **Edit...** in the right-click menu changes everything about an app in one window: name, program, folder, which releases and file to get, and how it updates. The menu can also point an app at a different exe (**Change exe path...**) or make it update by unpacking the release zip (**Switch to zip install...**) without removing and adding it again.
 
 ## Your app list
 
-Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder or the portable folder; `--data` points elsewhere). It is created empty on first run and is git-ignored. Add apps from the window, or copy entries from [`wintainium-apps.example.json`](wintainium-apps.example.json). Paths can use environment variables such as `%APPDATA%`.
+Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder or the portable folder; `--data` points elsewhere). It is created empty on first run and is git-ignored. Add apps from the window and change them with right-click > **Edit...**, or copy entries from [`wintainium-apps.example.json`](wintainium-apps.example.json). Paths can use environment variables such as `%APPDATA%`.
 
 | Field | Meaning |
 |---|---|
