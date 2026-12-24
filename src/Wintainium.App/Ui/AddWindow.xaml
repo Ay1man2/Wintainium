@@ -49,7 +49,7 @@
     <StackPanel Grid.Row="1" Margin="0,0,0,10">
       <DockPanel>
         <Button x:Name="FindButton" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Look up" Click="Find_Click"/>
-        <TextBox x:Name="LinkBox" Style="{StaticResource BoxInput}" TextChanged="LinkBox_TextChanged" KeyDown="LinkBox_KeyDown"
+        <TextBox x:Name="LinkBox" Style="{StaticResource BoxInput}" VerticalContentAlignment="Center" TextChanged="LinkBox_TextChanged" KeyDown="LinkBox_KeyDown"
                  AutomationProperties.Name="Link"/>
       </DockPanel>
       <Button x:Name="OfferButton" Style="{StaticResource BoxButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" Click="Offer_Click">
@@ -104,7 +104,7 @@
               <TextBlock Style="{StaticResource Head}" Text="Install folder"/>
               <DockPanel Margin="0,0,0,12">
                 <Button x:Name="BrowseFolder" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Browse..." Click="BrowseFolder_Click"/>
-                <TextBox x:Name="FolderBox" Style="{StaticResource BoxInput}" TextChanged="FolderBox_TextChanged" AutomationProperties.Name="Install folder"/>
+                <TextBox x:Name="FolderBox" Style="{StaticResource BoxInput}" VerticalContentAlignment="Center" TextChanged="FolderBox_TextChanged" AutomationProperties.Name="Install folder"/>
               </DockPanel>
               <TextBlock Style="{StaticResource Head}" Text="File to download"/>
               <DockPanel Margin="0,0,0,12">
