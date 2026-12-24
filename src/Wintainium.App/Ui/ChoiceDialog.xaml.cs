@@ -48,7 +48,7 @@ public partial class ChoiceDialog : Window
             b.Click += (_, _) =>
             {
                 picked = index;
-                DoubleClickGuard.ChoiceMade();
+                DoubleClickGuard.ButtonPressed();
                 Close();
             };
             Items.Children.Add(b);

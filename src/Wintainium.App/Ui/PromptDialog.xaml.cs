@@ -85,6 +85,7 @@ public partial class PromptDialog : Window
             answer = YesNoStop.Yes;
         }
 
+        DoubleClickGuard.ButtonPressed();
         Close();
     }
 
@@ -92,12 +93,14 @@ public partial class PromptDialog : Window
     {
         answer = YesNoStop.No;
         text = null;
+        DoubleClickGuard.ButtonPressed();
         Close();
     }
 
     private void B3_Click(object sender, RoutedEventArgs e)
     {
         answer = YesNoStop.Stop;
+        DoubleClickGuard.ButtonPressed();
         Close();
     }
 }
