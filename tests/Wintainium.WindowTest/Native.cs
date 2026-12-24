@@ -69,25 +69,47 @@ internal static class Native
     /// <summary>Saves the whole screen. False when the picture is a single colour, so there was no screen to see.</summary>
     public static bool Screenshot(string file)
     {
-        Rectangle screen = System.Windows.Forms.SystemInformation.VirtualScreen;
-        using var picture = new Bitmap(screen.Width, screen.Height);
-        using (var g = Graphics.FromImage(picture))
+        using Bitmap picture = Capture(System.Windows.Forms.SystemInformation.VirtualScreen);
+        picture.Save(file, ImageFormat.Png);
+        int colors = Colors(picture, step: 8);
+        Console.WriteLine($"      {System.IO.Path.GetFileName(file)}: {picture.Width}x{picture.Height}, {colors} colours sampled");
+        return colors > 1;
+    }
+
+    /// <summary>False while a window's inside is still one colour: it is open but nothing was drawn in it.</summary>
+    public static bool IsPainted(System.Windows.Rect window)
+    {
+        // without the title bar and borders, which Windows draws
+        var inside = new Rectangle((int)window.X + 16, (int)window.Y + 48, (int)window.Width - 32, (int)window.Height - 64);
+        if (inside.Width <= 0 || inside.Height <= 0)
         {
-            g.CopyFromScreen(screen.Location, Point.Empty, screen.Size);
+            return false;
         }
 
-        picture.Save(file, ImageFormat.Png);
+        using Bitmap picture = Capture(inside);
+        return Colors(picture, step: 2) > 1;
+    }
+
+    private static Bitmap Capture(Rectangle area)
+    {
+        var picture = new Bitmap(area.Width, area.Height);
+        using var g = Graphics.FromImage(picture);
+        g.CopyFromScreen(area.Location, Point.Empty, area.Size);
+        return picture;
+    }
+
+    private static int Colors(Bitmap picture, int step)
+    {
         var colors = new HashSet<int>();
-        for (int y = 0; y < picture.Height; y += 8)
+        for (int y = 0; y < picture.Height; y += step)
         {
-            for (int x = 0; x < picture.Width; x += 8)
+            for (int x = 0; x < picture.Width; x += step)
             {
                 colors.Add(picture.GetPixel(x, y).ToArgb());
             }
         }
 
-        Console.WriteLine($"      {System.IO.Path.GetFileName(file)}: {picture.Width}x{picture.Height}, {colors.Count} colours sampled");
-        return colors.Count > 1;
+        return colors.Count;
     }
 
     private static void MoveTo(System.Windows.Point at)

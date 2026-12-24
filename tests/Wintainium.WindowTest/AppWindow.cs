@@ -92,11 +92,13 @@ internal sealed class AppWindow : IDisposable
 
     public void Toggle(string id) => ((TogglePattern)ById(id).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
 
-    /// <summary>Waits for a dialog that shows this text.</summary>
+    /// <summary>Waits for a dialog that has this text and is drawn on screen.</summary>
     public AutomationElement Dialog(string text)
     {
-        return Wait($"a dialog that says \"{text}\"", () => OtherWindows(titled: true)
+        AutomationElement d = Wait($"a dialog that says \"{text}\"", () => OtherWindows(titled: true)
             .FirstOrDefault(w => Texts(w).Any(t => t.Contains(text, StringComparison.Ordinal))));
+        WaitFor($"the dialog that says \"{text}\" to be drawn", () => Native.IsPainted(d.Current.BoundingRectangle));
+        return d;
     }
 
     /// <summary>Presses a dialog's button by its text and waits until every dialog is gone.</summary>
