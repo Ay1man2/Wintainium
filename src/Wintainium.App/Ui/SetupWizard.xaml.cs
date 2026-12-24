@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Session;
@@ -38,6 +39,9 @@ public partial class SetupWizard : Window
         session.Token.ReadSaved(NullLog.Instance);
         TokenResult.Text = SetupSteps.TokenStatus(session.Token.HasSavedToken, session.Token.Expires);
         TokenResult.Foreground = Palette.Muted;
+        (session.Settings.Font == Settings.OriginalFont ? FontSegoe : FontMontserrat).IsChecked = true;
+        FontMontserrat.Checked += (_, _) => PickFont(Settings.DefaultFont);
+        FontSegoe.Checked += (_, _) => PickFont(Settings.OriginalFont);
         SetPage(1);
     }
 
@@ -46,6 +50,21 @@ public partial class SetupWizard : Window
     {
         new SetupWizard(owner, session, shell, scan, makeShortcuts).ShowDialog();
         SetupSteps.MarkSeen(session);
+    }
+
+    /// <summary>X-31: used and saved at once, so Finish isn't needed for it.</summary>
+    private void PickFont(string font)
+    {
+        UiFonts.Apply(font);
+        try
+        {
+            session.Settings.Save("font", font);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            FontNote.Text = $"{ex.Message} The font is back to the earlier one the next time Wintainium starts.";
+            FontNote.Foreground = Palette.Red;
+        }
     }
 
     private void SetPage(int n)

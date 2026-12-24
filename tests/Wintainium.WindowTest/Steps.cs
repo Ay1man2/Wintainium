@@ -17,6 +17,7 @@ internal static class Steps
         ("whats new", WhatsNew),
         ("add app cancel", AddAppCancel),
         ("right-click menu", RightClickMenu),
+        ("font choice", FontChoice),
         ("close", Close),
     ];
 
@@ -135,6 +136,23 @@ internal static class Steps
         app.Shot("remove");
         app.Answer(remove, "No");
         app.WaitForNoMenu();
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>Setup's first step: a click on a font saves it, without Finish.</summary>
+    private static void FontChoice(AppWindow app, SampleData data)
+    {
+        app.Click("BtnSetup");
+        AutomationElement setup = app.Dialog("Welcome to Wintainium");
+        True(AppWindow.IsPicked(setup, "Montserrat"), "Montserrat should be picked at first");
+        AppWindow.Pick(setup, "Segoe UI");
+        app.WaitFor("Segoe UI to be saved", () => data.SavedFont == "Segoe UI");
+        app.Shot("segoe");
+        AppWindow.Pick(setup, "Montserrat");
+        app.WaitFor("Montserrat to be saved", () => data.SavedFont == "Montserrat");
+        app.Shot("montserrat");
+        app.Answer(setup, "Cancel");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
     }

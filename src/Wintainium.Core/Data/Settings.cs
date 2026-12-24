@@ -13,6 +13,12 @@ public sealed class Settings
     public const int DefaultGraceDays = 3;
     public const int DefaultCacheMinutes = 60;
 
+    /// <summary>The font of the windows unless another one is picked.</summary>
+    public const string DefaultFont = "Montserrat";
+
+    /// <summary>The font of v0.4.1 and earlier.</summary>
+    public const string OriginalFont = "Segoe UI";
+
     private readonly JsonObject json;
 
     private Settings(string path, JsonObject json)
@@ -76,6 +82,12 @@ public sealed class Settings
             };
         }
     }
+
+    /// <summary>
+    /// The font of the windows: <see cref="OriginalFont"/> when it was picked in Setup, else
+    /// <see cref="DefaultFont"/>, also when the value is missing or not one of the two (X-31).
+    /// </summary>
+    public string Font => string.Equals(json.GetString("font"), OriginalFont, StringComparison.OrdinalIgnoreCase) ? OriginalFont : DefaultFont;
 
     /// <summary>Scan entries hidden with "Don't show again".</summary>
     public IReadOnlyList<string> ScanIgnore => json.GetStringList("scanIgnore");
