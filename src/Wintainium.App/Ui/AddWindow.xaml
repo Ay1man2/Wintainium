@@ -1,0 +1,153 @@
+<Window x:Class="Wintainium.App.Ui.AddWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Add an app" Width="660" Height="640" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="#1E1E2E" Foreground="#CDD6F4"
+        FontFamily="Segoe UI" FontSize="13" ShowInTaskbar="False" AllowDrop="True"
+        PreviewDragOver="Window_PreviewDragOver" PreviewDrop="Window_PreviewDrop">
+  <Window.Resources>
+    <Style TargetType="TextBox" x:Key="Field">
+      <Setter Property="Background" Value="#313244"/>
+      <Setter Property="Foreground" Value="#CDD6F4"/>
+      <Setter Property="BorderBrush" Value="#45475A"/>
+      <Setter Property="CaretBrush" Value="#CDD6F4"/>
+      <Setter Property="Padding" Value="6,5"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style TargetType="TextBlock" x:Key="Label">
+      <Setter Property="Foreground" Value="#A6ADC8"/>
+      <Setter Property="Margin" Value="0,0,14,0"/>
+    </Style>
+    <Style TargetType="TextBlock" x:Key="Value">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+    <Style TargetType="TextBlock" x:Key="Head">
+      <Setter Property="Foreground" Value="#A6ADC8"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#CDD6F4"/>
+      <Setter Property="Margin" Value="0,0,0,12"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#CDD6F4"/>
+      <Setter Property="Margin" Value="0,0,22,12"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+  </Window.Resources>
+  <Grid Margin="22,18,22,14">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <TextBlock Text="Paste or drop a link to an app" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4"/>
+    <TextBlock Grid.Row="1" Foreground="#BAC2DE" TextWrapping="Wrap" Margin="0,0,0,12"
+               Text="A project page on GitHub, GitLab, Codeberg or another Forgejo site, or an itch.io game."/>
+    <StackPanel Grid.Row="2" Margin="0,0,0,12">
+      <DockPanel>
+        <Button x:Name="FindButton" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Look up" Margin="8,0,0,0" Click="Find_Click"/>
+        <TextBox x:Name="LinkBox" Style="{StaticResource Field}" TextChanged="LinkBox_TextChanged" KeyDown="LinkBox_KeyDown"
+                 AutomationProperties.Name="Link"/>
+      </DockPanel>
+      <Button x:Name="OfferButton" Style="{StaticResource Btn}" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" Click="Offer_Click">
+        <TextBlock x:Name="OfferText" TextTrimming="CharacterEllipsis"/>
+      </Button>
+    </StackPanel>
+
+    <TextBlock x:Name="LinkNote" Grid.Row="3" TextWrapping="Wrap" VerticalAlignment="Top"/>
+    <Border x:Name="Card" Grid.Row="3" Background="#181825" CornerRadius="8" Visibility="Collapsed">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="16,14">
+          <!-- what will happen, in short -->
+          <DockPanel x:Name="SummaryPanel" LastChildFill="True" VerticalAlignment="Top">
+            <Button x:Name="EditButton" DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource Btn}" Content="Edit" Margin="12,0,0,0"
+                    ToolTip="Change the name, folder, file and more" Click="Edit_Click"/>
+            <StackPanel>
+              <TextBlock x:Name="SName" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,14"/>
+              <Grid x:Name="InstallSummary">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource Label}" Text="Latest version"/>
+                <TextBlock x:Name="SVersion" Grid.Column="1" Style="{StaticResource Value}"/>
+                <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="File"/>
+                <StackPanel Grid.Row="1" Grid.Column="1">
+                  <TextBlock x:Name="SFile" Style="{StaticResource Value}"/>
+                  <Button x:Name="SPickFile" Style="{StaticResource Btn}" HorizontalAlignment="Left" Content="Choose a file..." Click="PickFile_Click"/>
+                </StackPanel>
+                <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Installs into"/>
+                <TextBlock x:Name="SFolder" Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}"/>
+              </Grid>
+            </StackPanel>
+          </DockPanel>
+
+          <!-- every answer, to change if wanted -->
+          <StackPanel x:Name="EditPanel" Visibility="Collapsed">
+            <TextBlock x:Name="EVersion" Foreground="#A6ADC8" Margin="0,0,0,10"/>
+            <TextBlock Style="{StaticResource Head}" Text="Name in the list"/>
+            <TextBox x:Name="NameBox" Style="{StaticResource Field}" Margin="0,0,0,12" TextChanged="NameBox_TextChanged" AutomationProperties.Name="Name in the list"/>
+            <CheckBox x:Name="PreCheck" Content="Include pre-releases and nightlies" Click="PreCheck_Click"/>
+            <StackPanel x:Name="HavePanel" Orientation="Horizontal">
+              <RadioButton x:Name="InstallNow" Content="Install it now" Click="Have_Click"/>
+              <RadioButton x:Name="HaveIt" Content="I already have it" Click="Have_Click"/>
+            </StackPanel>
+            <StackPanel x:Name="InstallFields">
+              <TextBlock Style="{StaticResource Head}" Text="Install folder"/>
+              <DockPanel Margin="0,0,0,12">
+                <Button x:Name="BrowseFolder" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Browse..." Margin="8,0,0,0" Click="BrowseFolder_Click"/>
+                <TextBox x:Name="FolderBox" Style="{StaticResource Field}" TextChanged="FolderBox_TextChanged" AutomationProperties.Name="Install folder"/>
+              </DockPanel>
+              <TextBlock Style="{StaticResource Head}" Text="File to download"/>
+              <DockPanel Margin="0,0,0,12">
+                <Button x:Name="EPickFile" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Choose..." Margin="8,0,0,0" Click="PickFile_Click"/>
+                <TextBlock x:Name="EFile" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              </DockPanel>
+              <CheckBox x:Name="AskMain" Content="Let me pick the main program after unpacking" Click="Answer_Click"
+                        ToolTip="Otherwise you are only asked when it isn't clear"/>
+              <CheckBox x:Name="PackCheck" Content="If it has no program, track it as a mod or data pack" Click="Answer_Click"/>
+            </StackPanel>
+            <StackPanel x:Name="HaveFields">
+              <TextBlock x:Name="HaveHead" Style="{StaticResource Head}"/>
+              <TextBox x:Name="HaveBox" Style="{StaticResource Field}" Margin="0,0,0,8" TextChanged="HaveBox_TextChanged" AutomationProperties.Name="Where it is"/>
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="BrowseExe" Style="{StaticResource Btn}" Content="Pick program..." Click="BrowseExe_Click"/>
+                <Button x:Name="BrowseMod" Style="{StaticResource Btn}" Content="Pick mod folder..." Click="BrowseMod_Click"/>
+              </StackPanel>
+              <CheckBox x:Name="IsLatest" Margin="0,4,0,12" Click="Answer_Click"/>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+    </Border>
+
+    <StackPanel Grid.Row="4" Margin="0,10,0,0">
+      <TextBlock x:Name="Note" TextWrapping="Wrap" Foreground="#F9E2AF"/>
+      <ItemsControl x:Name="Steps">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" TextWrapping="Wrap"
+                       FontFamily="Cascadia Mono, Consolas" FontSize="12" Margin="0,1"/>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock x:Name="ProgressText" Foreground="#A6ADC8" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextTrimming="CharacterEllipsis"/>
+    </StackPanel>
+
+    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+      <Button x:Name="CancelButton" Style="{StaticResource Btn}" Content="Cancel" IsCancel="True"/>
+      <Button x:Name="GoButton" Style="{StaticResource Primary}" Content="Install" MinWidth="86" Margin="0,0,0,8" IsEnabled="False" Click="Go_Click" PreviewKeyDown="Go_PreviewKeyDown"/>
+    </StackPanel>
+  </Grid>
+</Window>

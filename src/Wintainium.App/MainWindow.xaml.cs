@@ -335,9 +335,10 @@ public partial class MainWindow : Window
     private async void BtnAdd_Click(object sender, RoutedEventArgs e) =>
         await RunBusyAsync("Adding an app...", async () =>
         {
-            AddApp add = session!.AddApp(prompts, shell, threats);
-            await Task.Run(() => add.RunAsync());
-            await RefreshGridAsync(force: false);
+            if (AddWindow.Run(this, session!, log, shell, threats) is not null)
+            {
+                await RefreshGridAsync(force: false);
+            }
         });
 
     // M-14: a refresh after Setup; after Scan only when something was added
@@ -505,7 +506,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The folder a picker opens in: the given one, or its nearest parent that exists.</summary>
-    private static string? StartFolder(string? folder)
+    internal static string? StartFolder(string? folder)
     {
         for (string? d = folder; !string.IsNullOrEmpty(d); d = Path.GetDirectoryName(d))
         {
