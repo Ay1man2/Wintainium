@@ -4,8 +4,9 @@
              ShutdownMode="OnMainWindowClose">
   <Application.Resources>
     <ResourceDictionary>
-    <!-- the question boxes' shared look -->
+    <!-- the font, and the question boxes' shared look -->
     <ResourceDictionary.MergedDictionaries>
+      <ResourceDictionary Source="Ui/Font.xaml"/>
       <ResourceDictionary Source="Ui/Boxes.xaml"/>
     </ResourceDictionary.MergedDictionaries>
     <!-- Styles and palette as in v0.3.0 (M-15). -->
