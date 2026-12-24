@@ -230,6 +230,38 @@ public sealed class DownloadTests : IDisposable
         Assert.Equal([QuarantineHelp.VirusTotalBase + Hash], rig.Shell.Opened);
     }
 
+    [Fact(DisplayName = "X-29: Windows Security help uses GitHub's current SHA-256, not the one of a replaced file")]
+    public async Task Quarantine_help_uses_the_current_digest()
+    {
+        await Quarantined((_, _) => Task.FromResult<ReleaseInfo?>(new ReleaseInfo { Assets = [ZipWith("sha256:" + Hash)] }), ZipWith("sha256:" + new string('0', 64)));
+        Assert.Contains($"  Published SHA-256 (GitHub): {Hash}", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Equal([QuarantineHelp.VirusTotalBase + Hash, QuarantineHelp.FalsePositiveForm], rig.Shell.Opened);
+    }
+
+    [Fact(DisplayName = "X-29: Windows Security help shows no GitHub SHA-256 when the current one can't be read")]
+    public async Task Quarantine_help_without_a_current_digest_shows_none()
+    {
+        await Quarantined((_, _) => throw new LookupException("down"), ZipWith("sha256:" + new string('0', 64)));
+        Assert.DoesNotContain("Published SHA-256", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Equal([QuarantineHelp.FalsePositiveForm], rig.Shell.Opened);
+    }
+
+    [Theory(DisplayName = "X-29: Windows Security help asks GitHub nothing when it has no use for the answer")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Quarantine_help_skips_the_lookup(bool checksumFile)
+    {
+        int lookups = 0;
+        ReleaseAsset[] assets = checksumFile ? [ZipWith("sha256:" + Hash), new(Zip.Name + ".sha256", Zip.Url + ".sha256")] : [Zip];
+        await Quarantined((_, _) =>
+        {
+            lookups++;
+            return Task.FromResult<ReleaseInfo?>(null);
+        }, assets);
+        Assert.Equal(0, lookups);
+        Assert.Equal(checksumFile, rig.Log.AllText.Contains("Published SHA-256", StringComparison.Ordinal));
+    }
+
     [Fact(DisplayName = "http checksum file not fetched")]
     public async Task Http_checksum_not_fetched()
     {
@@ -368,7 +400,10 @@ public sealed class DownloadTests : IDisposable
     }
 
     /// <summary>Windows Security removes the file during the wait right after the download.</summary>
-    private async Task<(string? File, ThreatDetection Det)> Quarantined()
+    private Task<(string? File, ThreatDetection Det)> Quarantined() =>
+        Quarantined(null, Zip, new ReleaseAsset(Zip.Name + ".sha256", Base + "Tool-v1.2-Windows-x64.zip.sha256"));
+
+    private async Task<(string? File, ThreatDetection Det)> Quarantined(Func<AppEntry, CancellationToken, Task<ReleaseInfo?>>? latest, params ReleaseAsset[] assets)
     {
         var det = new ThreatDetection("Trojan:Win32/Wacatac.B!ml", 2147735505);
         rig.Threats = new FakeThreats(det);
@@ -385,8 +420,8 @@ public sealed class DownloadTests : IDisposable
         };
         rig.Prompts.Confirms.Enqueue(true);
         rig.Prompts.Confirms.Enqueue(true);
-        AppRow row = Row("""{ "name": "Tool", "asset": "x64\\.zip$" }""", Zip, new ReleaseAsset(Zip.Name + ".sha256", Base + "Tool-v1.2-Windows-x64.zip.sha256"));
-        return (await new Updater(quarantining, null).GetAssetFileAsync(row), det);
+        AppRow row = Row("""{ "name": "Tool", "asset": "x64\\.zip$" }""", assets);
+        return (await new Updater(quarantining, null, latest).GetAssetFileAsync(row), det);
     }
 
     [Fact(DisplayName = "quarantine: names the detection, warns, shows the SHA-256, offers VirusTotal and Microsoft's form, returns nothing")]

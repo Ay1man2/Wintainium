@@ -148,7 +148,7 @@ public sealed class AppSession : IDisposable
     public AddApp AddApp(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null)
     {
         InstallContext ctx = InstallContext(prompts, shell, threats);
-        return new AddApp(ctx, new Updater(ctx, List), List, InstallRoot, LatestReleaseAsync);
+        return new AddApp(ctx, new Updater(ctx, List, LatestReleaseAsync), List, InstallRoot, LatestReleaseAsync);
     }
 
     /// <summary>Looks one app up with the saved token, without the cache.</summary>

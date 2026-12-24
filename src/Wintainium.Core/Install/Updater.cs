@@ -193,7 +193,7 @@ public sealed class Updater
         DownloadOutcome got = await downloader.SaveAsync(asset.Url, file, Path.GetFileName(file), cancel).ConfigureAwait(false);
         if (got == DownloadOutcome.Removed)
         {
-            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, asset.Digest, cancel).ConfigureAwait(false);
+            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
             return null;
         }
 
@@ -202,10 +202,10 @@ public sealed class Updater
             return null;
         }
 
-        ChecksumOutcome check = await Checksums.VerifyAsync(row.Assets, asset.Name, file, ctx, downloader, asset.Digest, c => FreshDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
+        ChecksumOutcome check = await Checksums.VerifyAsync(row.Assets, asset.Name, file, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
         if (check == ChecksumOutcome.Removed)
         {
-            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, asset.Digest, cancel).ConfigureAwait(false);
+            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
             return null;
         }
 
@@ -219,11 +219,11 @@ public sealed class Updater
     }
 
     /// <summary>GitHub's SHA-256 of the file as it is now, or "" when it can't be asked.</summary>
-    private async Task<string> FreshDigestAsync(AppEntry app, ReleaseAsset asset, CancellationToken cancel)
+    internal async Task<string> CurrentDigestAsync(AppEntry app, ReleaseAsset asset, CancellationToken cancel)
     {
         if (latestRelease is null)
         {
-            return "";
+            return asset.Digest;
         }
 
         try
