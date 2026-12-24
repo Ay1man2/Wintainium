@@ -6,7 +6,8 @@ using Wintainium.Core.Releases;
 namespace Wintainium.Core.Install;
 
 /// <summary>The SHA-256 a release publishes for a file, or why it couldn't be used.</summary>
-public sealed record PublishedHash(string From, string? Hash, string? Error);
+/// <param name="FromGitHub">True when no checksum file is published and this is GitHub's own SHA-256 of the file (X-29).</param>
+public sealed record PublishedHash(string From, string? Hash, string? Error, bool FromGitHub = false);
 
 public enum ChecksumOutcome
 {
@@ -22,8 +23,11 @@ public enum ChecksumOutcome
 /// <summary>Published checksums (Get-PublishedHash, Test-Checksum).</summary>
 public static partial class Checksums
 {
-    /// <summary>Finds file.sha256, else a SHA256SUMS / checksums.txt style list. Null when there is none.</summary>
-    public static async Task<PublishedHash?> FindAsync(IReadOnlyList<ReleaseAsset> assets, string name, Downloader downloader, CancellationToken cancel = default)
+    /// <summary>
+    /// Finds file.sha256, else a SHA256SUMS / checksums.txt style list, else uses
+    /// <paramref name="digest"/>, GitHub's own SHA-256 of the file. Null when there is none.
+    /// </summary>
+    public static async Task<PublishedHash?> FindAsync(IReadOnlyList<ReleaseAsset> assets, string name, Downloader downloader, string digest = "", CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(assets);
         ArgumentNullException.ThrowIfNull(downloader);
@@ -33,7 +37,7 @@ public static partial class Checksums
         sum ??= all.FirstOrDefault(a => ListName().IsMatch(a.Name));
         if (sum is null)
         {
-            return null;
+            return ParseDigest(digest) is string hash ? new PublishedHash("GitHub", hash, null, FromGitHub: true) : null;
         }
 
         if (!Links.IsHttps(sum.Url))
@@ -58,11 +62,24 @@ public static partial class Checksums
     /// Compares a download with its published SHA-256. A checksum file that exists but can't be
     /// used refuses the download (X-03): v0.3.0 went ahead "not verified".
     /// </summary>
-    public static async Task<ChecksumOutcome> VerifyAsync(IReadOnlyList<ReleaseAsset> assets, string name, string file, InstallContext ctx, Downloader downloader, CancellationToken cancel = default)
+    /// <param name="digest">GitHub's own SHA-256 of the file, used when no checksum file is published (X-29).</param>
+    /// <param name="freshDigest">
+    /// Asks GitHub for that digest again. The known one can be from a saved lookup, and nightly builds
+    /// replace their files under the same name, so a mismatch is only believed after asking again.
+    /// </param>
+    public static async Task<ChecksumOutcome> VerifyAsync(
+        IReadOnlyList<ReleaseAsset> assets,
+        string name,
+        string file,
+        InstallContext ctx,
+        Downloader downloader,
+        string digest = "",
+        Func<CancellationToken, Task<string>>? freshDigest = null,
+        CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ILog log = ctx.Log;
-        PublishedHash? p = await FindAsync(assets, name, downloader, cancel).ConfigureAwait(false);
+        PublishedHash? p = await FindAsync(assets, name, downloader, digest, cancel).ConfigureAwait(false);
         if (p is null)
         {
             log.Write("  No checksum is published for this file, so there was no integrity check.", LogColor.DarkGray);
@@ -99,16 +116,30 @@ public static partial class Checksums
             return ChecksumOutcome.Bad;
         }
 
+        if (p.FromGitHub && actual != p.Hash && freshDigest is not null
+            && ParseDigest(await freshDigest(cancel).ConfigureAwait(false)) is string fresh)
+        {
+            p = p with { Hash = fresh };
+        }
+
+        string source = p.FromGitHub ? "the one GitHub lists for this file" : $"the published checksum ({p.From})";
         if (actual == p.Hash)
         {
-            log.Write($"  SHA-256 matches the published checksum ({p.From}).", LogColor.Green);
+            log.Write($"  SHA-256 matches {source}.", LogColor.Green);
             return ChecksumOutcome.Ok;
         }
 
-        log.Write($"  SHA-256 does NOT match the published checksum ({p.From}). The download was deleted.", LogColor.Red);
+        log.Write($"  SHA-256 does NOT match {source}. The download was deleted.", LogColor.Red);
         log.Write($"    expected {p.Hash}", LogColor.Red);
         log.Write($"    got      {actual}", LogColor.Red);
         return ChecksumOutcome.Bad;
+    }
+
+    /// <summary>The hash in "sha256:&lt;hex&gt;", or null for anything else (no digest, another algorithm).</summary>
+    internal static string? ParseDigest(string digest)
+    {
+        Match m = Sha256Digest().Match(digest);
+        return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
     }
 
     /// <summary>
@@ -150,6 +181,9 @@ public static partial class Checksums
 
     [GeneratedRegex(@"^(sha256sums|checksums?|sha256|hashes)(\.txt|\.sha256)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ListName();
+
+    [GeneratedRegex(@"\Asha256:([0-9a-f]{64})\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Sha256Digest();
 
     [GeneratedRegex(@"\b([0-9a-f]{64})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Sha256();

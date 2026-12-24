@@ -310,6 +310,29 @@ public sealed class SessionTests : IDisposable
         s.WriteLookupNotes();
     }
 
+    [Fact(DisplayName = "X-29: from lookup to download, a file replaced since the refresh passes and a wrong one doesn't")]
+    public async Task Digest_goes_from_the_lookup_to_the_download()
+    {
+        byte[] payload = [1, 2, 3];
+        string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(payload));
+        string listed = new('0', 64);
+        http.On("https://api.github.com/repos/o/tool/releases/tags/nightly", _ => FakeHttp.Json(
+            $$"""{ "tag_name": "nightly", "assets": [ { "name": "tool.zip", "browser_download_url": "https://dl.example/tool.zip", "digest": "sha256:{{listed}}" } ] }"""));
+        http.On("https://dl.example/tool.zip", _ => new HttpResponseMessage { Content = new ByteArrayContent(payload) });
+        dir.Write("wintainium-settings.json", $$"""{ "downloadDir": "{{Esc(dir.File("dl"))}}" }""");
+        dir.Write("wintainium-apps.json", """[ { "name": "Tool", "exe": "", "source": "github", "repo": "o/tool", "tag": "nightly" } ]""");
+        using AppSession s = AppSession.Open(dir.Path, log, new FakeProtector(), client);
+        AppRow row = Assert.Single(await s.RefreshAsync(false));
+        var updater = s.Updater(new FakePrompts(), new FakeShell());
+
+        Assert.Null(await updater.GetAssetFileAsync(row));
+        Assert.False(File.Exists(dir.File("dl/tool.zip")));
+
+        listed = hash;
+        Assert.Equal(dir.File("dl/tool.zip"), await updater.GetAssetFileAsync(row));
+        Assert.Contains("SHA-256 matches the one GitHub lists for this file.", log.AllText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Gold_is_saved_and_applied_to_the_self_row()
     {
