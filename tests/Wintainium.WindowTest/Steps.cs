@@ -16,6 +16,7 @@ internal static class Steps
         ("whats new", WhatsNew),
         ("add app cancel", AddAppCancel),
         ("right-click menu", RightClickMenu),
+        ("enter opens drawn boxes", EnterOpensDrawnBoxes),
         ("close", Close),
     ];
 
@@ -105,6 +106,40 @@ internal static class Steps
         app.WaitForNoMenu();
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
+    }
+
+    private static void EnterOpensDrawnBoxes(AppWindow app, SampleData data)
+    {
+        const int Tries = 150;
+        int blank = 0;
+        double slowest = 0;
+        for (int i = 1; i <= Tries; i++)
+        {
+            app.DoubleClick(SampleData.Updatable);
+            app.Dialog($"How do you want to update {SampleData.Updatable}?");
+            Native.PressEnter();
+            if (app.TimeToDraw("Which file?") is TimeSpan t)
+            {
+                slowest = Math.Max(slowest, t.TotalMilliseconds);
+            }
+            else
+            {
+                blank++;
+                Console.WriteLine($"      try {i}: \"Which file?\" stayed blank for 2 s");
+            }
+
+            if (i == 1)
+            {
+                app.Shot("which-file");
+            }
+
+            Native.PressEscape();
+            app.WaitForNoDialog();
+            app.WaitUntilReady();
+        }
+
+        Console.WriteLine($"      {blank} of {Tries} boxes stayed blank; the others were drawn within {slowest:0} ms");
+        True(blank == 0, $"{blank} of {Tries} boxes stayed blank");
     }
 
     private static void Close(AppWindow app, SampleData data)

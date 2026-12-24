@@ -101,6 +101,25 @@ internal sealed class AppWindow : IDisposable
         return d;
     }
 
+    /// <summary>Waits for the dialog, then up to 2 s for it to be drawn: the time that took, or null when it stayed blank.</summary>
+    public TimeSpan? TimeToDraw(string text)
+    {
+        AutomationElement d = Wait($"a dialog that says \"{text}\"", () => OtherWindows(titled: true)
+            .FirstOrDefault(w => Texts(w).Any(t => t.Contains(text, StringComparison.Ordinal))));
+        var time = Stopwatch.StartNew();
+        while (time.Elapsed.TotalSeconds < 2)
+        {
+            if (Native.IsPainted(d.Current.BoundingRectangle))
+            {
+                return time.Elapsed;
+            }
+
+            Thread.Sleep(20);
+        }
+
+        return null;
+    }
+
     /// <summary>Presses a dialog's button by its text and waits until every dialog is gone.</summary>
     public void Answer(AutomationElement dialog, string button)
     {

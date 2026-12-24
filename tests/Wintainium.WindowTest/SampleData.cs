@@ -82,6 +82,11 @@ internal sealed class SampleData : IDisposable
             ["Page"] = $"https://github.com/{repo}/releases/tag/{latest}",
             ["Assets"] = new JsonArray(new JsonObject
             {
+                ["name"] = "app-linux.tar.gz",
+                ["browser_download_url"] = $"https://github.com/{repo}/releases/download/{latest}/app-linux.tar.gz",
+            },
+            new JsonObject
+            {
                 ["name"] = "app-win-x64.zip",
                 ["browser_download_url"] = $"https://github.com/{repo}/releases/download/{latest}/app-win-x64.zip",
             }),

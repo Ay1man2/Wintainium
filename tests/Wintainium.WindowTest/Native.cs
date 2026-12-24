@@ -60,6 +60,12 @@ internal static class Native
         mouse_event(RightUp, 0, 0, 0, UIntPtr.Zero);
     }
 
+    public static void PressEnter()
+    {
+        keybd_event(0x0D, 0, 0, UIntPtr.Zero);
+        keybd_event(0x0D, 0, KeyUp, UIntPtr.Zero);
+    }
+
     public static void PressEscape()
     {
         keybd_event(VkEscape, 0, 0, UIntPtr.Zero);
