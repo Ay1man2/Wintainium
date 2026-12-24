@@ -50,7 +50,7 @@ public partial class EditWindow : BoxWindow
         ContentRendered += async (_, _) =>
         {
             NameBox.Focus();
-            NameBox.SelectAll();
+            NameBox.CaretIndex = NameBox.Text.Length;
             await LookUpFilesAsync();
         };
         var lookups = new CancellationTokenSource();
