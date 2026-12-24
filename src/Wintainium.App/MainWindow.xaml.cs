@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private AppSession? session;
     private bool busy;
     private bool closeConfirmed;
+    private bool closed;
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
     public MainWindow(string dataFolder, bool setupFirst = false)
@@ -46,7 +47,11 @@ public partial class MainWindow : Window
         PreviewKeyDown += Window_PreviewKeyDown;
         ContentRendered += Window_ContentRendered;
         Closing += Window_Closing;
-        Closed += (_, _) => session?.Dispose();
+        Closed += (_, _) =>
+        {
+            closed = true;
+            session?.Dispose();
+        };
     }
 
     /// <summary>The log pane, for errors nothing else caught (App.DispatcherUnhandledException).</summary>
@@ -97,10 +102,23 @@ public partial class MainWindow : Window
     {
         try
         {
-            session = AppSession.Open(dataFolder, log, SecretProtector.ForCurrentUser(), self: new StatusEngine.SelfInfo(AppContext.BaseDirectory, AppInfo.Version));
+            AppSession opened = await Task.Run(() => AppSession.Open(
+                dataFolder, log, SecretProtector.ForCurrentUser(), self: new StatusEngine.SelfInfo(AppContext.BaseDirectory, AppInfo.Version)));
+            if (closed)
+            {
+                opened.Dispose();
+                return;
+            }
+
+            session = opened;
         }
         catch (Exception ex) when (ex is AppListLoadException or IOException or UnauthorizedAccessException)
         {
+            if (closed)
+            {
+                return;
+            }
+
             MessageBox.Show(this, ex.Message, AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
             Close();
             return;
@@ -154,18 +172,36 @@ public partial class MainWindow : Window
         log.SetStatus(on ? label : "Ready");
     }
 
-    /// <summary>Update-Grid: looks everything up again and keeps the selected app selected.</summary>
+    /// <summary>
+    /// Update-Grid: shows the saved answers at once, then looks everything up and changes the rows
+    /// in place. They are sorted once, at the end; the selected app stays selected.
+    /// </summary>
     private async Task RefreshGridAsync(bool force)
     {
         AppSession s = session!;
-        string? keep = Selected?.App;
-        IReadOnlyList<AppRow> rows = await Task.Run(() => s.RefreshAsync(force, new DirectProgress(log.Progress)));
-        Grid.ItemsSource = rows;
-        ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
-        view.Filter = o => o is AppRow r && RowViews.IsVisible(r, Search.Text, OnlyUpdates.IsChecked == true);
-        if (keep is not null)
+        var display = new GridDisplay(this);
+        IReadOnlyList<AppRow> rows;
+        try
         {
-            Grid.SelectedItem = rows.FirstOrDefault(r => r.App == keep);
+            rows = await Task.Run(() => s.RefreshAsync(force, new DirectProgress(log.Progress), display: display));
+        }
+        catch
+        {
+            // the caller logs the error; the list keeps what it shows
+            Summary.Text = StatusSummary.Stopped(s.Rows);
+            Summary.Foreground = Palette.Red;
+            RefreshView();
+            throw;
+        }
+
+        if (Grid.ItemsSource is IReadOnlyList<AppRow> shown && shown.SequenceEqual(rows))
+        {
+            // same order: only the filter may have something to add or hide
+            RefreshView();
+        }
+        else
+        {
+            SetRows(rows);
         }
 
         (string text, StatusSummary.Tone tone) = StatusSummary.For(rows, DateTime.Now);
@@ -177,6 +213,44 @@ public partial class MainWindow : Window
             _ => Palette.Red,
         };
         s.WriteLookupNotes();
+    }
+
+    /// <summary>Puts rows in the grid; the selected app stays selected and the list stays scrolled where it was.</summary>
+    private void SetRows(IReadOnlyList<AppRow> rows)
+    {
+        string? keep = Selected?.App;
+        Grid.ItemsSource = rows;
+        ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
+        view.Filter = o => o is AppRow r && RowViews.IsVisible(r, Search.Text, OnlyUpdates.IsChecked == true);
+        if (keep is not null)
+        {
+            Grid.SelectedItem = rows.FirstOrDefault(r => r.App == keep);
+        }
+    }
+
+    private void ShowChecking(IReadOnlyList<AppRow> rows)
+    {
+        Summary.Text = StatusSummary.Checking(rows);
+        Summary.Foreground = Palette.Muted;
+    }
+
+    /// <summary>Shows a refresh in the grid while it runs, on the window's thread.</summary>
+    private sealed class GridDisplay(MainWindow window) : IRowsDisplay
+    {
+        private IReadOnlyList<AppRow> rows = [];
+
+        public void Show(IReadOnlyList<AppRow> rows) => window.Dispatcher.Invoke(() =>
+        {
+            this.rows = rows;
+            window.SetRows(rows);
+            window.ShowChecking(rows);
+        });
+
+        public void Update(AppRow shown, AppRow fresh) => window.Dispatcher.Invoke(() =>
+        {
+            shown.Take(fresh);
+            window.ShowChecking(rows);
+        });
     }
 
     private void RefreshView()

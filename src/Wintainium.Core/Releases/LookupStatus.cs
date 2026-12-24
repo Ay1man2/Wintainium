@@ -15,6 +15,9 @@ public static class Statuses
     public const string LookupFailed = "lookup failed";
     public const string ExeNotFound = "exe not found";
     public const string CheckManually = "check manually";
+
+    /// <summary>Being looked up now, with no saved answer to show meanwhile.</summary>
+    public const string Checking = "checking...";
 }
 
 /// <summary>

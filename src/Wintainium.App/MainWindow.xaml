@@ -151,7 +151,7 @@
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <Border x:Name="pill" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left" Background="#313244">
-                <TextBlock x:Name="pt" Text="{Binding Status}" FontSize="12" Foreground="#A6ADC8"/>
+                <TextBlock x:Name="pt" Text="{Binding StatusText}" FontSize="12" Foreground="#A6ADC8"/>
               </Border>
               <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Status}" Value="UPDATE">
@@ -182,6 +182,10 @@
                 <DataTrigger Binding="{Binding Status}" Value="exe not found">
                   <Setter TargetName="pill" Property="Background" Value="#3B2530"/>
                   <Setter TargetName="pt" Property="Foreground" Value="#F38BA8"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Checking}" Value="True">
+                  <Setter TargetName="pill" Property="Opacity" Value="0.6"/>
+                  <Setter TargetName="pill" Property="ToolTip" Value="From the last check. Looking for a newer release now..."/>
                 </DataTrigger>
               </DataTemplate.Triggers>
             </DataTemplate>

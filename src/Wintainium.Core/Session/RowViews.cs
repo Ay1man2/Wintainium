@@ -20,7 +20,7 @@ public static partial class RowViews
     public static bool IsVisible(AppRow row, string? search, bool onlyUpdates)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (onlyUpdates && row.Status == Statuses.UpToDate)
+        if (onlyUpdates && row.Status is (Statuses.UpToDate or Statuses.Checking))
         {
             return false;
         }
