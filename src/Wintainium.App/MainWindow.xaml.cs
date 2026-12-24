@@ -314,7 +314,7 @@ public partial class MainWindow : Window
     private void Filter_Changed(object sender, RoutedEventArgs e)
     {
         SearchHint.Visibility = string.IsNullOrEmpty(Search.Text) ? Visibility.Visible : Visibility.Collapsed;
-        RefreshView();
+        // RefreshView();
     }
 
     private async void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
