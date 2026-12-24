@@ -3,7 +3,7 @@
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
               xmlns:ui="clr-namespace:Wintainium.App.Ui"
               Title="Add an app" Question="Paste or drop a link to an app"
-              VerticalContentAlignment="Stretch" AllowDrop="True"
+              AllowDrop="True"
               PreviewDragOver="Window_PreviewDragOver" PreviewDrop="Window_PreviewDrop">
   <ui:BoxWindow.Resources>
     <Style TargetType="TextBlock" x:Key="Label">
@@ -37,7 +37,7 @@
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
   </ui:BoxWindow.Resources>
-  <Grid Margin="0,4,0,0">
+  <Grid Margin="0,-6,0,0">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
@@ -46,7 +46,7 @@
     </Grid.RowDefinitions>
     <TextBlock Foreground="#BAC2DE" TextWrapping="Wrap" Margin="0,0,0,12"
                Text="A project page on GitHub, GitLab, Codeberg or another Forgejo site, or an itch.io game."/>
-    <StackPanel Grid.Row="1" Margin="0,0,0,12">
+    <StackPanel Grid.Row="1" Margin="0,0,0,10">
       <DockPanel>
         <Button x:Name="FindButton" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Look up" Click="Find_Click"/>
         <TextBox x:Name="LinkBox" Style="{StaticResource BoxInput}" TextChanged="LinkBox_TextChanged" KeyDown="LinkBox_KeyDown"
@@ -58,7 +58,7 @@
     </StackPanel>
 
     <TextBlock x:Name="LinkNote" Grid.Row="2" Style="{StaticResource Message}" VerticalAlignment="Top"/>
-    <Border x:Name="Card" Grid.Row="2" Background="#181825" CornerRadius="8" Margin="0,0,0,10" Visibility="Collapsed">
+    <Border x:Name="Card" Grid.Row="2" Background="#181825" CornerRadius="8" Margin="0,0,0,4" Visibility="Collapsed">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="16,14">
           <!-- what will happen, in short -->
@@ -129,7 +129,7 @@
       </ScrollViewer>
     </Border>
 
-    <StackPanel Grid.Row="3">
+    <StackPanel Grid.Row="3" Margin="0,4,0,0">
       <TextBlock x:Name="Note" Style="{StaticResource Message}"/>
       <ItemsControl x:Name="Steps">
         <ItemsControl.ItemTemplate>

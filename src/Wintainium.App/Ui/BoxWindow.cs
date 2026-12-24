@@ -3,23 +3,23 @@ using System.Windows;
 namespace Wintainium.App.Ui;
 
 /// <summary>
-/// The base of every question box: the same size, frame and button bar (Boxes.xaml), centred on its
-/// owner. It holds a context text, the question, an optional body (<see cref="System.Windows.Controls.ContentControl.Content"/>)
-/// and the buttons. Set VerticalContentAlignment to Center for a short question without a list.
+/// The base of every question box: the same width, frame and buttons (Boxes.xaml), as tall as its content
+/// and centred on its owner. It holds a context text, details, the question, an optional body
+/// (<see cref="System.Windows.Controls.ContentControl.Content"/>) and the buttons.
 /// </summary>
 public class BoxWindow : Window
 {
     public static readonly DependencyProperty ContextProperty =
         DependencyProperty.Register(nameof(Context), typeof(string), typeof(BoxWindow), new PropertyMetadata(""));
 
+    public static readonly DependencyProperty DetailsProperty =
+        DependencyProperty.Register(nameof(Details), typeof(string), typeof(BoxWindow), new PropertyMetadata(""));
+
     public static readonly DependencyProperty QuestionProperty =
         DependencyProperty.Register(nameof(Question), typeof(string), typeof(BoxWindow), new PropertyMetadata(""));
 
     public static readonly DependencyProperty ButtonsProperty =
         DependencyProperty.Register(nameof(Buttons), typeof(object), typeof(BoxWindow));
-
-    public static readonly DependencyProperty ShowMarkProperty =
-        DependencyProperty.Register(nameof(ShowMark), typeof(bool), typeof(BoxWindow), new PropertyMetadata(false));
 
     public BoxWindow()
     {
@@ -42,20 +42,21 @@ public class BoxWindow : Window
         set => SetValue(ContextProperty, value);
     }
 
+    /// <summary>A longer text between the context and the question; "" hides it. It scrolls when it doesn't fit.</summary>
+    public string Details
+    {
+        get => (string)GetValue(DetailsProperty);
+        set => SetValue(DetailsProperty, value);
+    }
+
+    /// <summary>The question itself. Always visible, so keep it short.</summary>
     public string Question
     {
         get => (string)GetValue(QuestionProperty);
         set => SetValue(QuestionProperty, value);
     }
 
-    /// <summary>Shows a question mark beside the text, for a question that only has buttons.</summary>
-    public bool ShowMark
-    {
-        get => (bool)GetValue(ShowMarkProperty);
-        set => SetValue(ShowMarkProperty, value);
-    }
-
-    /// <summary>The button bar's content, usually a StackPanel of BoxPrimary and BoxButton buttons, the main one first.</summary>
+    /// <summary>The buttons at the bottom right, usually a StackPanel of BoxPrimary and BoxButton buttons, the main one first.</summary>
     public object? Buttons
     {
         get => GetValue(ButtonsProperty);

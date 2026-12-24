@@ -5,7 +5,7 @@ namespace Wintainium.App.Ui;
 
 /// <summary>
 /// The question box (Show-Prompt): recent log lines for context, the question, and Yes / No
-/// (/ Stop) buttons or a text box with OK / Cancel.
+/// (/ Cancel) buttons or a text box with OK / Cancel.
 /// </summary>
 public partial class PromptDialog : BoxWindow
 {
@@ -19,7 +19,12 @@ public partial class PromptDialog : BoxWindow
         Over(owner);
         this.textMode = textMode;
         Context = context;
-        Question = question.Trim();
+
+        // of a long text only the last line asks something: it stays visible while the rest scrolls
+        question = question.Trim();
+        int lastLine = question.LastIndexOf('\n') + 1;
+        Details = question[..lastLine].TrimEnd();
+        Question = question[lastLine..];
         if (textMode)
         {
             B1.Content = "OK";
@@ -31,15 +36,14 @@ public partial class PromptDialog : BoxWindow
         }
         else
         {
-            Input.Visibility = Visibility.Collapsed;
-            ShowMark = true;
+            Content = null; // no text box
             B1.Content = "Yes";
             B1.IsDefault = yesIsDefault;
             B2.Content = "No";
             B2.IsCancel = true;
             if (offerStop)
             {
-                B3.Content = "Stop";
+                B3.Content = "Cancel"; // ends the whole run; No only skips this app
             }
             else
             {
@@ -48,7 +52,7 @@ public partial class PromptDialog : BoxWindow
         }
     }
 
-    /// <summary>Yes / No (/ Stop). Closing the box is No; Enter is Yes only when <paramref name="yesIsDefault"/>.</summary>
+    /// <summary>Yes / No (/ Cancel, the Stop answer). Closing the box is No; Enter is Yes only when <paramref name="yesIsDefault"/>.</summary>
     public static YesNoStop Ask(Window? owner, string context, string question, bool offerStop, bool yesIsDefault = false)
     {
         var d = new PromptDialog(owner, context, question, textMode: false, offerStop, yesIsDefault);
