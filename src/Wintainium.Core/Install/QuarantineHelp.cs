@@ -14,7 +14,7 @@ public static partial class QuarantineHelp
     public const string VirusTotalBase = "https://www.virustotal.com/gui/file/";
     public const string FalsePositiveForm = "https://www.microsoft.com/en-us/wdsi/filesubmission";
 
-    public static async Task ShowAsync(IReadOnlyList<ReleaseAsset> assets, string name, InstallContext ctx, Downloader downloader, CancellationToken cancel = default)
+    public static async Task ShowAsync(IReadOnlyList<ReleaseAsset> assets, string name, InstallContext ctx, Downloader downloader, string digest = "", CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ILog log = ctx.Log;
@@ -44,7 +44,7 @@ public static partial class QuarantineHelp
 
         log.Write("  Do not use \"Allow on device\": it allows the threat ID, which for a generic detection", LogColor.Yellow);
         log.Write("  also covers unrelated files. Avoid folder exclusions for the same reason.", LogColor.Yellow);
-        PublishedHash? p = await Checksums.FindAsync(assets, name, downloader, cancel).ConfigureAwait(false);
+        PublishedHash? p = await Checksums.FindAsync(assets, name, downloader, digest, cancel).ConfigureAwait(false);
         if (p?.Hash is not null)
         {
             log.Write($"  Published SHA-256 ({p.From}): {p.Hash}");

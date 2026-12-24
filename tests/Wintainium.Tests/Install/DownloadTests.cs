@@ -122,6 +122,114 @@ public sealed class DownloadTests : IDisposable
         Assert.False(File.Exists(DlFile(Zip.Name)));
     }
 
+    // ---- X-29: GitHub's own SHA-256 (the asset's "digest") ----
+
+    private static ReleaseAsset ZipWith(string digest) => Zip with { Digest = digest };
+
+    [Fact(DisplayName = "X-29: without a checksum file, the download is checked against GitHub's SHA-256")]
+    public async Task GitHub_digest_verified()
+    {
+        Assert.NotNull(await Updater.GetAssetFileAsync(Row("""{ "name": "Tool" }""", ZipWith("sha256:" + Hash.ToUpperInvariant()))));
+        Assert.Contains("SHA-256 matches the one GitHub lists for this file.", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("No checksum", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Single(rig.Http.Requests); // nothing extra is fetched
+    }
+
+    [Fact(DisplayName = "X-29: a download that doesn't match GitHub's SHA-256 is deleted")]
+    public async Task GitHub_digest_mismatch_deleted()
+    {
+        Assert.Null(await Updater.GetAssetFileAsync(Row("""{ "name": "Tool" }""", ZipWith("sha256:" + new string('0', 64)))));
+        Assert.Contains("SHA-256 does NOT match the one GitHub lists for this file. The download was deleted.", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("    expected " + new string('0', 64), rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("    got      " + Hash, rig.Log.AllText, StringComparison.Ordinal);
+        Assert.False(File.Exists(DlFile(Zip.Name)));
+    }
+
+    [Theory(DisplayName = "X-29: a missing digest or another algorithm counts as no checksum")]
+    [InlineData("")]
+    [InlineData("sha512:0000000000000000000000000000000000000000000000000000000000000000")]
+    [InlineData("sha256:1234")]
+    [InlineData("0000000000000000000000000000000000000000000000000000000000000000")]
+    public async Task Other_digests_count_as_no_checksum(string digest)
+    {
+        Assert.NotNull(await Updater.GetAssetFileAsync(Row("""{ "name": "Tool" }""", ZipWith(digest))));
+        Assert.Contains("No checksum is published for this file", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "X-29: a published checksum file is used first")]
+    public async Task Checksum_file_wins_over_the_digest()
+    {
+        Assert.NotNull(await Updater.GetAssetFileAsync(Row(
+            """{ "name": "Tool", "asset": "x64\\.zip$" }""", ZipWith("sha256:" + new string('0', 64)), new(Zip.Name + ".sha256", Zip.Url + ".sha256"))));
+        Assert.Contains($"SHA-256 matches the published checksum ({Zip.Name}.sha256).", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "X-29: an unusable checksum file still refuses the download, digest or not")]
+    public async Task Unusable_checksum_file_refuses_despite_the_digest()
+    {
+        Assert.Null(await Updater.GetAssetFileAsync(Row(
+            """{ "name": "Tool", "asset": "x64\\.zip$" }""", ZipWith("sha256:" + Hash), new("checksums.txt", Base + "empty.sha256"))));
+        Assert.Contains("integrity check could not be done", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.False(File.Exists(DlFile(Zip.Name)));
+    }
+
+    [Fact(DisplayName = "X-29: a downloadUrl file is not compared with a release file of the same name")]
+    public async Task DownloadUrl_file_has_no_digest()
+    {
+        AppRow row = Row("""{ "name": "Tool", "downloadUrl": "https://dl.example/rel/Tool-v{version}-Windows-x64.zip" }""", ZipWith("sha256:" + new string('0', 64)));
+        Assert.NotNull(await Updater.GetAssetFileAsync(row));
+        Assert.Contains("No checksum is published for this file", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    private Task<string?> WithSavedDigest(Func<ReleaseInfo?> now) =>
+        new Updater(rig.Ctx, null, (_, _) => Task.FromResult(now()))
+            .GetAssetFileAsync(Row("""{ "name": "Tool" }""", ZipWith("sha256:" + new string('0', 64))));
+
+    [Fact(DisplayName = "X-29: a nightly replaced since the saved lookup is checked against GitHub's current SHA-256")]
+    public async Task Replaced_file_is_checked_against_the_current_digest()
+    {
+        Assert.NotNull(await WithSavedDigest(() => new ReleaseInfo { Assets = [ZipWith("sha256:" + Hash)] }));
+        Assert.Contains("SHA-256 matches the one GitHub lists for this file.", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("does NOT match", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "X-29: still wrong after asking GitHub again = deleted")]
+    public async Task Current_digest_still_wrong_is_deleted()
+    {
+        Assert.Null(await WithSavedDigest(() => new ReleaseInfo { Assets = [ZipWith("sha256:" + new string('1', 64))] }));
+        Assert.Contains("    expected " + new string('1', 64), rig.Log.AllText, StringComparison.Ordinal);
+        Assert.False(File.Exists(DlFile(Zip.Name)));
+    }
+
+    [Theory(DisplayName = "X-29: the mismatch stands when GitHub has no newer answer")]
+    [InlineData("offline")]
+    [InlineData("no release")]
+    [InlineData("file gone")]
+    [InlineData("other link")]
+    [InlineData("no digest")]
+    public async Task Mismatch_stands_without_a_newer_answer(string kind)
+    {
+        Assert.Null(await WithSavedDigest(() => kind switch
+        {
+            "offline" => throw new LookupException("down"),
+            "no release" => null,
+            "file gone" => new ReleaseInfo(),
+            "other link" => new ReleaseInfo { Assets = [new ReleaseAsset(Zip.Name, Base + "other.zip", "sha256:" + Hash)] },
+            _ => new ReleaseInfo { Assets = [Zip] },
+        }));
+        Assert.Contains("does NOT match", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.False(File.Exists(DlFile(Zip.Name)));
+    }
+
+    [Fact(DisplayName = "X-29: Windows Security help shows GitHub's SHA-256 when no checksum file is published")]
+    public async Task Quarantine_help_uses_the_digest()
+    {
+        rig.Prompts.Confirms.Enqueue(true);
+        await QuarantineHelp.ShowAsync([Zip], Zip.Name, rig.Ctx, new Downloader(rig.Ctx), "sha256:" + Hash);
+        Assert.Contains($"  Published SHA-256 (GitHub): {Hash}", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Equal([QuarantineHelp.VirusTotalBase + Hash], rig.Shell.Opened);
+    }
+
     [Fact(DisplayName = "http checksum file not fetched")]
     public async Task Http_checksum_not_fetched()
     {

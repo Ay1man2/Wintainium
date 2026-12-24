@@ -384,7 +384,10 @@ public sealed partial class AddApp
         await ctx.Delay(TimeSpan.FromSeconds(2), cancel).ConfigureAwait(false);
         if (!File.Exists(main))
         {
-            await QuarantineHelp.ShowAsync(latest.Assets, Path.GetFileName(main), ctx, updater.Downloader, cancel).ConfigureAwait(false);
+            // GitHub's SHA-256 is of the downloaded file, so it only fits when that file is the program itself
+            string name = Path.GetFileName(main);
+            string digest = name == Path.GetFileName(file) ? latest.Assets.FirstOrDefault(a => a.Name == name)?.Digest ?? "" : "";
+            await QuarantineHelp.ShowAsync(latest.Assets, name, ctx, updater.Downloader, digest, cancel).ConfigureAwait(false);
             log.Write($"  Not adding {def.Name}.", LogColor.Red);
             return false;
         }
