@@ -14,6 +14,7 @@ internal static class Steps
         ("search and filter", SearchAndFilter),
         ("update questions", UpdateQuestions),
         ("double-click confirm", DoubleClickConfirm),
+        ("files alike", FilesAlike),
         ("whats new", WhatsNew),
         ("add app cancel", AddAppCancel),
         ("right-click menu", RightClickMenu),
@@ -95,6 +96,25 @@ internal static class Steps
         AutomationElement which = app.Dialog("Which file?");
         app.Shot();
         True(!app.Log.Any(l => l.Contains("Downloading", StringComparison.Ordinal)), "the double-click also confirmed the file");
+        app.Answer(which, "Cancel");
+        app.WaitUntilReady();
+    }
+
+    /// <summary>Files that fit equally well: none is suggested, and Confirm waits for a pick.</summary>
+    private static void FilesAlike(AppWindow app, SampleData data)
+    {
+        app.Select(SampleData.UpToDate);
+        app.Click("BtnUpdate");
+        app.Press(app.Dialog($"{SampleData.UpToDate} is up to date. Run its update anyway?"), "Yes");
+        AutomationElement which = app.Dialog("Which file?");
+        app.Shot();
+        IReadOnlyList<string> files = AppWindow.Choices(which);
+        True(files.SequenceEqual(SampleData.AlikeFiles), $"\"Which file?\" lists {string.Join(" | ", files)}");
+        True(AppWindow.Selected(which) is null, $"\"{AppWindow.Selected(which)}\" is selected although the files are alike");
+        True(!AppWindow.IsEnabled(which, "Confirm"), "Confirm is on before a file is picked");
+        AppWindow.DoubleClickRow(which, files[1]);
+        app.WaitFor("Confirm to turn on", () => AppWindow.Selected(which) == files[1] && AppWindow.IsEnabled(which, "Confirm"));
+        app.Shot("picked");
         app.Answer(which, "Cancel");
         app.WaitUntilReady();
     }

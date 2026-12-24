@@ -19,6 +19,9 @@ internal sealed class SampleData : IDisposable
     public const string WindowsFile = "app-win-x64.zip";
     public const string OtherFile = "app-linux-x64.tar.gz";
 
+    /// <summary>Two files that fit a PC equally well, so neither is suggested.</summary>
+    public static readonly string[] AlikeFiles = ["app-16x10.zip", "app-21x9.zip"];
+
     /// <summary>The order the list shows them in: updates, problems, manual checks, up to date.</summary>
     public static readonly string[] InListOrder = [Updatable, Missing, Manual, AlsoUpToDate, UpToDate];
 
@@ -30,7 +33,7 @@ internal sealed class SampleData : IDisposable
     {
         Folder = Directory.CreateTempSubdirectory("wintainium-window-test-").FullName;
         Add(Updatable, installed: "v1.0.0", latest: "v1.2.0", update: ["zip", "page"], files: [OtherFile, WindowsFile]);
-        Add(UpToDate, installed: "v3.1.0", latest: "v3.1.0", update: ["zip"]);
+        Add(UpToDate, installed: "v3.1.0", latest: "v3.1.0", update: ["zip"], files: AlikeFiles);
         Add(AlsoUpToDate, installed: "v2.0.0", latest: "v2.0.0", update: ["page"]);
         Add(Missing, installed: "v0.9.0", latest: "v0.9.0", update: ["page"], programExists: false);
         apps.Add(new JsonObject { ["name"] = Manual, ["exe"] = Program(Manual, create: true), ["source"] = "manual" });
