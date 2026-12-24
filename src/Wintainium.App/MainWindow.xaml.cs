@@ -331,7 +331,7 @@ public partial class MainWindow : Window
     {
         if (RowUnder(e.OriginalSource) is DataGridRow row)
         {
-            _ = row;
+            row.IsSelected = true;
         }
     }
 
