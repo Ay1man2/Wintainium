@@ -25,7 +25,7 @@
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
   </Window.Resources>
-  <Grid Margin="26,20,26,16">
+  <Grid Margin="26,20,26,24">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
@@ -103,10 +103,11 @@
       </StackPanel>
     </Grid>
 
-    <DockPanel Grid.Row="2" Margin="0,14,0,0" LastChildFill="False">
-      <Button x:Name="WCancel" DockPanel.Dock="Left" Style="{StaticResource Btn}" Content="Cancel" IsCancel="True" Click="WCancel_Click"/>
-      <Button x:Name="WNext" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Next" Margin="0,0,0,8" Click="WNext_Click"/>
-      <Button x:Name="WBack" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Back" Click="WBack_Click"/>
+    <!-- the same buttons as the question boxes -->
+    <DockPanel Grid.Row="2" Margin="-2,12,-2,-2" LastChildFill="False">
+      <Button x:Name="WCancel" DockPanel.Dock="Left" Style="{StaticResource BoxButton}" Content="Cancel" Margin="0" IsCancel="True" Click="WCancel_Click"/>
+      <Button x:Name="WNext" DockPanel.Dock="Right" Style="{StaticResource BoxPrimary}" Content="Next" Click="WNext_Click"/>
+      <Button x:Name="WBack" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Back" Click="WBack_Click"/>
     </DockPanel>
   </Grid>
 </Window>
