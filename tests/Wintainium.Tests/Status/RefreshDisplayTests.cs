@@ -215,6 +215,27 @@ public sealed class RefreshDisplayTests : IDisposable
     }
 
     [Fact]
+    public async Task A_stopped_check_leaves_the_session_with_the_rows_on_screen()
+    {
+        Add("Alpha", "v2.0.0");
+        using AppSession s = Open();
+        var display = new FakeDisplay(http);
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => s.RefreshAsync(false, display: display, cancel: cts.Token));
+        Assert.Same(display.Rows, s.Rows);
+        Assert.Equal(Statuses.Update, Assert.Single(s.Rows).Status);
+        Assert.Equal("1 app  -  the check didn't finish, see the log below", StatusSummary.Stopped(s.Rows));
+
+        // a later refresh that stops: still the rows on screen, not those of the refresh before
+        http.OnJson(Url("Alpha"), Release("v2.0.0"));
+        IReadOnlyList<AppRow> done = await s.RefreshAsync(false, display: display);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => s.RefreshAsync(true, display: display, cancel: cts.Token));
+        Assert.NotSame(done, s.Rows);
+        Assert.Same(display.Rows, s.Rows);
+    }
+
+    [Fact]
     public async Task A_row_tells_the_window_that_it_changed()
     {
         Add("Alpha", "v1.2.0");

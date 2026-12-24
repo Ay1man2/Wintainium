@@ -46,7 +46,7 @@ public sealed class AppSession : IDisposable
 
     public TokenStore Token { get; }
 
-    /// <summary>The rows of the last refresh, in grid order.</summary>
+    /// <summary>The rows of the last refresh, in grid order. While one runs with a display, the rows it shows.</summary>
     public IReadOnlyList<AppRow> Rows { get; private set; } = [];
 
     /// <summary>
@@ -124,8 +124,20 @@ public sealed class AppSession : IDisposable
         List = AppList.Load(Data.AppsFile, Log);
         var lookup = new ReleaseLookup(
             async c => new ReleaseSources(Http, await Token.GetLookupTokenAsync(Http, Log, c).ConfigureAwait(false)), Cache, Settings.CacheMinutes);
-        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, display, Rows, cancel).ConfigureAwait(false);
+        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), Rows, cancel).ConfigureAwait(false);
         return Rows;
+    }
+
+    /// <summary>Keeps <see cref="Rows"/> the same as what is on screen, also when a check stops part-way.</summary>
+    private sealed class ShownRows(AppSession session, IRowsDisplay display) : IRowsDisplay
+    {
+        public void Show(IReadOnlyList<AppRow> rows)
+        {
+            session.Rows = rows;
+            display.Show(rows);
+        }
+
+        public void Update(AppRow shown, AppRow fresh) => display.Update(shown, fresh);
     }
 
     /// <summary>Explains failed or fallback lookups of the last refresh (Show-LookupNotes).</summary>

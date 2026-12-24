@@ -180,7 +180,20 @@ public partial class MainWindow : Window
     {
         AppSession s = session!;
         var display = new GridDisplay(this);
-        IReadOnlyList<AppRow> rows = await Task.Run(() => s.RefreshAsync(force, new DirectProgress(log.Progress), display: display));
+        IReadOnlyList<AppRow> rows;
+        try
+        {
+            rows = await Task.Run(() => s.RefreshAsync(force, new DirectProgress(log.Progress), display: display));
+        }
+        catch
+        {
+            // the caller logs the error; the list keeps what it shows
+            Summary.Text = StatusSummary.Stopped(s.Rows);
+            Summary.Foreground = Palette.Red;
+            RefreshView();
+            throw;
+        }
+
         if (Grid.ItemsSource is IReadOnlyList<AppRow> shown && shown.SequenceEqual(rows))
         {
             // same order: only the filter may have something to add or hide

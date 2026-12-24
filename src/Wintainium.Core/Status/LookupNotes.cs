@@ -85,6 +85,13 @@ public static class StatusSummary
         return left == 0 ? "Checking..." : $"{rows.Count} app{(rows.Count != 1 ? "s" : "")}  -  checking {left} for updates...";
     }
 
+    /// <summary>The line after a refresh that stopped on an error; the error itself is in the log.</summary>
+    public static string Stopped(IReadOnlyList<AppRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return $"{rows.Count} app{(rows.Count != 1 ? "s" : "")}  -  the check didn't finish, see the log below";
+    }
+
     public static (string Text, Tone Tone) For(IReadOnlyList<AppRow> rows, DateTime localNow)
     {
         ArgumentNullException.ThrowIfNull(rows);
