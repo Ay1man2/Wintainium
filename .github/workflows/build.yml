@@ -63,6 +63,41 @@ jobs:
           path: publish/Wintainium.exe
           retention-days: 14
 
+  # Opens the exe built above with made-up apps and clicks through it (tests/Wintainium.WindowTest).
+  window-test:
+    needs: dotnet
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: Wintainium-exe
+          path: exe
+
+      - name: Build the window test
+        run: dotnet build tests/Wintainium.WindowTest -c Release
+
+      - name: Click through the window
+        run: dotnet run --project tests/Wintainium.WindowTest -c Release --no-build -- exe/Wintainium.exe screenshots
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: window-test-screenshots
+          path: screenshots
+          retention-days: 14
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: dotnet

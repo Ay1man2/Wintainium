@@ -1,0 +1,237 @@
+using System.Diagnostics;
+using System.Windows.Automation;
+
+namespace Wintainium.WindowTest;
+
+/// <summary>A step didn't find what it expected.</summary>
+internal sealed class StepFailedException(string message) : Exception(message);
+
+/// <summary>
+/// The running app, as a user sees it. Toolbar buttons and fields are found by their x:Name;
+/// dialog buttons and menu items by their text. Everything waits up to <see cref="Patience"/>.
+/// </summary>
+internal sealed class AppWindow : IDisposable
+{
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    private readonly Process process;
+    private readonly Stopwatch sinceStart = Stopwatch.StartNew();
+    private IntPtr main;
+
+    public AppWindow(string exe, string dataFolder)
+    {
+        var start = new ProcessStartInfo(exe) { UseShellExecute = false };
+        start.ArgumentList.Add("--data");
+        start.ArgumentList.Add(dataFolder);
+
+        // Nothing may reach the network: no token, and a proxy that isn't there. A lookup that
+        // tries anyway shows up in the list as a failed one.
+        foreach (string token in new[] { "GITHUB_TOKEN", "GH_TOKEN" })
+        {
+            start.Environment.Remove(token);
+        }
+
+        foreach (string proxy in new[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY" })
+        {
+            start.Environment[proxy] = "http://127.0.0.1:9";
+        }
+
+        start.Environment.Remove("NO_PROXY");
+        process = Process.Start(start) ?? throw new StepFailedException($"{exe} did not start");
+    }
+
+    /// <summary>Takes a screenshot named after the current step; false when it is blank.</summary>
+    public Func<string, bool> OnShot { get; set; } = _ => true;
+
+    public TimeSpan SinceStart => sinceStart.Elapsed;
+
+    /// <summary>The log pane's lines.</summary>
+    public IReadOnlyList<string> Log => Texts(ById("LogScroll"));
+
+    /// <summary>The app names in the list, top to bottom.</summary>
+    public IReadOnlyList<string> Apps => [.. Rows().Select(r => Texts(r)[0])];
+
+    public void Shot(string part = "")
+    {
+        if (!OnShot(part))
+        {
+            throw new StepFailedException("the screenshot is blank");
+        }
+    }
+
+    /// <summary>Waits for the main window, makes it fill the screen and keeps it on top.</summary>
+    public void WaitForMainWindow()
+    {
+        main = Wait("the main window", () => Native.VisibleWindows(process.Id)
+            .FirstOrDefault(w => w.Title.StartsWith("Wintainium", StringComparison.Ordinal)).Handle);
+        Native.KeepOnTop(main);
+        ((WindowPattern)Main.GetCurrentPattern(WindowPattern.Pattern)).SetWindowVisualState(WindowVisualState.Maximized);
+    }
+
+    /// <summary>Waits until nothing is running: the status bar says Ready and the buttons are back.</summary>
+    public void WaitUntilReady() => WaitFor("the window to be ready", () => TextOf("StatusText") == "Ready" && ById("BtnRefresh").Current.IsEnabled);
+
+    public void WaitForApps(params string[] expected) =>
+        WaitFor($"the list to show [{string.Join(", ", expected)}]", () => Apps.SequenceEqual(expected), () => $"it shows [{string.Join(", ", Apps)}]");
+
+    public string TextOf(string id) => ById(id).Current.Name;
+
+    /// <summary>All texts in an app's row: name, status, versions, date, update method.</summary>
+    public IReadOnlyList<string> RowTexts(string appName) => Texts(Row(appName));
+
+    public void Select(string appName) => ((SelectionItemPattern)Row(appName).GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+
+    public bool IsSelected(string appName) => ((SelectionItemPattern)Row(appName).GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected;
+
+    public void DoubleClick(string appName) => Native.DoubleClick(NameOf(appName));
+
+    /// <summary>Presses a button of the main window by its x:Name.</summary>
+    public void Click(string id) => Press(ById(id));
+
+    public void Type(string id, string text) => ((ValuePattern)ById(id).GetCurrentPattern(ValuePattern.Pattern)).SetValue(text);
+
+    public void Toggle(string id) => ((TogglePattern)ById(id).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+
+    /// <summary>Waits for a dialog that has this text and is drawn on screen.</summary>
+    public AutomationElement Dialog(string text)
+    {
+        AutomationElement d = Wait($"a dialog that says \"{text}\"", () => OtherWindows(titled: true)
+            .FirstOrDefault(w => Texts(w).Any(t => t.Contains(text, StringComparison.Ordinal))));
+        WaitFor($"the dialog that says \"{text}\" to be drawn", () => Native.IsPainted(d.Current.BoundingRectangle));
+        return d;
+    }
+
+    /// <summary>Presses a dialog's button by its text and waits until every dialog is gone.</summary>
+    public void Answer(AutomationElement dialog, string button)
+    {
+        Press(Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)));
+        WaitForNoDialog();
+    }
+
+    public void WaitForNoDialog() => WaitFor("the dialog to close", () => !OtherWindows(titled: true).Any());
+
+    /// <summary>Right-clicks an app and returns its menu's items by text.</summary>
+    public IReadOnlyDictionary<string, AutomationElement> RightClick(string appName)
+    {
+        Native.RightClick(NameOf(appName));
+        return Wait("the right-click menu", () =>
+        {
+            var items = OtherWindows(titled: false).SelectMany(w => All(w, ControlType.MenuItem)).ToDictionary(i => i.Current.Name);
+            return items.Count > 0 ? items : null;
+        });
+    }
+
+    public void WaitForNoMenu() => WaitFor("the menu to close", () => !OtherWindows(titled: false).Any(w => All(w, ControlType.MenuItem).Any()));
+
+    public static void Press(AutomationElement e) => ((InvokePattern)e.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+
+    /// <summary>Closes the main window and returns the exit code.</summary>
+    public int Close()
+    {
+        ((WindowPattern)Main.GetCurrentPattern(WindowPattern.Pattern)).Close();
+        if (!process.WaitForExit(Patience))
+        {
+            throw new StepFailedException("Wintainium is still running after its window was closed");
+        }
+
+        return process.ExitCode;
+    }
+
+    /// <summary>What is on screen, for the build log when a step fails.</summary>
+    public string Describe()
+    {
+        try
+        {
+            process.Refresh();
+            return process.HasExited
+                ? $"Wintainium has exited with code {process.ExitCode}."
+                : string.Join("\n", Native.VisibleWindows(process.Id).Select(w =>
+                    $"Window \"{w.Title}\":\n  " + string.Join("\n  ", Texts(AutomationElement.FromHandle(w.Handle)))));
+        }
+#pragma warning disable CA1031 // only extra help for a failure that is already reported
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            return $"(the windows could not be read: {ex.Message})";
+        }
+    }
+
+    public void Dispose()
+    {
+        if (!process.HasExited)
+        {
+            process.Kill();
+            process.WaitForExit(Patience);
+        }
+
+        process.Dispose();
+    }
+
+    public void WaitFor(string what, Func<bool> done, Func<string>? now = null) => Wait(what, () => done() ? "yes" : null, now);
+
+    private T Wait<T>(string what, Func<T?> find, Func<string>? now = null)
+    {
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                if (find() is T found && !EqualityComparer<T>.Default.Equals(found, default))
+                {
+                    return found;
+                }
+            }
+            catch (Exception ex) when (ex is ElementNotAvailableException or StepFailedException && waited.Elapsed < Patience)
+            {
+                // the window is redrawing: look again
+            }
+
+            if (process.HasExited)
+            {
+                throw new StepFailedException($"Wintainium exited with code {process.ExitCode} while waiting for {what}");
+            }
+
+            if (waited.Elapsed > Patience)
+            {
+                throw new StepFailedException($"waited {Patience.TotalSeconds:0} s for {what}{(now is null ? "" : "; " + now())}");
+            }
+
+            Thread.Sleep(100);
+        }
+    }
+
+    private AutomationElement Main => AutomationElement.FromHandle(main);
+
+    private AutomationElement ById(string id) =>
+        Main.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id))
+        ?? throw new StepFailedException($"the window has no \"{id}\"");
+
+    private IEnumerable<AutomationElement> Rows() => All(ById("Grid"), ControlType.DataItem);
+
+    private AutomationElement Row(string appName) =>
+        Rows().FirstOrDefault(r => Texts(r)[0] == appName) ?? throw new StepFailedException($"{appName} is not in the list");
+
+    /// <summary>The middle of the app's name on screen.</summary>
+    private System.Windows.Point NameOf(string appName)
+    {
+        System.Windows.Rect r = All(Row(appName), ControlType.Text).First().Current.BoundingRectangle;
+        return new System.Windows.Point(r.X + (r.Width / 2), r.Y + (r.Height / 2));
+    }
+
+    /// <summary>The app's other windows: dialogs have a title, menus have none.</summary>
+    private IEnumerable<AutomationElement> OtherWindows(bool titled) => Native.VisibleWindows(process.Id)
+        .Where(w => w.Handle != main && w.Title.Length > 0 == titled)
+        .Select(w => AutomationElement.FromHandle(w.Handle));
+
+    private static List<string> Texts(AutomationElement e) => [.. All(e, ControlType.Text).Select(t => t.Current.Name).Where(t => t.Length > 0)];
+
+    private static IEnumerable<AutomationElement> All(AutomationElement e, ControlType type)
+    {
+        // the raw view: texts inside list rows are left out of the default one
+        var raw = new CacheRequest { TreeFilter = Automation.RawViewCondition };
+        using (raw.Activate())
+        {
+            return e.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, type)).Cast<AutomationElement>();
+        }
+    }
+}
