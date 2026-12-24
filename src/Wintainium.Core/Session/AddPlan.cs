@@ -16,11 +16,11 @@ public sealed record AddRelease(bool Prerelease, ReleaseInfo? Latest, string Pro
         [.. (Latest?.Assets ?? []).Where(a => a.Url.Length > 0 && AssetPicker.Matches(a.Name, AddApp.WindowsFiles))],
         RuntimeInformation.OSArchitecture);
 
-    /// <summary>The first file is a clear Windows download for this PC.</summary>
-    public bool FirstIsLikely => Files.Count > 0 && AssetRanking.IsLikelyMatch(Files[0].Name, RuntimeInformation.OSArchitecture);
+    /// <summary>The file that is clearly the Windows download for this PC (the first of <see cref="Files"/>), or null (X-30).</summary>
+    public ReleaseAsset? Suggested => AssetRanking.Suggested(Files, RuntimeInformation.OSArchitecture);
 
     /// <summary>The file to use when nobody picks one: the only one or the suggested one, else null.</summary>
-    public ReleaseAsset? DefaultFile => Files.Count == 1 || FirstIsLikely ? Files[0] : null;
+    public ReleaseAsset? DefaultFile => Files.Count == 1 ? Files[0] : Suggested;
 }
 
 /// <summary>

@@ -457,6 +457,17 @@ public sealed class AddAppTests : IDisposable
     }
 
     [Fact]
+    public async Task Files_that_look_alike_are_left_to_the_person()
+    {
+        latest = Release("v1", "tool-16x9-win-x64.zip", "tool-4x3-win-x64.zip");
+        AddPlan plan = await Flow().PlanAsync(AddApp.ParseSource("o/tool")!);
+        Assert.Null(plan.File);
+        Assert.Equal("Pick which file to download.", plan.Missing());
+        Assert.Null(await Flow().CarryOutAsync(plan));
+        Assert.Empty(rig.Http.Requests);
+    }
+
+    [Fact]
     public async Task The_picked_file_is_downloaded()
     {
         latest = Release("v1.4.2", "Tool-1.4.2-windows-x64.zip", "Setup-1.4.2.exe");

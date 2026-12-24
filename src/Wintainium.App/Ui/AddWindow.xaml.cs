@@ -394,7 +394,7 @@ public partial class AddWindow : BoxWindow
         }
 
         IReadOnlyList<ReleaseAsset> files = p.Release.Files;
-        string[] names = [.. files.Select((f, i) => i == 0 && p.Release.FirstIsLikely ? f.Name + AssetPicker.SuggestedMark : f.Name)];
+        string[] names = [.. files.Select(f => f == p.Release.Suggested ? f.Name + AssetPicker.SuggestedMark : f.Name)];
         int now = p.File is ReleaseAsset f ? files.ToList().IndexOf(f) : -1;
         if (ChoiceDialog.Ask(this, "", "Which file?", names, now < 0 ? null : now) is int pick)
         {
