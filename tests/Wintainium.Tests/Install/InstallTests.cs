@@ -500,6 +500,7 @@ public sealed class InstallTests : IDisposable
         await u.UpdateAppAsync(PlainRow(e));
         Assert.Equal(["https://gh/x"], rig.Shell.Opened);
         Assert.Contains("How do you want to update A?: in-app | release page", rig.Prompts.Asked);
+        Assert.Equal(0, rig.Prompts.EnterPicks[0]); // Enter takes the first method
         rig.Prompts.Choices.Enqueue(null);
         await u.UpdateAppAsync(PlainRow(e));
         Assert.Single(rig.Shell.Opened);

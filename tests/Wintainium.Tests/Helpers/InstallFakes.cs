@@ -28,13 +28,13 @@ public sealed class FakePrompts : IUserPrompts
         return Confirms.Count > 0 && Confirms.Dequeue();
     }
 
-    /// <summary>The prompt line under each numbered choice.</summary>
-    public List<string> Prompts { get; } = [];
+    /// <summary>The item Enter takes in each choice; null when Enter cancels.</summary>
+    public List<int?> EnterPicks { get; } = [];
 
-    public int? Choose(string title, IReadOnlyList<string> items, string prompt)
+    public int? Choose(string title, IReadOnlyList<string> items, int? enterPicks)
     {
         Asked.Add(title + ": " + string.Join(" | ", items));
-        Prompts.Add(prompt);
+        EnterPicks.Add(enterPicks);
         return Choices.Count > 0 ? Choices.Dequeue() : null;
     }
 

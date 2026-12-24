@@ -304,7 +304,20 @@ public sealed class AddAppTests : IDisposable
         rig.Prompts.Choices.Enqueue(1);
         await Flow().RunAsync();
         Assert.Contains($"Which file is the main program?: a.exe | {Path.Combine("sub", "b.exe")}", rig.Prompts.Asked);
+        Assert.Equal(0, Assert.Single(rig.Prompts.EnterPicks)); // Enter takes the first program
         Assert.Equal(rig.Dir.File("Apps/Two/sub/b.exe"), Saved().Exe);
+    }
+
+    [Fact]
+    public async Task Cancel_on_the_main_program_adds_nothing()
+    {
+        latest = Release("v1.0", "Two-1.0.zip");
+        Answers("o/two", "Two", "", "");
+        rig.Prompts.Confirms.Enqueue(false); // pre-releases
+        rig.Prompts.Choices.Enqueue(null);
+        await Flow().RunAsync();
+        Assert.Contains("  Cancelled.", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.False(File.Exists(rig.Dir.File("Apps/Two/a.exe")));
     }
 
     [Fact]
