@@ -42,11 +42,18 @@ public sealed partial class AddApp
     /// <summary>
     /// GitHub (a link or owner/repo), an itch.io game page, a gitlab.com project, or any other host as
     /// Gitea/Forgejo. Null when the text isn't a link to a repository. User names and passwords in the
-    /// link are dropped (X-05).
+    /// link are dropped (X-05), and so is anything from a ? or # on.
     /// </summary>
     public static AddSource? ParseSource(string? text)
     {
         string src = Links.StripUserInfo((text ?? "").Trim());
+        // a link from the address bar can end in ?tab=... or #readme
+        int extra = src.IndexOfAny(['?', '#']);
+        if (extra >= 0)
+        {
+            src = src[..extra];
+        }
+
         Match m = GitHubLink().Match(src);
         if (!m.Success)
         {
@@ -302,7 +309,7 @@ public sealed partial class AddApp
         ReleaseInfo latest = plan.Release.Latest!;
         ReleaseAsset chosen = plan.File!;
         log.Write($"  Latest release: {latest.Tag}", LogColor.Cyan);
-        string dir = Path.GetFullPath(AppEntry.Expand(plan.Folder));
+        string dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppEntry.Expand(plan.Folder)));
         if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any()
             && !ask.Confirm($"{dir} already has files in it. Install into it anyway?"))
         {
@@ -365,25 +372,31 @@ public sealed partial class AddApp
             topCreated = d;
         }
 
-        installed = new Installed(dir, topCreated, [], file, foldersBefore);
+        // noted before each file is written, so an install that fails part-way is taken away too
+        var added = new List<string>();
+        installed = new Installed(dir, topCreated, added, file, foldersBefore);
+        void Writing(string f)
+        {
+            if (!before.Contains(f))
+            {
+                added.Add(f);
+            }
+        }
+
         string method;
-        IReadOnlyList<string> written;
         if (Archives.CanUnpack(file, ctx.SevenZip))
         {
-            UnpackResult? r = await Archives.ExpandAsync(file, dir, ctx, cancel: cancel).ConfigureAwait(false);
-            written = r?.Files ?? [];
+            await Archives.ExpandAsync(file, dir, ctx, writing: Writing, cancel: cancel).ConfigureAwait(false);
             method = "zip";
         }
         else
         {
             Directory.CreateDirectory(dir);
             string copy = Path.Combine(dir, Path.GetFileName(file));
+            Writing(copy);
             File.Copy(file, copy, overwrite: true);
-            written = [copy];
             method = "download";
         }
-
-        installed = installed with { Files = [.. written.Where(f => !before.Contains(f))] };
 
         log.Write($"  Installed into {dir}", LogColor.Green);
 

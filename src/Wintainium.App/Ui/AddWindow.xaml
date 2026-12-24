@@ -43,15 +43,17 @@
         <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
       </Style.Triggers>
     </Style>
-    <Style TargetType="CheckBox">
-      <Setter Property="Foreground" Value="#CDD6F4"/>
-      <Setter Property="Margin" Value="0,0,0,12"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-    </Style>
-    <Style TargetType="RadioButton">
-      <Setter Property="Foreground" Value="#CDD6F4"/>
-      <Setter Property="Margin" Value="0,0,22,12"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Style TargetType="CheckBox" x:Key="Tick" BasedOn="{StaticResource BoxTick}">
+      <!-- 2 less at the sides for its focus border, so it lines up with the text boxes -->
+      <Setter Property="Margin" Value="-2,0,-2,8"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value>
+          <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+      </Style.Triggers>
     </Style>
   </ui:BoxWindow.Resources>
   <Grid Margin="0,-6,0,0">
@@ -112,11 +114,11 @@
             <TextBlock x:Name="EVersion" Foreground="#A6ADC8" Margin="0,0,0,10"/>
             <TextBlock Style="{StaticResource Head}" Text="Name in the list"/>
             <TextBox x:Name="NameBox" Style="{StaticResource Field}" Margin="0,0,0,12" TextChanged="NameBox_TextChanged" AutomationProperties.Name="Name in the list"/>
-            <CheckBox x:Name="PreCheck" Content="Include pre-releases and nightlies" Click="PreCheck_Click"/>
-            <StackPanel x:Name="HavePanel" Orientation="Horizontal">
-              <RadioButton x:Name="InstallNow" Content="Install it now" Checked="Have_Checked"/>
-              <RadioButton x:Name="HaveIt" Content="I already have it" Checked="Have_Checked"/>
-            </StackPanel>
+            <CheckBox x:Name="PreCheck" Style="{StaticResource Tick}" Content="Include pre-releases and nightlies" Click="PreCheck_Click"/>
+            <UniformGrid x:Name="HavePanel" Columns="2" Margin="-2,0,-2,12">
+              <RadioButton x:Name="InstallNow" Style="{StaticResource BoxOption}" Margin="0,0,4,0" Content="Install it now" Checked="Have_Checked"/>
+              <RadioButton x:Name="HaveIt" Style="{StaticResource BoxOption}" Margin="4,0,0,0" Content="I already have it" Checked="Have_Checked"/>
+            </UniformGrid>
             <StackPanel x:Name="InstallFields">
               <TextBlock Style="{StaticResource Head}" Text="Install folder"/>
               <DockPanel Margin="0,0,0,12">
@@ -128,9 +130,9 @@
                 <Button x:Name="EPickFile" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Choose..." Click="PickFile_Click"/>
                 <TextBlock x:Name="EFile" VerticalAlignment="Center" TextWrapping="Wrap"/>
               </DockPanel>
-              <CheckBox x:Name="AskMain" Content="Let me pick the main program after unpacking" Click="Answer_Click"
+              <CheckBox x:Name="AskMain" Style="{StaticResource Tick}" Content="Let me pick the main program after unpacking" Click="Answer_Click"
                         ToolTip="Otherwise you are only asked when it isn't clear"/>
-              <CheckBox x:Name="PackCheck" Content="If it has no program, track it as a mod or data pack" Click="Answer_Click"/>
+              <CheckBox x:Name="PackCheck" Style="{StaticResource Tick}" Margin="-2,0" Content="If it has no program, track it as a mod or data pack" Click="Answer_Click"/>
             </StackPanel>
             <StackPanel x:Name="HaveFields">
               <TextBlock x:Name="HaveHead" Style="{StaticResource Head}"/>
@@ -139,7 +141,7 @@
                 <Button x:Name="BrowseExe" Style="{StaticResource BoxButton}" Margin="0,0,0,8" Content="Pick program..." Click="BrowseExe_Click"/>
                 <Button x:Name="BrowseMod" Style="{StaticResource BoxButton}" Margin="8,0,0,8" Content="Pick mod folder..." Click="BrowseMod_Click"/>
               </StackPanel>
-              <CheckBox x:Name="IsLatest" Margin="0,4,0,12" Click="Answer_Click"/>
+              <CheckBox x:Name="IsLatest" Style="{StaticResource Tick}" Margin="-2,4,-2,0" Click="Answer_Click"/>
             </StackPanel>
           </StackPanel>
         </Grid>

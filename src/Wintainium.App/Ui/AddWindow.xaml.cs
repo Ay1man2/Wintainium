@@ -24,8 +24,8 @@ public partial class AddWindow : BoxWindow
 {
     private const int StepLines = 5;
 
-    /// <summary>About the height with every field open; the window grows down to it.</summary>
-    private const double FullHeight = 600;
+    /// <summary>About the height with every field open; the window grows down to it, and with notes a little past it.</summary>
+    private const double FullHeight = 660;
 
     private readonly AddApp add;
     private readonly WindowLog log;
@@ -49,6 +49,7 @@ public partial class AddWindow : BoxWindow
         DataObject.AddPastingHandler(LinkBox, (_, _) => Dispatcher.BeginInvoke(LookUpIfLink));
         ContentRendered += (_, _) => LinkBox.Focus();
         Activated += (_, _) => ShowOffer(); // a link copied while this window is open is offered too
+        SizeChanged += (_, _) => KeepOnScreen();
         Closing += Window_Closing;
     }
 
@@ -62,17 +63,29 @@ public partial class AddWindow : BoxWindow
 
     /// <summary>
     /// The window starts small and grows down as the summary and fields appear, so it opens where its
-    /// full height is centred on the main window, and never above that window's top.
+    /// full height is centred on the main window, never above that window's top and on the same screen.
     /// </summary>
     private void LeaveRoomBelow(Window owner)
     {
         DpiScale dpi = VisualTreeHelper.GetDpi(owner);
         Point corner = owner.PointToScreen(default);
         double ownerTop = corner.Y / dpi.DpiScaleY;
-        double lowest = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - FullHeight;
+        double left = (corner.X / dpi.DpiScaleX) + ((owner.ActualWidth - Width) / 2);
+        Rect screen = ScreenArea.Of(owner);
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Left = (corner.X / dpi.DpiScaleX) + ((owner.ActualWidth - Width) / 2);
-        Top = Math.Max(Math.Min(ownerTop, Math.Max(lowest, 0)), Math.Min(lowest, ownerTop + ((owner.ActualHeight - FullHeight) / 2)));
+        Left = Math.Max(screen.Left, Math.Min(screen.Right - Width, left));
+        Top = Math.Max(screen.Top, Math.Min(screen.Bottom - FullHeight, Math.Max(ownerTop, ownerTop + ((owner.ActualHeight - FullHeight) / 2))));
+    }
+
+    /// <summary>Growing past the bottom of its screen moves the window up; taller than the screen, its fields scroll. The buttons stay in view.</summary>
+    private void KeepOnScreen()
+    {
+        Rect screen = ScreenArea.Of(this);
+        MaxHeight = screen.Height;
+        if (Top + ActualHeight > screen.Bottom)
+        {
+            Top = Math.Max(screen.Top, screen.Bottom - ActualHeight);
+        }
     }
 
     // ---- the link ----
@@ -485,6 +498,7 @@ public partial class AddWindow : BoxWindow
         work = mine;
         checks++;
         steps.Clear();
+        log.StartPromptContext(); // not the lines of an earlier lookup or try
         Say("", Palette.Muted);
         SetWorking(true);
         try

@@ -32,6 +32,7 @@ public sealed class AddAppTests : IDisposable
             .On(Base + "Tool-1.4.2-windows-x64.zip", _ => Bytes(Zip(("Tool/tool.exe", "exe"), ("Tool/readme.txt", "hi"))))
             .On(Base + "Pack-v3.zip", _ => Bytes(Zip(("patches/a.ips", "x"), ("readme.txt", "hi"))))
             .On(Base + "Setup-1.4.2.exe", _ => Bytes(Encoding.UTF8.GetBytes("installer")))
+            .On(Base + "Many-1.0.zip", _ => Bytes(Zip(("a.exe", "new"), ("sub/b.txt", "b"), ("top.txt", "t"), ("zz/last.txt", "x"))))
             .On(Base + "Two-1.0.zip", _ => Bytes(Zip(("a.exe", "a"), ("sub/b.exe", "b"))));
         rig = new InstallRig(http);
         rig.Dir.Write("apps.json", "[]");
@@ -107,6 +108,17 @@ public sealed class AddAppTests : IDisposable
     [InlineData("https://gitlab.com/group/proj/-/releases", "gitlab", "", "", "https://gitlab.com/api/v4/projects/group%2Fproj/releases/permalink/latest", "proj")]
     [InlineData("https://codeberg.org/owner/app", "gitea", "", "", "https://codeberg.org/api/v1/repos/owner/app/releases/latest", "app")]
     [InlineData("https://git.example.org/owner/app.git", "gitea", "", "", "https://git.example.org/api/v1/repos/owner/app/releases/latest", "app")]
+    [InlineData("https://github.com/o/tool?tab=readme-ov-file", "github", "o/tool", "", "", "tool")]
+    [InlineData("https://github.com/o/tool#readme", "github", "o/tool", "", "", "tool")]
+    [InlineData("https://github.com/o/tool.git?x=1#y", "github", "o/tool", "", "", "tool")]
+    [InlineData("https://github.com/o/tool/?tab=readme-ov-file#install", "github", "o/tool", "", "", "tool")]
+    [InlineData("https://github.com/o/tool/releases?q=a/b&expanded=true", "github", "o/tool", "", "", "tool")]
+    [InlineData("https://maker.itch.io/cool-game?download#files", "itch", "", "https://maker.itch.io/cool-game", "", "cool-game")]
+    [InlineData("https://gitlab.com/group/sub/proj?ref_type=heads", "gitlab", "", "", "https://gitlab.com/api/v4/projects/group%2Fsub%2Fproj/releases/permalink/latest", "proj")]
+    [InlineData("https://gitlab.com/group/proj/#readme", "gitlab", "", "", "https://gitlab.com/api/v4/projects/group%2Fproj/releases/permalink/latest", "proj")]
+    [InlineData("https://gitlab.com/group/proj/-/releases?sort=asc", "gitlab", "", "", "https://gitlab.com/api/v4/projects/group%2Fproj/releases/permalink/latest", "proj")]
+    [InlineData("https://codeberg.org/owner/app?lang=de", "gitea", "", "", "https://codeberg.org/api/v1/repos/owner/app/releases/latest", "app")]
+    [InlineData("https://codeberg.org/owner/app#install", "gitea", "", "", "https://codeberg.org/api/v1/repos/owner/app/releases/latest", "app")]
     public void Links_are_recognised(string text, string source, string repo, string url, string api, string shortName) =>
         Assert.Equal(new AddSource(source, repo, url, api, shortName), AddApp.ParseSource(text));
 
@@ -398,6 +410,32 @@ public sealed class AddAppTests : IDisposable
         Assert.Null(await AddAsync("o/two", p => p.InstallDir = rig.Dir.File("New/Deeper/Two"))); // "Which file is the main program?" cancelled
         Assert.False(Directory.Exists(rig.Dir.File("New")));
         Assert.True(Directory.Exists(rig.Dir.Path));
+    }
+
+    [Fact]
+    public async Task A_folder_typed_with_a_trailing_slash_leaves_no_parent_behind()
+    {
+        latest = Release("v1.0", "Two-1.0.zip");
+        Assert.Null(await AddAsync("o/two", p => p.InstallDir = rig.Dir.File("New/Deep") + Path.DirectorySeparatorChar)); // main program cancelled
+        Assert.False(Directory.Exists(rig.Dir.File("New")));
+    }
+
+    [Fact]
+    public async Task A_copy_that_fails_part_way_leaves_only_what_was_there()
+    {
+        rig.Dir.Write("Apps/Many/mine.txt", "keep");
+        rig.Dir.Write("Apps/Many/top.txt", "was here");
+        Directory.CreateDirectory(rig.Dir.File("Apps/Many/zz/last.txt")); // a folder where a file must go
+        latest = Release("v1.0", "Many-1.0.zip");
+        rig.Prompts.Confirms.Enqueue(true); // install into the folder that has files
+        await Assert.ThrowsAnyAsync<Exception>(() => AddAsync("o/many", p => p.Name = "Many"));
+        Assert.Equal(
+            ["mine.txt", "top.txt"],
+            Directory.GetFiles(rig.Dir.File("Apps/Many"), "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(rig.Dir.File("Apps/Many"), f)).Order(StringComparer.Ordinal));
+        Assert.False(Directory.Exists(rig.Dir.File("Apps/Many/sub")));
+        Assert.True(Directory.Exists(rig.Dir.File("Apps/Many/zz/last.txt")));
+        Assert.Empty(Directory.GetFiles(rig.Ctx.DownloadDir));
+        Assert.Empty(list.Entries);
     }
 
     [Fact]
