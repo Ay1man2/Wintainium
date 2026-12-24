@@ -60,7 +60,7 @@ public partial class SetupWizard : Window
         {
             session.Settings.Save("font", font);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             FontNote.Text = $"{ex.Message} The font is back to the earlier one the next time Wintainium starts.";
             FontNote.Foreground = Palette.Red;

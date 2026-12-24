@@ -97,6 +97,9 @@ public class SettingsTests
     [InlineData("""{ "font": 5 }""", "Montserrat")]
     [InlineData("""{ "font": ["Segoe UI", "Arial"] }""", "Montserrat")]
     [InlineData("""{ "font": { "name": "Segoe UI" } }""", "Montserrat")]
+    [InlineData("""{ "font": "Montserrat", "font": "Segoe UI" }""", "Montserrat")]
+    [InlineData("""{ "graceDays": 3, "graceDays": 4, "font": "Segoe UI" }""", "Montserrat")]
+    [InlineData("""{ "font": "\ud800" }""", "Montserrat")]
     [InlineData("{ nope", "Montserrat")]
     public void Font_is_Montserrat_unless_Segoe_UI_was_picked(string json, string font)
     {

@@ -85,9 +85,24 @@ public sealed class Settings
 
     /// <summary>
     /// The font of the windows: <see cref="OriginalFont"/> when it was picked in Setup, else
-    /// <see cref="DefaultFont"/>, also when the value is missing or not one of the two (X-31).
+    /// <see cref="DefaultFont"/>, also when the value is missing, broken or not one of the two (X-31).
+    /// Read before the main window opens, where an exception would end the app, so it never throws.
     /// </summary>
-    public string Font => string.Equals(json.GetString("font"), OriginalFont, StringComparison.OrdinalIgnoreCase) ? OriginalFont : DefaultFont;
+    public string Font
+    {
+        get
+        {
+            try
+            {
+                return string.Equals(json.GetString("font"), OriginalFont, StringComparison.OrdinalIgnoreCase) ? OriginalFont : DefaultFont;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                // System.Text.Json reads values late: a key that is there twice, or text that isn't valid Unicode
+                return DefaultFont;
+            }
+        }
+    }
 
     /// <summary>Scan entries hidden with "Don't show again".</summary>
     public IReadOnlyList<string> ScanIgnore => json.GetStringList("scanIgnore");
