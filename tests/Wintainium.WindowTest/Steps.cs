@@ -63,6 +63,17 @@ internal static class Steps
         app.Shot("how");
         app.Answer(how, "Cancel");
         app.WaitUntilReady();
+
+        // one button per choice: a click on the method leads to the file, best one first
+        app.DoubleClick(SampleData.Updatable);
+        app.Press(app.Dialog($"How do you want to update {SampleData.Updatable}?"), "zip install");
+        AutomationElement which = app.Dialog("Which file?");
+        app.Shot("which-file");
+        IReadOnlyList<string> choices = app.Buttons(which);
+        True(choices.SequenceEqual([SampleData.WindowsFile + "  (suggested)", SampleData.OtherFile, "Cancel"]), $"\"Which file?\" has the buttons {string.Join(" | ", choices)}");
+        app.Answer(which, "Cancel");
+        app.WaitUntilReady();
+        True(app.Log.Any(l => l.Contains("Cancelled.", StringComparison.Ordinal)), "the log doesn't say Cancelled.");
         Row(app, SampleData.Updatable, "UPDATE");
     }
 

@@ -16,6 +16,9 @@ internal sealed class SampleData : IDisposable
     public const string Manual = "Quiet Harbor";
     public const string AlsoUpToDate = "Amber Notebook";
 
+    public const string WindowsFile = "app-win-x64.zip";
+    public const string OtherFile = "app-linux-x64.tar.gz";
+
     /// <summary>The order the list shows them in: updates, problems, manual checks, up to date.</summary>
     public static readonly string[] InListOrder = [Updatable, Missing, Manual, AlsoUpToDate, UpToDate];
 
@@ -26,7 +29,7 @@ internal sealed class SampleData : IDisposable
     public SampleData()
     {
         Folder = Directory.CreateTempSubdirectory("wintainium-window-test-").FullName;
-        Add(Updatable, installed: "v1.0.0", latest: "v1.2.0", update: ["zip", "page"]);
+        Add(Updatable, installed: "v1.0.0", latest: "v1.2.0", update: ["zip", "page"], files: [OtherFile, WindowsFile]);
         Add(UpToDate, installed: "v3.1.0", latest: "v3.1.0", update: ["zip"]);
         Add(AlsoUpToDate, installed: "v2.0.0", latest: "v2.0.0", update: ["page"]);
         Add(Missing, installed: "v0.9.0", latest: "v0.9.0", update: ["page"], programExists: false);
@@ -63,7 +66,7 @@ internal sealed class SampleData : IDisposable
         }
     }
 
-    private void Add(string name, string installed, string latest, string[] update, bool programExists = true)
+    private void Add(string name, string installed, string latest, string[] update, bool programExists = true, string[]? files = null)
     {
         string repo = "example/" + name.Replace(' ', '-');
         apps.Add(new JsonObject
@@ -80,11 +83,11 @@ internal sealed class SampleData : IDisposable
             ["Tag"] = latest,
             ["Date"] = "2026-01-15T12:00:00Z",
             ["Page"] = $"https://github.com/{repo}/releases/tag/{latest}",
-            ["Assets"] = new JsonArray(new JsonObject
+            ["Assets"] = new JsonArray([.. (files ?? [WindowsFile]).Select(f => (JsonNode)new JsonObject
             {
-                ["name"] = "app-win-x64.zip",
-                ["browser_download_url"] = $"https://github.com/{repo}/releases/download/{latest}/app-win-x64.zip",
-            }),
+                ["name"] = f,
+                ["browser_download_url"] = $"https://github.com/{repo}/releases/download/{latest}/{f}",
+            })]),
             ["Notes"] = $"What changed in {name}",
             ["Fetched"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
         };

@@ -104,9 +104,17 @@ internal sealed class AppWindow : IDisposable
     /// <summary>Presses a dialog's button by its text and waits until every dialog is gone.</summary>
     public void Answer(AutomationElement dialog, string button)
     {
-        Press(Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)));
+        Press(dialog, button);
         WaitForNoDialog();
     }
+
+    /// <summary>Presses a dialog's button by its text, when another dialog may follow.</summary>
+    public void Press(AutomationElement dialog, string button) =>
+        Press(Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)));
+
+    /// <summary>The texts of the buttons inside a dialog, top to bottom, without those of its title bar.</summary>
+    public IReadOnlyList<string> Buttons(AutomationElement dialog) =>
+        [.. All(dialog, ControlType.Button).Where(b => b.Current.FrameworkId == "WPF").Select(b => b.Current.Name)];
 
     public void WaitForNoDialog() => WaitFor("the dialog to close", () => !OtherWindows(titled: true).Any());
 
