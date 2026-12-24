@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ui="clr-namespace:Wintainium.App.Ui">
-  <!-- The look shared by every question box: one size, the question on top, the buttons in a bar at the bottom right. -->
+  <!-- The look shared by every question box: as tall as its content, the buttons at the bottom right. -->
   <Style TargetType="ui:BoxWindow" x:Key="Box">
     <Setter Property="Width" Value="560"/>
     <Setter Property="Background" Value="#1E1E2E"/>
@@ -11,53 +11,54 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ui:BoxWindow">
-          <!-- the height that fits a question with four rows; more rows make the box taller -->
-          <Border Background="{TemplateBinding Background}" MinHeight="330">
+          <Border Background="{TemplateBinding Background}">
             <AdornerDecorator>
-              <DockPanel>
-                <Border DockPanel.Dock="Bottom" Background="#181825" Padding="24,14">
-                  <ContentPresenter ContentSource="Buttons" HorizontalAlignment="Right"/>
-                </Border>
-                <Grid Margin="24,20" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+              <DockPanel Margin="20,18,20,20">
+                <ContentPresenter DockPanel.Dock="Bottom" ContentSource="Buttons" HorizontalAlignment="Right" Margin="0,14,-2,-2"/>
+                <Grid>
                   <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                   </Grid.RowDefinitions>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                  </Grid.ColumnDefinitions>
-                  <Border x:Name="mark" Width="48" Height="48" CornerRadius="24" Background="#313244" Margin="0,0,18,0" Visibility="Collapsed">
-                    <TextBlock Text="?" FontSize="24" FontWeight="SemiBold" Foreground="#CBA6F7" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                  </Border>
-                  <ScrollViewer Grid.Column="1" VerticalAlignment="Center" MaxHeight="300" VerticalScrollBarVisibility="Auto" Focusable="False">
-                    <StackPanel>
-                      <TextBlock x:Name="context" Text="{TemplateBinding Context}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
-                                 Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                      <TextBlock Text="{TemplateBinding Question}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="15"/>
-                    </StackPanel>
-                  </ScrollViewer>
-                  <ContentPresenter Grid.Row="1" Grid.ColumnSpan="2"/>
+                  <!-- long texts scroll; the question itself always stays visible below them -->
+                  <DockPanel x:Name="text">
+                    <TextBlock DockPanel.Dock="Bottom" Text="{TemplateBinding Question}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="14"/>
+                    <ScrollViewer x:Name="scroll" MaxHeight="200" VerticalScrollBarVisibility="Auto" Focusable="False">
+                      <StackPanel>
+                        <TextBlock x:Name="context" Text="{TemplateBinding Context}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                                   Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                        <TextBlock x:Name="details" Text="{TemplateBinding Details}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                      </StackPanel>
+                    </ScrollViewer>
+                  </DockPanel>
+                  <ContentPresenter x:Name="body" Grid.Row="1" Margin="0,10,0,0"/>
                 </Grid>
               </DockPanel>
             </AdornerDecorator>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="ShowMark" Value="True"><Setter TargetName="mark" Property="Visibility" Value="Visible"/></Trigger>
+            <!-- no body below the text: it may use the whole height of the screen -->
+            <Trigger Property="HasContent" Value="False">
+              <Setter TargetName="body" Property="Visibility" Value="Collapsed"/>
+              <Setter TargetName="text" Property="Grid.RowSpan" Value="2"/>
+              <Setter TargetName="scroll" Property="MaxHeight" Value="Infinity"/>
+            </Trigger>
             <Trigger Property="Context" Value=""><Setter TargetName="context" Property="Visibility" Value="Collapsed"/></Trigger>
+            <Trigger Property="Details" Value=""><Setter TargetName="details" Property="Visibility" Value="Collapsed"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
   </Style>
 
-  <!-- Buttons in the bar: all the same size; the border shows which one the keyboard is on. -->
+  <!-- The buttons: all the same size; the border shows which one the keyboard is on. -->
   <Style TargetType="Button" x:Key="BoxButton">
     <Setter Property="Background" Value="#313244"/>
     <Setter Property="Foreground" Value="#CDD6F4"/>
-    <Setter Property="MinWidth" Value="96"/>
-    <Setter Property="Padding" Value="14,7"/>
-    <Setter Property="Margin" Value="8,0,0,0"/>
+    <!-- 2 more on each side than it looks: the focus border is transparent -->
+    <Setter Property="MinWidth" Value="78"/>
+    <Setter Property="Padding" Value="12,7"/>
+    <Setter Property="Margin" Value="4,0,0,0"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
@@ -82,25 +83,12 @@
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
 
-  <!-- A text field that matches the rows of a choice. -->
   <Style TargetType="TextBox" x:Key="BoxInput">
     <Setter Property="Background" Value="#313244"/>
     <Setter Property="Foreground" Value="#CDD6F4"/>
+    <Setter Property="BorderBrush" Value="#45475A"/>
     <Setter Property="CaretBrush" Value="#CDD6F4"/>
-    <Setter Property="Padding" Value="10,8"/>
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="TextBox">
-          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6"
-                  BorderThickness="2" BorderBrush="#45475A">
-            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
-          </Border>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#CBA6F7"/></Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
+    <Setter Property="Padding" Value="6,5"/>
   </Style>
 
   <!-- A full-width row that looks like a button; the selected one is highlighted. -->
@@ -130,6 +118,8 @@
     </Setter>
   </Style>
   <Style TargetType="ListBox" x:Key="BoxList">
+    <!-- the last row brings its own gap -->
+    <Setter Property="Margin" Value="0,0,0,-8"/>
     <Setter Property="MaxHeight" Value="340"/>
     <Setter Property="Foreground" Value="#CDD6F4"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
