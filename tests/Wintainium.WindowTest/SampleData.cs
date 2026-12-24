@@ -49,6 +49,9 @@ internal sealed class SampleData : IDisposable
 
     public string Folder { get; }
 
+    /// <summary>A program file that exists.</summary>
+    public string AnyProgram => Program(UpToDate, create: false);
+
     /// <summary>True while wintainium-apps.json is byte for byte what the test wrote.</summary>
     public bool ListUnchanged => File.ReadAllBytes(ListFile).AsSpan().SequenceEqual(listAtStart);
 

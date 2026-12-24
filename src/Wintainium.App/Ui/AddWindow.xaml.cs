@@ -20,7 +20,7 @@ namespace Wintainium.App.Ui;
 /// Add app in one window: a link, then a summary with every answer filled in. Install takes it as it
 /// is; Edit opens the answers as fields. Nothing is downloaded or saved before Install (or Add) is pressed.
 /// </summary>
-public partial class AddWindow : Window
+public partial class AddWindow : BoxWindow
 {
     private const int StepLines = 5;
 
@@ -38,10 +38,7 @@ public partial class AddWindow : Window
     private AddWindow(Window owner, AppSession session, WindowLog log, IShell shell, IThreatInfo threats)
     {
         InitializeComponent();
-        DoubleClickGuard.Watch(this);
-        Owner = owner;
-        Icon = owner.Icon;
-        MaxHeight = SystemParameters.WorkArea.Height;
+        Over(owner);
         this.log = log;
         add = session.AddApp(new WindowPrompts(this, log), shell, threats, new StepLog(this));
         Steps.ItemsSource = steps;
@@ -273,7 +270,7 @@ public partial class AddWindow : Window
             InstallFields.Visibility = When(!p.AlreadyInstalled);
             HaveFields.Visibility = When(p.AlreadyInstalled);
             FolderBox.Text = p.Folder;
-            EFile.Text = p.File?.Name ?? (p.Release.Files.Count > 0 ? "Not picked yet" : "No Windows download");
+            EFile.Text = p.File?.Name ?? (r is null ? "No release found" : p.Release.Files.Count > 0 ? "Not picked yet" : "No Windows download");
             EPickFile.IsEnabled = p.Release.Files.Count > 1;
             AskMain.IsChecked = p.AskMainProgram;
             PackCheck.IsChecked = p.PackWithoutProgram;
@@ -364,7 +361,7 @@ public partial class AddWindow : Window
         p.FolderIsLatest = IsLatest.IsChecked == true;
     });
 
-    private void Have_Click(object sender, RoutedEventArgs e) => Changed(p =>
+    private void Have_Checked(object sender, RoutedEventArgs e) => Changed(p =>
     {
         p.AlreadyInstalled = HaveIt.IsChecked == true;
         ShowPlan(edit: true);
@@ -489,7 +486,7 @@ public partial class AddWindow : Window
 
         if (added is not null)
         {
-            Close();
+            Answered();
             return;
         }
 
