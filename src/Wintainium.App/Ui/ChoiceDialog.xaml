@@ -5,31 +5,31 @@
         WindowStartupLocation="CenterOwner" Background="#1E1E2E" Foreground="#CDD6F4"
         FontFamily="Segoe UI" FontSize="13" ShowInTaskbar="False">
   <Window.Resources>
-    <!-- A full-width row; the border shows which one the keyboard is on. -->
-    <Style TargetType="Button" x:Key="Choice" BasedOn="{StaticResource Btn}">
-      <Setter Property="Padding" Value="12,9"/>
-      <Setter Property="Margin" Value="0,0,0,6"/>
-      <Setter Property="BorderThickness" Value="2"/>
-      <Setter Property="BorderBrush" Value="Transparent"/>
+    <!-- A full-width row that looks like a button; the selected one is highlighted. -->
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Background" Value="#313244"/>
+      <Setter Property="Foreground" Value="#CDD6F4"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}"
-                    BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}">
-              <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+              <ContentPresenter/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#F9E2AF"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="#CBA6F7"/>
+                <Setter Property="Foreground" Value="#1E1E2E"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
-    </Style>
-    <Style TargetType="Button" x:Key="ChoiceDefault" BasedOn="{StaticResource Choice}">
-      <Setter Property="Background" Value="#CBA6F7"/>
-      <Setter Property="Foreground" Value="#1E1E2E"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
   </Window.Resources>
   <Grid Margin="20,18,20,12">
@@ -42,21 +42,24 @@
     <TextBlock x:Name="Ctx" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="#A6ADC8"
                TextWrapping="Wrap" Margin="0,0,0,12"/>
     <TextBlock x:Name="PromptText" Grid.Row="1" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,10"/>
-    <ScrollViewer x:Name="Scroll" Grid.Row="2" MaxHeight="340" VerticalScrollBarVisibility="Auto" Focusable="False">
-      <StackPanel x:Name="Items" KeyboardNavigation.DirectionalNavigation="Contained">
-        <StackPanel.Style>
-          <Style TargetType="StackPanel">
-            <Style.Triggers>
-              <!-- keep the buttons clear of the scroll bar -->
-              <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=Scroll}" Value="Visible">
-                <Setter Property="Margin" Value="0,0,8,0"/>
-              </DataTrigger>
-            </Style.Triggers>
-          </Style>
-        </StackPanel.Style>
-      </StackPanel>
-    </ScrollViewer>
-    <Button x:Name="CancelButton" Grid.Row="3" Style="{StaticResource Choice}" HorizontalAlignment="Right"
-            Margin="0,12,0,6" Content="Cancel" IsCancel="True"/>
+    <ListBox x:Name="Choices" Grid.Row="2" MaxHeight="340" SelectionChanged="Choices_SelectionChanged">
+      <ListBox.Template>
+        <ControlTemplate TargetType="ListBox">
+          <ScrollViewer x:Name="scroll" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsPresenter x:Name="rows"/>
+          </ScrollViewer>
+          <ControlTemplate.Triggers>
+            <!-- keep the rows clear of the scroll bar -->
+            <Trigger SourceName="scroll" Property="ComputedVerticalScrollBarVisibility" Value="Visible">
+              <Setter TargetName="rows" Property="Margin" Value="0,0,8,0"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </ListBox.Template>
+    </ListBox>
+    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+      <Button x:Name="ConfirmButton" Style="{StaticResource Primary}" Content="Confirm" IsDefault="True" IsEnabled="False" Click="Confirm_Click"/>
+      <Button x:Name="CancelButton" Style="{StaticResource Btn}" Content="Cancel" IsCancel="True" Margin="0,0,0,8"/>
+    </StackPanel>
   </Grid>
 </Window>

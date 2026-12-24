@@ -6,7 +6,8 @@
 - Integrity check for more downloads: when a GitHub release has no checksum file, the download is now checked against the SHA-256 GitHub itself lists for the file, and deleted when it doesn't match. If the file may have been replaced since the last check (nightly builds), GitHub is asked again before a download is refused. A checksum file the project publishes is still used first. Files GitHub lists no SHA-256 for, and other sites, work as before. This catches damaged or altered downloads, not a bad release.
 
 ### Changed
-- Choosing how to update, which file to download and which program is the main one is now one click: every choice is a button, instead of a number to type. The suggested or first choice is highlighted and Enter takes it; when no file is suggested, Enter cancels as before. Arrow keys work too, long lists scroll, and Cancel, Esc or closing the box cancels.
+- Choosing how to update, which file to download and which program is the main one no longer needs a number typed: click one, then **Confirm**. A click only selects, so nothing starts by mistake. The suggested or first choice is already selected, so Confirm or Enter takes it right away; when no file is suggested, Confirm stays off until one is picked. The arrow keys work too, long lists scroll, and Cancel, Esc or closing the box cancels.
+- The grey text above a question shows only what belongs to that action, not messages from an earlier check.
 - The app list appears as soon as Wintainium opens, filled in from the last check, instead of staying empty until every release source has answered. Rows still being checked are dimmed with "..." after their status (or say "checking..." when there is no earlier answer) and change in place as answers come in, while the line under the title counts down. The list is sorted once, at the end, and the selected app and scroll position are kept. Refresh and Re-check all work the same way.
 
 ## v0.4.1 - 2026-11-30

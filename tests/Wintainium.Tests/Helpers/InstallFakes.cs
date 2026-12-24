@@ -28,7 +28,7 @@ public sealed class FakePrompts : IUserPrompts
         return Confirms.Count > 0 && Confirms.Dequeue();
     }
 
-    /// <summary>The item Enter takes in each choice; null when Enter cancels.</summary>
+    /// <summary>The item selected at the start of each choice; null when none is.</summary>
     public List<int?> EnterPicks { get; } = [];
 
     public int? Choose(string title, IReadOnlyList<string> items, int? enterPicks)

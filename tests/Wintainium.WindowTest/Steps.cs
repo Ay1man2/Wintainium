@@ -13,7 +13,7 @@ internal static class Steps
         ("list", List),
         ("search and filter", SearchAndFilter),
         ("update questions", UpdateQuestions),
-        ("double-click a choice", DoubleClickAChoice),
+        ("double-click confirm", DoubleClickConfirm),
         ("whats new", WhatsNew),
         ("add app cancel", AddAppCancel),
         ("right-click menu", RightClickMenu),
@@ -65,28 +65,35 @@ internal static class Steps
         app.Answer(how, "Cancel");
         app.WaitUntilReady();
 
-        // one button per choice: a click on the method leads to the file, best one first
+        // a click on a row only selects it; Confirm leads to the file, best one first and selected
         app.DoubleClick(SampleData.Updatable);
-        app.Press(app.Dialog($"How do you want to update {SampleData.Updatable}?"), "zip install");
+        how = app.Dialog($"How do you want to update {SampleData.Updatable}?");
+        True(AppWindow.Selected(how) == "zip install", $"the first method should start selected, not \"{AppWindow.Selected(how)}\"");
+        AppWindow.DoubleClickRow(how, "release page");
+        app.WaitFor("release page to be selected", () => AppWindow.Selected(how) == "release page");
+        AppWindow.DoubleClickRow(how, "zip install");
+        app.WaitFor("zip install to be selected", () => AppWindow.Selected(how) == "zip install");
+        app.Press(how, "Confirm");
         AutomationElement which = app.Dialog("Which file?");
         app.Shot("which-file");
-        IReadOnlyList<string> choices = AppWindow.Buttons(which);
-        True(choices.SequenceEqual([SampleData.WindowsFile + "  (suggested)", SampleData.OtherFile, "Cancel"]), $"\"Which file?\" has the buttons {string.Join(" | ", choices)}");
+        IReadOnlyList<string> files = AppWindow.Choices(which);
+        True(files.SequenceEqual([SampleData.WindowsFile + "  (suggested)", SampleData.OtherFile]), $"\"Which file?\" lists {string.Join(" | ", files)}");
+        True(AppWindow.Selected(which) == files[0], "the suggested file is not selected");
         app.Answer(which, "Cancel");
         app.WaitUntilReady();
         True(app.Log.Any(l => l.Contains("Cancelled.", StringComparison.Ordinal)), "the log doesn't say Cancelled.");
         Row(app, SampleData.Updatable, "UPDATE");
     }
 
-    /// <summary>The second click lands where "Which file?" opens; it must not pick a file.</summary>
-    private static void DoubleClickAChoice(AppWindow app, SampleData data)
+    /// <summary>The second click lands on the Confirm of "Which file?"; it must not start the download.</summary>
+    private static void DoubleClickConfirm(AppWindow app, SampleData data)
     {
         app.DoubleClick(SampleData.Updatable);
-        app.DoubleClick(app.Dialog($"How do you want to update {SampleData.Updatable}?"), "zip install");
+        app.DoubleClick(app.Dialog($"How do you want to update {SampleData.Updatable}?"), "Confirm");
         Thread.Sleep(1000); // time for a wrong second click to be handled
         AutomationElement which = app.Dialog("Which file?");
         app.Shot();
-        True(!app.Log.Any(l => l.Contains("Downloading", StringComparison.Ordinal)), "the double-click picked a file");
+        True(!app.Log.Any(l => l.Contains("Downloading", StringComparison.Ordinal)), "the double-click also confirmed the file");
         app.Answer(which, "Cancel");
         app.WaitUntilReady();
     }

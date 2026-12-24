@@ -23,7 +23,7 @@ public sealed class WindowPrompts : IUserPrompts
 
     public string? Ask(string question) => OnUi(() => PromptDialog.AskText(owner, log.TakePromptContext(), question));
 
-    /// <summary>One button per item. The answer goes to the log, so it can be read back later.</summary>
+    /// <summary>One row per item, then Confirm. The answer goes to the log, so it can be read back later.</summary>
     public int? Choose(string title, IReadOnlyList<string> items, int? enterPicks)
     {
         ArgumentNullException.ThrowIfNull(items);

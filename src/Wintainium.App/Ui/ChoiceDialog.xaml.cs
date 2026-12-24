@@ -1,20 +1,18 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Input;
 
 namespace Wintainium.App.Ui;
 
 /// <summary>
-/// A question with one button per answer, plus Cancel. Enter takes the highlighted answer, or
-/// cancels when none is highlighted; Esc, X and Alt+F4 always cancel.
+/// A question with one row per answer. A click or the arrow keys only select a row; Confirm or Enter
+/// takes it, so a click by mistake starts nothing. Cancel, Esc, X and Alt+F4 cancel.
 /// </summary>
 public partial class ChoiceDialog : Window
 {
     private int? picked;
 
-    private ChoiceDialog(Window? owner, string context, string title, IReadOnlyList<string> items, int? enterPicks)
+    private ChoiceDialog(Window? owner, string context, string title, IReadOnlyList<string> items, int? selected)
     {
         InitializeComponent();
         DoubleClickGuard.Watch(this);
@@ -24,7 +22,7 @@ public partial class ChoiceDialog : Window
             Icon = owner.Icon;
         }
 
-        // on a small screen the list shrinks and scrolls, so Cancel stays visible
+        // on a small screen the list shrinks and scrolls, so the buttons stay visible
         MaxHeight = SystemParameters.WorkArea.Height;
         Ctx.Text = context;
         if (context.Length == 0)
@@ -33,41 +31,43 @@ public partial class ChoiceDialog : Window
         }
 
         PromptText.Text = title.Trim();
-        Button first = CancelButton;
-        for (int i = 0; i < items.Count; i++)
+        foreach (string item in items)
         {
-            int index = i;
-            bool enter = i == enterPicks;
-            var b = new Button
-            {
-                Content = new TextBlock { Text = items[i], TextWrapping = TextWrapping.Wrap },
-                Style = (Style)FindResource(enter ? "ChoiceDefault" : "Choice"),
-            };
-            AutomationProperties.SetName(b, items[i]);
-            AutomationProperties.SetAutomationId(b, "Choice" + (i + 1).ToString(CultureInfo.InvariantCulture));
-            b.Click += (_, _) =>
-            {
-                picked = index;
-                DoubleClickGuard.ButtonPressed();
-                Close();
-            };
-            Items.Children.Add(b);
-            if (enter)
-            {
-                first = b;
-            }
+            var row = new ListBoxItem { Content = new TextBlock { Text = item, TextWrapping = TextWrapping.Wrap } };
+            AutomationProperties.SetName(row, item);
+            Choices.Items.Add(row);
         }
 
-        // Enter presses the button that has the focus, so the focus starts on the default answer
-        first.IsDefault = true;
-        ContentRendered += (_, _) => Keyboard.Focus(first);
+        // with nothing selected, Confirm stays off until a row is picked
+        Choices.SelectedIndex = selected ?? -1;
+        ContentRendered += (_, _) =>
+        {
+            // the arrow keys work from the start
+            if (Choices.SelectedItem is ListBoxItem row)
+            {
+                row.Focus();
+            }
+            else
+            {
+                Choices.Focus();
+            }
+        };
     }
 
-    /// <summary>The index of the clicked item, or null when cancelled or closed.</summary>
-    public static int? Ask(Window? owner, string context, string title, IReadOnlyList<string> items, int? enterPicks)
+    /// <summary>The index of the confirmed item, or null when cancelled or closed.</summary>
+    public static int? Ask(Window? owner, string context, string title, IReadOnlyList<string> items, int? selected)
     {
-        var d = new ChoiceDialog(owner, context, title, items, enterPicks);
+        var d = new ChoiceDialog(owner, context, title, items, selected);
         d.ShowDialog();
         return d.picked;
+    }
+
+    private void Choices_SelectionChanged(object sender, SelectionChangedEventArgs e) => ConfirmButton.IsEnabled = Choices.SelectedIndex >= 0;
+
+    private void Confirm_Click(object sender, RoutedEventArgs e)
+    {
+        picked = Choices.SelectedIndex;
+        DoubleClickGuard.ButtonPressed();
+        Close();
     }
 }

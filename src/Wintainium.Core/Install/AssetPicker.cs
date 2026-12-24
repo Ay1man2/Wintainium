@@ -50,7 +50,7 @@ public static class AssetPicker
             return assets[0];
         }
 
-        // Best match for this PC first, so Enter takes it when it is suggested; every file stays on the list.
+        // Best match for this PC first, so it can start selected when it is suggested; every file stays on the list.
         Architecture os = RuntimeInformation.OSArchitecture;
         IReadOnlyList<ReleaseAsset> ordered = AssetRanking.Order(assets, os);
         string[] items = [.. ordered.Select(a => a.Name)];

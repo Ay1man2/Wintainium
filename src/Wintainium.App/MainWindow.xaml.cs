@@ -141,6 +141,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        log.StartPromptContext();
         SetBusy(true, label);
         try
         {

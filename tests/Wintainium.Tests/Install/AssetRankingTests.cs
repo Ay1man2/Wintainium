@@ -141,7 +141,7 @@ public sealed class AssetRankingTests
     public void Likely_match(string name, bool likely) =>
         Assert.Equal(likely, AssetRanking.IsLikelyMatch(name, Architecture.X64));
 
-    [Fact(DisplayName = "Which file? lists the best file first, marks it, and Enter takes it")]
+    [Fact(DisplayName = "Which file? lists the best file first, marks it, and selects it")]
     public void Picker_offers_best_first()
     {
         // names whose order doesn't depend on the test machine's architecture
@@ -158,8 +158,8 @@ public sealed class AssetRankingTests
         Assert.Equal(0, Assert.Single(prompts.EnterPicks));
     }
 
-    [Fact(DisplayName = "Which file? without a suggested file keeps Enter = cancel")]
-    public void Picker_without_suggestion_keeps_enter_cancel()
+    [Fact(DisplayName = "Which file? without a suggested file selects nothing")]
+    public void Picker_without_suggestion_selects_nothing()
     {
         AppRow row = Row(
             new ReleaseAsset("tool-1.2-linux.tar.gz", "https://dl.example/tar"),
@@ -171,8 +171,8 @@ public sealed class AssetRankingTests
         Assert.Null(Assert.Single(prompts.EnterPicks));
     }
 
-    [Fact(DisplayName = "Which file? picks the file on the clicked button, not the release's order")]
-    public void Picker_maps_the_button_to_the_shown_file()
+    [Fact(DisplayName = "Which file? picks the file on the chosen row, not the release's order")]
+    public void Picker_maps_the_row_to_the_shown_file()
     {
         AppRow row = Row(
             new ReleaseAsset("tool-1.2-windows-pdb.zip", "https://dl.example/pdb"),

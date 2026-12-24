@@ -304,7 +304,7 @@ public sealed class AddAppTests : IDisposable
         rig.Prompts.Choices.Enqueue(1);
         await Flow().RunAsync();
         Assert.Contains($"Which file is the main program?: a.exe | {Path.Combine("sub", "b.exe")}", rig.Prompts.Asked);
-        Assert.Equal(0, Assert.Single(rig.Prompts.EnterPicks)); // Enter takes the first program
+        Assert.Equal(0, Assert.Single(rig.Prompts.EnterPicks)); // the first program starts selected
         Assert.Equal(rig.Dir.File("Apps/Two/sub/b.exe"), Saved().Exe);
     }
 

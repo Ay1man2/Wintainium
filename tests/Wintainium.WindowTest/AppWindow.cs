@@ -112,17 +112,23 @@ internal sealed class AppWindow : IDisposable
     public void Press(AutomationElement dialog, string button) =>
         Press(Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)));
 
+    /// <summary>The rows of a choice, top to bottom.</summary>
+    public static IReadOnlyList<string> Choices(AutomationElement dialog) => [.. All(dialog, ControlType.ListItem).Select(i => i.Current.Name)];
+
+    /// <summary>The selected row of a choice, or null.</summary>
+    public static string? Selected(AutomationElement dialog) => All(dialog, ControlType.ListItem)
+        .FirstOrDefault(i => ((SelectionItemPattern)i.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected)?.Current.Name;
+
+    /// <summary>Double-clicks a row of a choice with the real mouse.</summary>
+    public static void DoubleClickRow(AutomationElement dialog, string row) =>
+        Native.DoubleClick(Middle(All(dialog, ControlType.ListItem).First(i => i.Current.Name == row)), TimeSpan.FromMilliseconds(300));
+
     /// <summary>Double-clicks a dialog's button with the real mouse, slowly enough for a next dialog to open in between.</summary>
     public void DoubleClick(AutomationElement dialog, string button)
     {
         AutomationElement b = Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(x => x.Current.Name == button));
-        System.Windows.Rect r = b.Current.BoundingRectangle;
-        Native.DoubleClick(new System.Windows.Point(r.X + (r.Width / 2), r.Y + (r.Height / 2)), TimeSpan.FromMilliseconds(300));
+        Native.DoubleClick(Middle(b), TimeSpan.FromMilliseconds(300));
     }
-
-    /// <summary>The texts of the buttons inside a dialog, top to bottom, without those of its title bar.</summary>
-    public static IReadOnlyList<string> Buttons(AutomationElement dialog) =>
-        [.. All(dialog, ControlType.Button).Where(b => b.Current.FrameworkId == "WPF").Select(b => b.Current.Name)];
 
     public void WaitForNoDialog() => WaitFor("the dialog to close", () => !OtherWindows(titled: true).Any());
 
@@ -228,9 +234,11 @@ internal sealed class AppWindow : IDisposable
         Rows().FirstOrDefault(r => Texts(r)[0] == appName) ?? throw new StepFailedException($"{appName} is not in the list");
 
     /// <summary>The middle of the app's name on screen.</summary>
-    private System.Windows.Point NameOf(string appName)
+    private System.Windows.Point NameOf(string appName) => Middle(All(Row(appName), ControlType.Text).First());
+
+    private static System.Windows.Point Middle(AutomationElement e)
     {
-        System.Windows.Rect r = All(Row(appName), ControlType.Text).First().Current.BoundingRectangle;
+        System.Windows.Rect r = e.Current.BoundingRectangle;
         return new System.Windows.Point(r.X + (r.Width / 2), r.Y + (r.Height / 2));
     }
 

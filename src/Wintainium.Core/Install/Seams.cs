@@ -13,8 +13,9 @@ public interface IUserPrompts
     bool Confirm(string question, bool yesIsDefault = false);
 
     /// <summary>
-    /// One button per item. Returns the chosen index, or null when cancelled or closed.
-    /// <paramref name="enterPicks"/> is the highlighted item that Enter takes; with null, Enter cancels.
+    /// One row per item and a Confirm button. Returns the confirmed index, or null when cancelled or closed.
+    /// <paramref name="enterPicks"/> is the item selected at the start, which Enter confirms; with null
+    /// nothing is selected, and nothing can be confirmed until an item is picked.
     /// </summary>
     int? Choose(string title, IReadOnlyList<string> items, int? enterPicks);
 
