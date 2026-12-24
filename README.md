@@ -37,7 +37,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **Careful downloads:** only over https, into your downloads folder, using just the plain file name from the release (so a release can't write anywhere else). Each file is checked against the SHA-256 the release publishes (`file.sha256`, `SHA256SUMS`, `checksums.txt`) or, without one, against the SHA-256 GitHub lists for the file, and a mismatch deletes the download. The downloaded file keeps Windows' "downloaded from the internet" mark.
 - **Safe links:** Release page, What's new and the other links only open when they are `https://` web addresses, so a release server can't make Windows open a network path or a program.
 - **Honest about antivirus:** if Windows Security removes a download, Wintainium shows the detection name and the published hash, and offers a VirusTotal lookup and Microsoft's false-positive form. It never restores files, allows threats or adds exclusions on its own.
-- **Window:** search, an "only show updates" filter, release notes ("What's new"), Launch, Open folder, a right-click menu, double-click to update, and F5 to refresh.
+- **Window:** search, an "only show updates" filter, release notes ("What's new"), Launch, Open folder, a right-click menu, an Update button on each outdated app, Update all with a tick list, and F5 to refresh.
 - **Add apps from a URL:** paste a GitHub, GitLab, Forgejo or itch.io link. Wintainium can track a copy you already have, or install a fresh one.
 - **Mods and data packs too:** a release with no program inside (a widescreen patch, a texture pack) is tracked by the release you installed, and flagged when a newer one is published.
 - **Easy start:** download one file, `Wintainium.exe`, and double-click it. It installs itself for your user (no admin rights), and a short setup wizard asks where new apps should go, walks you through an optional no-permission GitHub token, finds the apps you already have, and adds shortcuts.
@@ -58,7 +58,7 @@ What it does to keep that reasonable:
 - **Integrity check on downloads:** where a release publishes a SHA-256 checksum, or GitHub lists one for the file, the download is checked against it and deleted on a mismatch. This catches corrupted or altered downloads, not a compromised release: the checksum comes from the same place as the file. A file without any checksum is downloaded anyway, and Wintainium says so. A checksum file that is there but can't be used stops the download.
 - **SmartScreen for downloads:** a downloaded installer or file keeps Windows' "downloaded from the internet" mark, so Windows checks it before it runs. Programs and scripts unpacked from a zip keep that mark too.
 - **Hands off your security settings:** it never restores quarantined files, allows threats, or adds Defender exclusions. When Windows Security removes something, it explains why and leaves the decision to you.
-- **Asks first:** installers, zip installs and EmuDeck updates each ask before changing anything, and zip installs back up the app folder first.
+- **Nothing runs by surprise:** nothing is updated until you click Update or confirm the Update all list. Installers ask before they run, an EmuDeck update started from its own row asks first, and zip installs back up the app folder first. **Cancel** stops an update until its backup starts.
 
 A safe way to start is `Wintainium.exe --list` from a terminal, which only reads and prints the status table.
 
@@ -128,7 +128,7 @@ Wintainium.exe --uninstall        # remove the installed copy (asks first)
 
 `Wintainium.exe` is a window program, so PowerShell doesn't capture what `--list` prints. To save the table to a file, use `Start-Process Wintainium.exe --list -Wait -NoNewWindow -RedirectStandardOutput list.txt`.
 
-In the window: double-click a row to update it, right-click for more, F5 refreshes and Delete removes the selected app from the list (asking first). The right-click menu can also point an app at a different exe (**Change exe path...**) or make it update by unpacking the release zip (**Switch to zip install...**) without removing and adding it again.
+In the window: click **Update** on an outdated app to update it by its first method, or double-click a row to choose the method. While it runs, the bottom of the window shows the progress and **Cancel**. **Update all** shows a tick list first. Also, right-click for more, F5 refreshes and Delete removes the selected app from the list (asking first). The right-click menu can also point an app at a different exe (**Change exe path...**) or make it update by unpacking the release zip (**Switch to zip install...**) without removing and adding it again.
 
 ## Your app list
 

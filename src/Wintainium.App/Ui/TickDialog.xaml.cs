@@ -8,7 +8,7 @@ namespace Wintainium.App.Ui;
 /// A question with a tick box per item, all ticked at the start. Confirm or Enter takes the ticked ones
 /// and is off while nothing is ticked. Cancel, Esc, X and Alt+F4 cancel.
 /// </summary>
-public partial class TickDialog : Window
+public partial class TickDialog : BoxWindow
 {
     private readonly List<CheckBox> boxes = [];
     private IReadOnlyList<int>? picked;
@@ -16,27 +16,14 @@ public partial class TickDialog : Window
     private TickDialog(Window? owner, string context, string title, IReadOnlyList<string> items)
     {
         InitializeComponent();
-        DoubleClickGuard.Watch(this);
-        if (owner is not null && owner.IsVisible)
-        {
-            Owner = owner;
-            Icon = owner.Icon;
-        }
-
-        // on a small screen the list shrinks and scrolls, so the buttons stay visible
-        MaxHeight = SystemParameters.WorkArea.Height;
-        Ctx.Text = context;
-        if (context.Length == 0)
-        {
-            Ctx.Visibility = Visibility.Collapsed;
-        }
-
-        PromptText.Text = title.Trim();
+        Over(owner);
+        Context = context;
+        Question = title.Trim();
         foreach (string item in items)
         {
             var box = new CheckBox
             {
-                Style = (Style)FindResource("Row"),
+                Style = (Style)FindResource("BoxTick"),
                 Content = new TextBlock { Text = item, TextWrapping = TextWrapping.Wrap },
                 IsChecked = true,
             };
@@ -78,7 +65,6 @@ public partial class TickDialog : Window
     private void Confirm_Click(object sender, RoutedEventArgs e)
     {
         picked = [.. Enumerable.Range(0, boxes.Count).Where(i => boxes[i].IsChecked == true)];
-        DoubleClickGuard.ButtonPressed();
-        Close();
+        Answered();
     }
 }

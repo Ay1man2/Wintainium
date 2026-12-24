@@ -6,7 +6,7 @@ namespace Wintainium.App.Ui;
 /// The question box (Show-Prompt): recent log lines for context, the question, and Yes / No
 /// buttons or a text box with OK / Cancel.
 /// </summary>
-public partial class PromptDialog : Window
+public partial class PromptDialog : BoxWindow
 {
     private readonly bool textMode;
     private string? text;
@@ -15,21 +15,10 @@ public partial class PromptDialog : Window
     private PromptDialog(Window? owner, string context, string question, bool textMode, bool yesIsDefault = false)
     {
         InitializeComponent();
-        DoubleClickGuard.Watch(this);
-        if (owner is not null && owner.IsVisible)
-        {
-            Owner = owner;
-            Icon = owner.Icon;
-        }
-
+        Over(owner);
         this.textMode = textMode;
-        Ctx.Text = context;
-        if (context.Length == 0)
-        {
-            Ctx.Visibility = Visibility.Collapsed;
-        }
-
-        PromptText.Text = question.Trim();
+        Context = context;
+        Question = question.Trim();
         if (textMode)
         {
             B1.Content = "OK";
@@ -41,6 +30,7 @@ public partial class PromptDialog : Window
         else
         {
             Input.Visibility = Visibility.Collapsed;
+            ShowMark = true;
             B1.Content = "Yes";
             B1.IsDefault = yesIsDefault;
             B2.Content = "No";
@@ -75,13 +65,8 @@ public partial class PromptDialog : Window
             yes = true;
         }
 
-        DoubleClickGuard.ButtonPressed();
-        Close();
+        Answered();
     }
 
-    private void B2_Click(object sender, RoutedEventArgs e)
-    {
-        DoubleClickGuard.ButtonPressed();
-        Close();
-    }
+    private void B2_Click(object sender, RoutedEventArgs e) => Answered();
 }
