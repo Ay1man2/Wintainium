@@ -74,7 +74,19 @@ public sealed class FakeShell : IShell
 
     public void OpenFolder(string folder) => Shown.Add(folder);
 
-    public bool IsRunning(string processName) => Running.Contains(processName);
+    /// <summary>When set, every program counts as running after this many more checks.</summary>
+    public int? StartsAfterChecks { get; set; }
+
+    public bool IsRunning(string processName)
+    {
+        if (StartsAfterChecks is int left)
+        {
+            StartsAfterChecks = Math.Max(left - 1, 0);
+            return left == 0;
+        }
+
+        return Running.Contains(processName);
+    }
 }
 
 /// <summary>Records what the progress bar would show; a test can act (press Cancel) at any point.</summary>

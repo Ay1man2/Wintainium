@@ -95,7 +95,7 @@ public sealed class InstallTests : IDisposable
         string exe = rig.Dir.Write("apps/Emu/bin/emu.exe", "old");
         AppEntry app = Entry($$"""{ "name": "Emu", "exe": "{{Esc(exe)}}" }""");
         rig.Prompts.Confirms.Enqueue(true);
-        Assert.True(await ZipInstaller.InstallAsync(app, ZipFileOf(("Emu-2.0/bin/emu.exe", "new"), ("Emu-2.0/readme.txt", "r")), rig.Ctx));
+        Assert.Equal(UpdateResult.Done, await ZipInstaller.InstallAsync(app, ZipFileOf(("Emu-2.0/bin/emu.exe", "new"), ("Emu-2.0/readme.txt", "r")), rig.Ctx));
         Assert.Equal("new", File.ReadAllText(exe));
         Assert.True(File.Exists(Path.Combine(root, "readme.txt")));
         Assert.False(Directory.Exists(Path.Combine(root, "bin", "bin")));
@@ -115,7 +115,7 @@ public sealed class InstallTests : IDisposable
         rig.Prompts.Confirms.Enqueue(true);
         using (new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            Assert.False(await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), ZipFileOf(("Tool.exe", "new")), rig.Ctx));
+            Assert.Equal(UpdateResult.NotDone, await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), ZipFileOf(("Tool.exe", "new")), rig.Ctx));
         }
 
         Assert.Equal("old", File.ReadAllText(exe));
@@ -148,26 +148,20 @@ public sealed class InstallTests : IDisposable
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(file, args, () => { }, TimeSpan.FromMilliseconds(100), cts.Token));
         Assert.NotEqual(0, pid);
-        bool gone = false;
-        for (int i = 0; i < 50 && !gone; i++)
-        {
-            try
-            {
-                using var p = System.Diagnostics.Process.GetProcessById(pid);
-                gone = p.HasExited;
-            }
-            catch (ArgumentException)
-            {
-                gone = true;
-            }
 
-            if (!gone)
-            {
-                await Task.Delay(100);
-            }
+        // already gone when RunAsync comes back, so the files it had open can be deleted
+        bool gone;
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            gone = p.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            gone = true;
         }
 
-        Assert.True(gone, "the program kept running after cancel");
+        Assert.True(gone, "the program was still running after cancel");
     }
 
     [Fact]
@@ -202,7 +196,7 @@ public sealed class InstallTests : IDisposable
     {
         string exe = rig.Dir.Write("apps/Tool/Tool.exe", "x");
         string file = rig.Dir.Write("dl/Tool.msi", "x");
-        Assert.False(await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), file, rig.Ctx));
+        Assert.Equal(UpdateResult.NotDone, await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), file, rig.Ctx));
         Assert.Contains("I cannot unpack this file type here", rig.Log.AllText, StringComparison.Ordinal);
         Assert.Equal([file], rig.Shell.Shown);
     }
@@ -212,7 +206,7 @@ public sealed class InstallTests : IDisposable
     {
         string exe = rig.Dir.Write("apps/Tool/Tool.exe", "x");
         rig.Shell.Running.Add("Tool");
-        Assert.False(await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), ZipFileOf(("Tool.exe", "n")), rig.Ctx));
+        Assert.Equal(UpdateResult.Running, await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), ZipFileOf(("Tool.exe", "n")), rig.Ctx));
         Assert.Contains("Tool is running. Close it and try again.", rig.Log.AllText, StringComparison.Ordinal);
         Assert.Equal("x", File.ReadAllText(exe));
     }
@@ -222,7 +216,7 @@ public sealed class InstallTests : IDisposable
     {
         string exe = rig.Dir.Write("apps/Tool/Tool.exe", "x");
         rig.Prompts.Confirms.Enqueue(false);
-        Assert.False(await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), ZipFileOf(("Tool.exe", "n")), rig.Ctx));
+        Assert.Equal(UpdateResult.NotDone, await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), ZipFileOf(("Tool.exe", "n")), rig.Ctx));
         Assert.Contains("  Cancelled.", rig.Log.AllText, StringComparison.Ordinal);
         Assert.Equal("x", File.ReadAllText(exe));
         Assert.Single(Directory.GetDirectories(rig.Dir.File("apps")));
@@ -233,7 +227,7 @@ public sealed class InstallTests : IDisposable
     {
         string exe = rig.Dir.Write("apps/Tool/Tool.exe", "old");
         rig.Prompts.Confirms.Enqueue(true);
-        Assert.True(await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}", "hint": "Run it once." }"""), ZipFileOf(("Tool.exe", "new")), rig.Ctx));
+        Assert.Equal(UpdateResult.Done, await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}", "hint": "Run it once." }"""), ZipFileOf(("Tool.exe", "new")), rig.Ctx));
         string backup = rig.Dir.File("apps/Tool") + ".backup-20261127-1430";
         Assert.Equal("old", File.ReadAllText(Path.Combine(backup, "Tool.exe")));
         Assert.Equal("new", File.ReadAllText(exe));
@@ -272,7 +266,7 @@ public sealed class InstallTests : IDisposable
         rig.Dir.Write("apps/Tool/saves/slot1.sav", "s");
         rig.Prompts.Confirms.Enqueue(true); // Continue?
         rig.Prompts.Confirms.Enqueue(true); // Open the folder now?
-        Assert.True(await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), ZipFileOf(("Tool.exe", "new"), ("readme.txt", "r")), rig.Ctx));
+        Assert.Equal(UpdateResult.Done, await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), ZipFileOf(("Tool.exe", "new"), ("readme.txt", "r")), rig.Ctx));
         Assert.Equal("new", File.ReadAllText(exe));
         Assert.True(File.Exists(Path.Combine(root, "old-plugin.dll")));
         Assert.True(File.Exists(Path.Combine(root, "saves", "slot1.sav")));
@@ -290,12 +284,12 @@ public sealed class InstallTests : IDisposable
     {
         string exe = rig.Dir.Write("apps/Tool/Tool.exe", "old");
         rig.Prompts.Confirms.Enqueue(true);
-        Assert.True(await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), ZipFileOf(("Tool.exe", "new")), rig.Ctx));
+        Assert.Equal(UpdateResult.Done, await ZipInstaller.InstallAsync(Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }"""), ZipFileOf(("Tool.exe", "new")), rig.Ctx));
         Assert.Single(rig.Prompts.Asked);
 
         string fresh = rig.Dir.File("apps/New/New.exe");
         rig.Prompts.Confirms.Enqueue(true);
-        Assert.True(await ZipInstaller.InstallAsync(Entry($$"""{ "name": "New", "exe": "{{Esc(fresh)}}" }"""), ZipFileOf(("New.exe", "n")), rig.Ctx));
+        Assert.Equal(UpdateResult.Done, await ZipInstaller.InstallAsync(Entry($$"""{ "name": "New", "exe": "{{Esc(fresh)}}" }"""), ZipFileOf(("New.exe", "n")), rig.Ctx));
         Assert.Equal(2, rig.Prompts.Asked.Count);
         Assert.Empty(rig.Shell.Shown);
     }
@@ -622,6 +616,74 @@ public sealed class InstallTests : IDisposable
         // a single update still offers to open the folder
         await new Updater(rig.Ctx, null).UpdateNowAsync(row);
         Assert.Contains("Open the folder now?", rig.Prompts.Asked[^1], StringComparison.Ordinal);
+    }
+
+    /// <summary>Started while the zip unpacks (the third "working"), or while the backup is made.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_app_started_during_its_update_is_left_alone(bool duringBackup)
+    {
+        AppRow row = ZipRow("Tool");
+        zipBytes = MakeZip(("a.dll", "new"), ("Tool.exe", "new"));
+        rig.Progress.OnSeen = what =>
+        {
+            if (!duringBackup && rig.Progress.Seen.Count(s => s == "working") == 3)
+            {
+                rig.Shell.Running.Add("Tool");
+            }
+            else if (duringBackup && what == "working, no cancel")
+            {
+                rig.Shell.StartsAfterChecks = 1; // the check before the backup still says no
+            }
+        };
+        rig.Prompts.Ticks.Enqueue([0]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([row]);
+        Assert.Equal("old", File.ReadAllText(row.Exe));
+        Assert.False(File.Exists(rig.Dir.File("apps/Tool/a.dll")));
+        Assert.Empty(Backups);
+        Assert.Contains("Tool was started meanwhile. Nothing was changed.", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("Skipped because they are running (close them, then update again): Tool", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_copy_that_fails_part_way_says_so_and_names_the_backup()
+    {
+        AppRow row = ZipRow("Tool");
+        Directory.CreateDirectory(rig.Dir.File("apps/Tool/b.dll")); // stands in for a locked file
+        zipBytes = MakeZip(("a.dll", "new"), ("b.dll", "new"), ("Tool.exe", "new"));
+        rig.Prompts.Ticks.Enqueue([0]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([row]);
+        Assert.Contains("The update stopped part-way", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains($"rename {Assert.Single(Backups)} back", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("Not updated (see above): Tool", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_bad_download_is_not_called_skipped_when_the_app_was_opened_meanwhile()
+    {
+        AppRow row = ZipRow("Tool");
+        zipBytes = [1, 2, 3]; // not a zip
+        rig.Progress.OnSeen = _ =>
+        {
+            if (rig.Http.Requests.Count > 0)
+            {
+                rig.Shell.StartsAfterChecks = 1; // the installer's first check still says no
+            }
+        };
+        rig.Prompts.Ticks.Enqueue([0]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([row]);
+        Assert.Contains("Not updated (see above): Tool", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Skipped", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Update_all_does_not_call_a_missing_EmuDeck_finished()
+    {
+        rig.Prompts.Ticks.Enqueue([0]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([PlainRow(EmuApp("emu_install"))]);
+        Assert.Contains("EmuDeck not found at", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("Not updated (see above): Emu", rig.Log.AllText, StringComparison.Ordinal);
     }
 
     [Fact]

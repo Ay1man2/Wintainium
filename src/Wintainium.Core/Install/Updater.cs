@@ -5,6 +5,19 @@ using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Install;
 
+/// <summary>How an update ended.</summary>
+public enum UpdateResult
+{
+    /// <summary>Failed, declined or cancelled; the log says why.</summary>
+    NotDone,
+
+    /// <summary>The app was updated, or handed over to an installer, page or folder.</summary>
+    Done,
+
+    /// <summary>Not started, because the app is running.</summary>
+    Running,
+}
+
 /// <summary>Updating apps by their update methods (Update-App, Invoke-Method, Get-AssetFile, Update-All).</summary>
 public sealed class Updater
 {
@@ -109,10 +122,10 @@ public sealed class Updater
                 continue;
             }
 
-            bool ok = false;
+            UpdateResult result = UpdateResult.NotDone;
             try
             {
-                ok = await TryMethodAsync(row, method, yes: true, cancel, offerFolder: false).ConfigureAwait(false);
+                result = await TryMethodAsync(row, method, yes: true, cancel, offerFolder: false).ConfigureAwait(false);
             }
 #pragma warning disable CA1031 // one app's error is logged and the others go on
             catch (Exception ex)
@@ -121,8 +134,7 @@ public sealed class Updater
                 ctx.Log.Write($"  Error: {ex.Message}", LogColor.Red);
             }
 
-            // it may have been started during the download
-            (ok ? done : ChangesFiles(method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell) ? running : failed).Add(row.App);
+            (result switch { UpdateResult.Done => done, UpdateResult.Running => running, _ => failed }).Add(row.App);
         }
 
         ctx.Log.Write("");
@@ -145,7 +157,7 @@ public sealed class Updater
         method.Equals("zip", StringComparison.OrdinalIgnoreCase) || method.Equals("emudeck", StringComparison.OrdinalIgnoreCase);
 
     /// <summary><see cref="InvokeMethodAsync"/>, where Cancel is an answer and not an error.</summary>
-    private async Task<bool> TryMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel, bool offerFolder = true)
+    private async Task<UpdateResult> TryMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel, bool offerFolder = true)
     {
         ctx.Progress?.Working(canCancel: true);
         try
@@ -155,12 +167,12 @@ public sealed class Updater
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
             ctx.Log.Write($"  Cancelled. {row.App} was not changed.", LogColor.Yellow);
-            return false;
+            return UpdateResult.NotDone;
         }
     }
 
-    /// <summary>Runs one method. True when it did its part: updated the app, or handed over to an installer, page or folder.</summary>
-    public async Task<bool> InvokeMethodAsync(AppRow row, string method, bool yes, bool offerFolder = true, CancellationToken cancel = default)
+    /// <summary>Runs one method.</summary>
+    public async Task<UpdateResult> InvokeMethodAsync(AppRow row, string method, bool yes, bool offerFolder = true, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(row);
         ILog log = ctx.Log;
@@ -182,11 +194,11 @@ public sealed class Updater
                 if (!File.Exists(start))
                 {
                     log.Write($"  Not found: {start}", LogColor.Red);
-                    return false;
+                    return UpdateResult.NotDone;
                 }
 
                 ctx.Shell.Start(start, Path.GetDirectoryName(start) ?? "");
-                return true;
+                return UpdateResult.Done;
             }
 
             case "installer":
@@ -194,33 +206,34 @@ public sealed class Updater
                 string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
                 if (file is null)
                 {
-                    return false;
+                    return UpdateResult.NotDone;
                 }
 
                 log.Write($"  Saved to {file}");
                 if (!ctx.Prompts.Confirm("Run the installer now?"))
                 {
-                    return false;
+                    return UpdateResult.NotDone;
                 }
 
                 ctx.Shell.Start(file, Path.GetDirectoryName(file) ?? "");
-                return true;
+                return UpdateResult.Done;
             }
 
             case "zip":
             {
                 string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
-                if (file is null || !await ZipInstaller.InstallAsync(app, file, ctx, yes, offerFolder, cancel).ConfigureAwait(false))
+                if (file is null)
                 {
-                    return false;
+                    return UpdateResult.NotDone;
                 }
 
-                if (app.HasInstalledTag)
+                UpdateResult result = await ZipInstaller.InstallAsync(app, file, ctx, yes, offerFolder, cancel).ConfigureAwait(false);
+                if (result == UpdateResult.Done && app.HasInstalledTag)
                 {
                     SaveInstalledTag(row);
                 }
 
-                return true;
+                return result;
             }
 
             case "download":
@@ -228,22 +241,22 @@ public sealed class Updater
                 string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
                 if (file is null)
                 {
-                    return false;
+                    return UpdateResult.NotDone;
                 }
 
                 log.Write($"  Saved to {file}");
                 ctx.Shell.ShowInExplorer(file);
-                return true;
+                return UpdateResult.Done;
             }
 
             default:
                 if (row.Page.Length == 0)
                 {
                     log.Write("  No release page is set for this app. Add its repo or url to wintainium-apps.json.", LogColor.Yellow);
-                    return false;
+                    return UpdateResult.NotDone;
                 }
 
-                return WebPage.Open(row.Page, ctx.Shell, log);
+                return WebPage.Open(row.Page, ctx.Shell, log) ? UpdateResult.Done : UpdateResult.NotDone;
         }
     }
 

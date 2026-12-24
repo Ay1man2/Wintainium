@@ -19,10 +19,10 @@ public static partial class ZipInstaller
     }
 
     /// <summary>
-    /// Returns true when the new files were unpacked. <paramref name="yes"/> skips "Continue?"; the backup is
+    /// Done when the new files were unpacked. <paramref name="yes"/> skips "Continue?"; the backup is
     /// always made. With <paramref name="offerFolder"/> false, leftover files are only listed in the log. Cancelling works until the backup starts and throws; the app folder is untouched then.
     /// </summary>
-    public static async Task<bool> InstallAsync(AppEntry app, string file, InstallContext ctx, bool yes = false, bool offerFolder = true, CancellationToken cancel = default)
+    public static async Task<UpdateResult> InstallAsync(AppEntry app, string file, InstallContext ctx, bool yes = false, bool offerFolder = true, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(ctx);
@@ -33,13 +33,13 @@ public static partial class ZipInstaller
         {
             log.Write($"  I cannot unpack this file type here. It is saved at: {file}", LogColor.Yellow);
             ctx.Shell.ShowInExplorer(file);
-            return false;
+            return UpdateResult.NotDone;
         }
 
         if (IsRunning(app, ctx.Shell))
         {
             log.Write($"  {app.Name} is running. Close it and try again.", LogColor.Red);
-            return false;
+            return UpdateResult.Running;
         }
 
         log.Write($"  This will back up {dir}");
@@ -48,7 +48,7 @@ public static partial class ZipInstaller
         if (!yes && !ctx.Prompts.Confirm("Continue?"))
         {
             log.Write("  Cancelled.");
-            return false;
+            return UpdateResult.NotDone;
         }
 
         // The archive decides which folder is written (X-08 can move one level up), so the backup
@@ -56,16 +56,37 @@ public static partial class ZipInstaller
         string target = dir;
         string? backup = null;
         bool hadFolder = false;
+        bool startedMeanwhile = false;
+        bool copying = false;
+
+        // the app can be started while its update downloads, unpacks or is backed up; its files are locked then
+        bool StartedMeanwhile()
+        {
+            startedMeanwhile = IsRunning(app, ctx.Shell);
+            if (startedMeanwhile)
+            {
+                log.Write($"  {app.Name} was started meanwhile. Nothing was changed. Close it and try again.", LogColor.Red);
+            }
+
+            return startedMeanwhile;
+        }
+
         bool Prepare(string into)
         {
             // Cancel is switched off before it is checked, so no click can land in between; from here on
             // the backup and the copy always run to the end.
             ctx.Progress?.Working(canCancel: false);
             cancel.ThrowIfCancellationRequested();
+            if (StartedMeanwhile())
+            {
+                return false;
+            }
+
             target = into;
             hadFolder = Directory.Exists(into);
             if (!hadFolder)
             {
+                copying = true;
                 return true;
             }
 
@@ -79,7 +100,14 @@ public static partial class ZipInstaller
             try
             {
                 Archives.CopyTree(into, name);
+                if (StartedMeanwhile())
+                {
+                    Archives.TryDeleteTree(name);
+                    return false;
+                }
+
                 backup = name;
+                copying = true;
                 return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -101,17 +129,21 @@ public static partial class ZipInstaller
         catch (Exception ex) when (ex is UnsafeArchiveException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
             log.Write($"  {ex.Message}", LogColor.Red);
-            if (backup is not null)
+            if (copying)
             {
-                log.Write($"  The backup is at {backup}");
+                log.Write($"  The update stopped part-way: some files in {target} may already be the new ones.", LogColor.Red);
+                log.Write(
+                    backup is null ? "  Close any program using that folder and update again."
+                        : $"  To go back, delete {target} and rename {backup} back. Or close any program using that folder and update again.",
+                    LogColor.Red);
             }
 
-            return false;
+            return UpdateResult.NotDone;
         }
 
         if (unpacked is null)
         {
-            return false;
+            return startedMeanwhile ? UpdateResult.Running : UpdateResult.NotDone;
         }
 
         log.Write($"  Done. If anything is wrong, delete {target} and rename the backup back.", LogColor.Green);
@@ -126,7 +158,7 @@ public static partial class ZipInstaller
             ReportLeftovers(app, target, Leftovers(target, unpacked.Files), ctx, offerFolder);
         }
 
-        return true;
+        return UpdateResult.Done;
     }
 
     /// <summary>True when the app is a program that is running now, so its files are in use.</summary>

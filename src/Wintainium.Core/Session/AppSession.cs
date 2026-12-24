@@ -115,16 +115,17 @@ public sealed class AppSession : IDisposable
     /// Looks every app up again (Get-AppRows). Settings and the app list are read again first, so
     /// changes made by Setup, Scan or by hand show up. The lookup notes come after the table or
     /// grid is shown: call <see cref="WriteLookupNotes"/>. With <paramref name="display"/>, rows made
-    /// from the saved lookups are shown before anything is asked, and change as answers come in.
+    /// from the saved lookups are shown before anything is asked, and change as answers come in. They end up sorted, or in the
+    /// order of <paramref name="keepOrder"/> when that is given.
     /// </summary>
     public async Task<IReadOnlyList<AppRow>> RefreshAsync(
-        bool force, IProgress<string>? progress = null, IRowsDisplay? display = null, CancellationToken cancel = default)
+        bool force, IProgress<string>? progress = null, IRowsDisplay? display = null, IReadOnlyList<AppRow>? keepOrder = null, CancellationToken cancel = default)
     {
         Settings = Settings.Load(Data.SettingsFile);
         List = AppList.Load(Data.AppsFile, Log);
         var lookup = new ReleaseLookup(
             async c => new ReleaseSources(Http, await Token.GetLookupTokenAsync(Http, Log, c).ConfigureAwait(false)), Cache, Settings.CacheMinutes);
-        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), Rows, cancel).ConfigureAwait(false);
+        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), keepOrder ?? Rows, sort: keepOrder is null, cancel).ConfigureAwait(false);
         return Rows;
     }
 

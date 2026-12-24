@@ -34,6 +34,9 @@ public partial class MainWindow : Window
     private bool closed;
     private CancellationTokenSource? updating;
 
+    /// <summary>The app updated by its row button; it keeps its place in the list until the next refresh.</summary>
+    private string? justUpdated;
+
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
     public MainWindow(string dataFolder, bool setupFirst = false)
     {
@@ -179,14 +182,19 @@ public partial class MainWindow : Window
     /// Update-Grid: shows the saved answers at once, then looks everything up and changes the rows
     /// in place. They are sorted once, at the end; the selected app stays selected.
     /// </summary>
-    private async Task RefreshGridAsync(bool force)
+    /// <param name="updatedRow">
+    /// Set after a row's Update button: no row moves or disappears, so no other app's button ends up under the mouse.
+    /// </param>
+    private async Task RefreshGridAsync(bool force, AppRow? updatedRow = null)
     {
         AppSession s = session!;
+        justUpdated = updatedRow?.App;
+        IReadOnlyList<AppRow>? keepOrder = updatedRow is null ? null : [.. Grid.Items.OfType<AppRow>()];
         var display = new GridDisplay(this);
         IReadOnlyList<AppRow> rows;
         try
         {
-            rows = await Task.Run(() => s.RefreshAsync(force, new DirectProgress(log.Progress), display: display));
+            rows = await Task.Run(() => s.RefreshAsync(force, new DirectProgress(log.Progress), display, keepOrder));
         }
         catch
         {
@@ -224,7 +232,7 @@ public partial class MainWindow : Window
         string? keep = Selected?.App;
         Grid.ItemsSource = rows;
         ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
-        view.Filter = o => o is AppRow r && RowViews.IsVisible(r, Search.Text, OnlyUpdates.IsChecked == true);
+        view.Filter = o => o is AppRow r && RowViews.IsVisible(r, Search.Text, OnlyUpdates.IsChecked == true, justUpdated);
         if (keep is not null)
         {
             Grid.SelectedItem = rows.FirstOrDefault(r => r.App == keep);
@@ -270,7 +278,7 @@ public partial class MainWindow : Window
     /// Runs updates off the window's thread with the progress bar and Cancel in the status bar, then
     /// refreshes the list. For use inside <see cref="RunBusyAsync"/>.
     /// </summary>
-    private async Task RunUpdateAsync(Func<Updater, CancellationToken, Task> update)
+    private async Task RunUpdateAsync(Func<Updater, CancellationToken, Task> update, AppRow? rowButton = null)
     {
         Updater updater = session!.Updater(prompts, shell, threats, new ProgressDisplay(this));
         using var cancel = new CancellationTokenSource();
@@ -287,7 +295,7 @@ public partial class MainWindow : Window
         }
 
         log.SetStatus("Checking...");
-        await RefreshGridAsync(force: false);
+        await RefreshGridAsync(force: false, rowButton);
     }
 
     /// <summary>Not before the first update starts: a question may come first.</summary>
@@ -336,7 +344,7 @@ public partial class MainWindow : Window
 
         DoubleClickGuard.ButtonPressed(); // a box may open under the mouse
         Grid.SelectedItem = r;
-        await RunBusyAsync($"Updating {r.App}...", () => RunUpdateAsync((u, cancel) => u.UpdateNowAsync(r, cancel)));
+        await RunBusyAsync($"Updating {r.App}...", () => RunUpdateAsync((u, cancel) => u.UpdateNowAsync(r, cancel), rowButton: r));
     }
 
     /// <summary>The second click of a double-click must not start the update again.</summary>
@@ -464,6 +472,7 @@ public partial class MainWindow : Window
 
     private void Filter_Changed(object sender, RoutedEventArgs e)
     {
+        justUpdated = null;
         SearchHint.Visibility = string.IsNullOrEmpty(Search.Text) ? Visibility.Visible : Visibility.Collapsed;
         RefreshView();
     }

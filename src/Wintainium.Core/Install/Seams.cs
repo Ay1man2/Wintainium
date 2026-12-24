@@ -158,6 +158,9 @@ public sealed class ZoneIdentifierMark : IFileMark
 /// <summary>Starts a program and waits, calling back on a timer.</summary>
 public sealed class ProcessRunner : IProcessRunner
 {
+    /// <summary>How long a stopped program may take to be gone.</summary>
+    private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(5);
+
     /// <summary>Told the process ID once it started (for tests).</summary>
     internal Action<int>? Started { get; init; }
 
@@ -195,7 +198,9 @@ public sealed class ProcessRunner : IProcessRunner
         catch (OperationCanceledException)
         {
             // Cancel stops the work too: 7-Zip, or EmuDeck's PowerShell and whatever it started
+            // and wait for the exit, so its files can be deleted
             KillTree(p);
+            await Task.WhenAny(exited, Task.Delay(ExitTimeout, CancellationToken.None)).ConfigureAwait(false);
             throw;
         }
 
