@@ -32,10 +32,8 @@ public partial class MainWindow : Window
     private bool busy;
     private bool closeConfirmed;
     private bool closed;
+    private readonly RowFilter filter = new();
     private CancellationTokenSource? updating;
-
-    /// <summary>The app updated by its row button; it keeps its place in the list until the next refresh.</summary>
-    private string? justUpdated;
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
     public MainWindow(string dataFolder, bool setupFirst = false)
@@ -188,7 +186,7 @@ public partial class MainWindow : Window
     private async Task RefreshGridAsync(bool force, AppRow? updatedRow = null)
     {
         AppSession s = session!;
-        justUpdated = updatedRow?.App;
+        filter.Refreshing(updatedRow?.App);
         IReadOnlyList<AppRow>? keepOrder = updatedRow is null ? null : [.. Grid.Items.OfType<AppRow>()];
         var display = new GridDisplay(this);
         IReadOnlyList<AppRow> rows;
@@ -232,7 +230,7 @@ public partial class MainWindow : Window
         string? keep = Selected?.App;
         Grid.ItemsSource = rows;
         ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
-        view.Filter = o => o is AppRow r && RowViews.IsVisible(r, Search.Text, OnlyUpdates.IsChecked == true, justUpdated);
+        view.Filter = o => o is AppRow r && filter.Shows(r);
         if (keep is not null)
         {
             Grid.SelectedItem = rows.FirstOrDefault(r => r.App == keep);
@@ -472,7 +470,7 @@ public partial class MainWindow : Window
 
     private void Filter_Changed(object sender, RoutedEventArgs e)
     {
-        justUpdated = null;
+        filter.Change(Search.Text, OnlyUpdates.IsChecked == true);
         SearchHint.Visibility = string.IsNullOrEmpty(Search.Text) ? Visibility.Visible : Visibility.Collapsed;
         RefreshView();
     }

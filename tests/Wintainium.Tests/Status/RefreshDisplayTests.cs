@@ -180,10 +180,38 @@ public sealed class RefreshDisplayTests : IDisposable
         Assert.Equal(end, display.Rows);
         Assert.Same(end, s.Rows);
         Assert.Equal(Statuses.UpToDate, end[1].Status);
-        Assert.True(RowViews.IsVisible(end[1], "", onlyUpdates: true, justUpdated: "Alpha"));
-        Assert.False(RowViews.IsVisible(end[0], "", onlyUpdates: true, justUpdated: "Alpha"));
 
         Assert.Equal(["Beta", "Alpha", "Gamma"], (await s.RefreshAsync(false, display: display)).Select(r => r.App));
+    }
+
+    [Fact]
+    public async Task Two_row_updates_in_a_row_leave_both_rows_under_Only_show_updates()
+    {
+        foreach (string name in new[] { "Alpha", "Beta", "Gamma" })
+        {
+            Add(name, "v2.0.0", savedHoursAgo: 0.1);
+        }
+
+        using AppSession s = Open();
+        var filter = new RowFilter();
+        filter.Change("", onlyUpdates: true);
+        IReadOnlyList<AppRow> rows = await s.RefreshAsync(false, display: new FakeDisplay(http));
+        foreach (string name in new[] { "Alpha", "Beta" })
+        {
+            s.Cache.Set(name, s.Cache.Get(name)!.Release with { Tag = "v1.2.0" }, DateTime.UtcNow);
+            filter.Refreshing(name);
+            rows = await s.RefreshAsync(false, display: new FakeDisplay(http), keepOrder: [.. rows.Where(filter.Shows)]);
+            Assert.Equal(["Alpha", "Beta", "Gamma"], rows.Where(filter.Shows).Select(r => r.App));
+        }
+
+        Assert.Equal([Statuses.UpToDate, Statuses.UpToDate, Statuses.Update], rows.Select(r => r.Status));
+
+        // the next refresh, or a changed filter, tidies the list
+        filter.Refreshing(null);
+        Assert.Equal(["Gamma"], rows.Where(filter.Shows).Select(r => r.App));
+        filter.Refreshing("Alpha");
+        filter.Change("", onlyUpdates: true);
+        Assert.Equal(["Gamma"], rows.Where(filter.Shows).Select(r => r.App));
     }
 
     [Fact]
