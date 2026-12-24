@@ -30,6 +30,7 @@ public static class StatusEngine
         [Statuses.ExeNotFound] = 2,
         [Statuses.CheckManually] = 3,
         [Statuses.UpToDate] = 4,
+        [Statuses.Checking] = 4,
     };
 
     /// <summary>"Update via" label of a method; unknown methods show nothing.</summary>

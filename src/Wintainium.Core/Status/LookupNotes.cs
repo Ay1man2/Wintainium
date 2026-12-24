@@ -77,6 +77,14 @@ public static class StatusSummary
         Problems,
     }
 
+    /// <summary>The line while a refresh is running and some rows still show their saved answer.</summary>
+    public static string Checking(IReadOnlyList<AppRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        int left = rows.Count(r => r.Checking);
+        return left == 0 ? "Checking..." : $"{rows.Count} app{(rows.Count != 1 ? "s" : "")}  -  checking {left} for updates...";
+    }
+
     public static (string Text, Tone Tone) For(IReadOnlyList<AppRow> rows, DateTime localNow)
     {
         ArgumentNullException.ThrowIfNull(rows);

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.0 - unreleased
+
+### Changed
+- The app list appears as soon as Wintainium opens, filled in from the last check, instead of staying empty until every release source has answered. Rows still being checked are dimmed with "..." after their status (or say "checking..." when there is no earlier answer) and change in place as answers come in, while the line under the title counts down. The list is sorted once, at the end, and the selected app and scroll position are kept. Refresh and Re-check all work the same way.
+
 ## v0.4.1 - 2026-11-30
 
 ### Added

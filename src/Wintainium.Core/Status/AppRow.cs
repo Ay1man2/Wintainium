@@ -1,47 +1,91 @@
+using System.ComponentModel;
 using Wintainium.Core.Data;
 using Wintainium.Core.Releases;
 
 namespace Wintainium.Core.Status;
 
-/// <summary>One row of the grid: an app and what is known about it now.</summary>
-public sealed class AppRow
+/// <summary>
+/// One row of the grid: an app and what is known about it now. During a refresh the row stays the
+/// same object and takes over the new answer (<see cref="Take"/>), so it keeps its place and selection.
+/// </summary>
+public sealed class AppRow : INotifyPropertyChanged
 {
+    private static readonly PropertyChangedEventArgs Everything = new(null);
+
+    private string status = "";
+    private string installed = "";
+    private string latest = "";
+    private string latestTag = "";
+    private StaleInfo? stale;
+    private string released = "";
+    private string page = "";
+    private IReadOnlyList<ReleaseAsset> assets = [];
+    private string notes = "";
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public required AppEntry Entry { get; init; }
 
     public string App => Entry.Name;
 
-    public required string Status { get; init; }
+    public required string Status { get => status; init => status = value; }
 
-    public required string Installed { get; init; }
+    /// <summary>The row shows its saved answer (or none yet) and its source is being asked.</summary>
+    public bool Checking { get; internal set; }
+
+    /// <summary>The Status column's text: the status, with "..." after it while the row is being checked.</summary>
+    public string StatusText => Checking && status != Statuses.Checking ? status + " ..." : status;
+
+    public required string Installed { get => installed; init => installed = value; }
 
     /// <summary>Latest tag, with " (cached)" when the source failed and its saved answer is shown.</summary>
-    public required string Latest { get; init; }
+    public required string Latest { get => latest; init => latest = value; }
 
     /// <summary>The latest tag alone.</summary>
-    public string LatestTag { get; init; } = "";
+    public string LatestTag { get => latestTag; init => latestTag = value; }
 
-    public StaleInfo? Stale { get; init; }
+    public StaleInfo? Stale { get => stale; init => stale = value; }
 
     /// <summary>Release date, local yyyy-MM-dd.</summary>
-    public required string Released { get; init; }
+    public required string Released { get => released; init => released = value; }
 
     public required IReadOnlyList<string> Methods { get; init; }
 
     /// <summary>Label of the first update method ("Update via" column).</summary>
     public string Via => StatusEngine.MethodLabel(Methods[0]);
 
-    public required string Page { get; init; }
+    public required string Page { get => page; init => page = value; }
 
     /// <summary>The program path with %VARS% expanded.</summary>
     public required string Exe { get; init; }
 
-    public IReadOnlyList<ReleaseAsset> Assets { get; init; } = [];
+    public IReadOnlyList<ReleaseAsset> Assets { get => assets; init => assets = value; }
 
-    public string Notes { get; init; } = "";
+    public string Notes { get => notes; init => notes = value; }
 
     /// <summary>Wintainium's own entry.</summary>
     public bool Self => Entry.IsSelf;
 
     /// <summary>Shown in gold (own entry, unless turned off).</summary>
     public bool Gold { get; set; }
+
+    /// <summary>
+    /// Takes over what <paramref name="fresh"/>, a newer row of the same app, says. A row shown in a
+    /// window is only changed on that window's thread.
+    /// </summary>
+    public void Take(AppRow fresh)
+    {
+        ArgumentNullException.ThrowIfNull(fresh);
+        status = fresh.status;
+        installed = fresh.installed;
+        latest = fresh.latest;
+        latestTag = fresh.latestTag;
+        stale = fresh.stale;
+        released = fresh.released;
+        page = fresh.page;
+        assets = fresh.assets;
+        notes = fresh.notes;
+        Checking = fresh.Checking;
+        PropertyChanged?.Invoke(this, Everything);
+    }
 }

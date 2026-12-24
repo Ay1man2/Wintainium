@@ -114,15 +114,17 @@ public sealed class AppSession : IDisposable
     /// <summary>
     /// Looks every app up again (Get-AppRows). Settings and the app list are read again first, so
     /// changes made by Setup, Scan or by hand show up. The lookup notes come after the table or
-    /// grid is shown: call <see cref="WriteLookupNotes"/>.
+    /// grid is shown: call <see cref="WriteLookupNotes"/>. With <paramref name="display"/>, rows made
+    /// from the saved lookups are shown before anything is asked, and change as answers come in.
     /// </summary>
-    public async Task<IReadOnlyList<AppRow>> RefreshAsync(bool force, IProgress<string>? progress = null, CancellationToken cancel = default)
+    public async Task<IReadOnlyList<AppRow>> RefreshAsync(
+        bool force, IProgress<string>? progress = null, IRowsDisplay? display = null, CancellationToken cancel = default)
     {
         Settings = Settings.Load(Data.SettingsFile);
         List = AppList.Load(Data.AppsFile, Log);
-        string? token = await Token.GetLookupTokenAsync(Http, Log, cancel).ConfigureAwait(false);
-        var lookup = new ReleaseLookup(new ReleaseSources(Http, token), Cache, Settings.CacheMinutes);
-        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, cancel).ConfigureAwait(false);
+        var lookup = new ReleaseLookup(
+            async c => new ReleaseSources(Http, await Token.GetLookupTokenAsync(Http, Log, c).ConfigureAwait(false)), Cache, Settings.CacheMinutes);
+        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, display, Rows, cancel).ConfigureAwait(false);
         return Rows;
     }
 
