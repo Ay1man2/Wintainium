@@ -202,6 +202,23 @@
         </DataGridTextColumn>
         <DataGridTextColumn Header="Released" Binding="{Binding Released}" Width="100"/>
         <DataGridTextColumn Header="Update via" Binding="{Binding Via}" Width="110"/>
+        <DataGridTemplateColumn Width="100" CanUserSort="False" CanUserResize="False">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Button x:Name="go" Content="Update" Style="{StaticResource Primary}" Padding="12,3" Margin="0"
+                      HorizontalAlignment="Left" Visibility="Collapsed" Focusable="False"
+                      IsEnabled="{Binding IsEnabled, ElementName=BtnUpdate}"
+                      AutomationProperties.Name="{Binding App, StringFormat='Update {0}'}"
+                      ToolTip="{Binding Via, StringFormat='Update now ({0})'}"
+                      PreviewMouseLeftButtonDown="RowUpdate_PreviewMouseLeftButtonDown" Click="RowUpdate_Click"/>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="UPDATE">
+                  <Setter TargetName="go" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
       </DataGrid.Columns>
     </DataGrid>
 
@@ -218,8 +235,16 @@
       </ScrollViewer>
     </Border>
 
-    <Border Grid.Row="5" Background="#11111B" Padding="20,6">
-      <TextBlock x:Name="StatusText" Foreground="#A6ADC8" Text="Ready"/>
+    <!-- The height is fixed, so nothing moves under the mouse when Cancel appears. -->
+    <Border Grid.Row="5" Background="#11111B" Padding="20,0" Height="42">
+      <DockPanel>
+        <Button x:Name="BtnCancel" DockPanel.Dock="Right" Style="{StaticResource Btn}" Margin="12,0,0,0" Padding="18,5"
+                VerticalAlignment="Center" Content="Cancel" Visibility="Collapsed" Click="BtnCancel_Click"
+                ToolTipService.ShowOnDisabled="True"/>
+        <ProgressBar x:Name="UpdateProgress" DockPanel.Dock="Right" Width="260" Height="8" Margin="12,0,0,0" Maximum="1"
+                     VerticalAlignment="Center" Background="#313244" Foreground="#CBA6F7" BorderThickness="0" Visibility="Collapsed"/>
+        <TextBlock x:Name="StatusText" Foreground="#A6ADC8" Text="Ready" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
     </Border>
   </Grid>
 </Window>

@@ -10,7 +10,8 @@ public sealed class FakePrompts : IUserPrompts
 
     public Queue<int?> Choices { get; } = new();
 
-    public Queue<YesNoStop> YesNoStops { get; } = new();
+    /// <summary>The ticked items of each tick list; null is Cancel.</summary>
+    public Queue<IReadOnlyList<int>?> Ticks { get; } = new();
 
     public List<string> Asked { get; } = [];
 
@@ -38,10 +39,10 @@ public sealed class FakePrompts : IUserPrompts
         return Choices.Count > 0 ? Choices.Dequeue() : null;
     }
 
-    public YesNoStop AskYesNoStop(string question)
+    public IReadOnlyList<int>? ChooseSeveral(string title, IReadOnlyList<string> items)
     {
-        Asked.Add(question);
-        return YesNoStops.Count > 0 ? YesNoStops.Dequeue() : YesNoStop.No;
+        Asked.Add(title + ": " + string.Join(" | ", items));
+        return Ticks.Count > 0 ? Ticks.Dequeue() : null;
     }
 
     /// <summary>Typed answers; null is Cancel.</summary>
@@ -76,12 +77,37 @@ public sealed class FakeShell : IShell
     public bool IsRunning(string processName) => Running.Contains(processName);
 }
 
+/// <summary>Records what the progress bar would show; a test can act (press Cancel) at any point.</summary>
+public sealed class FakeProgress : IUpdateProgress
+{
+    public List<string> Seen { get; } = [];
+
+    public Action<string>? OnSeen { get; set; }
+
+    public void Downloading(long received, long? total) => See($"{received} of {total?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?"}");
+
+    public void Working(bool canCancel) => See(canCancel ? "working" : "working, no cancel");
+
+    private void See(string what)
+    {
+        Seen.Add(what);
+        OnSeen?.Invoke(what);
+    }
+}
+
 /// <summary>Download marks kept in memory, so they can be checked on any OS.</summary>
 public sealed class FakeMark : IFileMark
 {
     public Dictionary<string, string> Marks { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public void Mark(string file, string hostUrl) => Marks[Path.GetFullPath(file)] = $"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl={hostUrl}\r\n";
+    /// <summary>Called for each file as it is marked, so a test can act during a copy.</summary>
+    public Action<string>? OnMark { get; set; }
+
+    public void Mark(string file, string hostUrl)
+    {
+        Marks[Path.GetFullPath(file)] = $"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl={hostUrl}\r\n";
+        OnMark?.Invoke(file);
+    }
 
     public string? Read(string file) => Marks.GetValueOrDefault(Path.GetFullPath(file));
 }
@@ -97,9 +123,12 @@ public sealed class FakeRunner(Func<string, IReadOnlyList<string>, ProcessOutcom
 {
     public List<(string File, IReadOnlyList<string> Args)> Runs { get; } = [];
 
+    public CancellationToken LastCancel { get; private set; }
+
     public Task<ProcessOutcome> RunAsync(string file, IReadOnlyList<string> arguments, Action tick, TimeSpan tickEvery, CancellationToken cancel = default)
     {
         Runs.Add((file, arguments));
+        LastCancel = cancel;
         tick();
         return Task.FromResult(run(file, arguments));
     }
@@ -120,6 +149,7 @@ public sealed class InstallRig : IDisposable
             Shell = Shell,
             Mark = Mark,
             Threats = Threats,
+            Progress = Progress,
             Processes = Runner,
             DownloadDir = Dir.File("dl"),
             EmuDeckExe = Dir.File("EmuDeck/EmuDeck.exe"),
@@ -149,6 +179,8 @@ public sealed class InstallRig : IDisposable
 
     public FakeRunner Runner { get; set; } = new((_, _) => new ProcessOutcome(0, ""));
 
+    public FakeProgress Progress { get; } = new();
+
     public DateTime Now { get; set; } = new(2026, 11, 27, 14, 30, 0);
 
     public InstallContext Ctx { get; private set; }
@@ -164,6 +196,7 @@ public sealed class InstallRig : IDisposable
             Shell = Shell,
             Mark = Mark,
             Threats = Threats,
+            Progress = Progress,
             Processes = Runner,
             DownloadDir = Ctx.DownloadDir,
             EmuDeckExe = Ctx.EmuDeckExe,

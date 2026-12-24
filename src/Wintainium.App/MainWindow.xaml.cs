@@ -10,6 +10,7 @@ using Wintainium.Core;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
+using Wintainium.Core.Releases;
 using Wintainium.Core.Session;
 using Wintainium.Core.Status;
 using Wintainium.Core.Token;
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
     private bool busy;
     private bool closeConfirmed;
     private bool closed;
+    private CancellationTokenSource? updating;
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
     public MainWindow(string dataFolder, bool setupFirst = false)
@@ -264,6 +266,82 @@ public partial class MainWindow : Window
 
     private AppRow? RequireSelected() => RowActions.Require(Selected, log);
 
+    /// <summary>
+    /// Runs updates off the window's thread with the progress bar and Cancel in the status bar, then
+    /// refreshes the list. For use inside <see cref="RunBusyAsync"/>.
+    /// </summary>
+    private async Task RunUpdateAsync(Func<Updater, CancellationToken, Task> update)
+    {
+        Updater updater = session!.Updater(prompts, shell, threats, new ProgressDisplay(this));
+        using var cancel = new CancellationTokenSource();
+        updating = cancel;
+        try
+        {
+            await Task.Run(() => update(updater, cancel.Token));
+        }
+        finally
+        {
+            updating = null;
+            UpdateProgress.IsIndeterminate = false;
+            UpdateProgress.Visibility = BtnCancel.Visibility = Visibility.Collapsed;
+        }
+
+        log.SetStatus("Checking...");
+        await RefreshGridAsync(force: false);
+    }
+
+    /// <summary>Not before the first update starts: a question may come first.</summary>
+    private void ShowProgress() => UpdateProgress.Visibility = BtnCancel.Visibility = Visibility.Visible;
+
+    private void ShowWorking(bool canCancel)
+    {
+        ShowProgress();
+        UpdateProgress.IsIndeterminate = true;
+        BtnCancel.IsEnabled = canCancel && updating is { IsCancellationRequested: false };
+        BtnCancel.ToolTip = canCancel ? null : "The app's files are being replaced. This can't be stopped half-way.";
+        if (!canCancel)
+        {
+            log.SetStatus("Installing...");
+        }
+    }
+
+    /// <summary>Shows an update's progress in the status bar, on the window's thread.</summary>
+    private sealed class ProgressDisplay(MainWindow window) : IUpdateProgress
+    {
+        public void Downloading(long received, long? total) => window.Dispatcher.Invoke(() =>
+        {
+            window.ShowProgress();
+            window.UpdateProgress.IsIndeterminate = total is null;
+            window.UpdateProgress.Value = total is long t ? (double)received / t : 0;
+        });
+
+        // Invoke, not BeginInvoke: Cancel must be off before the update goes on
+        public void Working(bool canCancel) => window.Dispatcher.Invoke(() => window.ShowWorking(canCancel));
+    }
+
+    private void BtnCancel_Click(object sender, RoutedEventArgs e)
+    {
+        BtnCancel.IsEnabled = false;
+        log.SetStatus("Cancelling...");
+        updating?.Cancel();
+    }
+
+    /// <summary>The Update button of a row: starts at once, with the app's first method.</summary>
+    private async void RowUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || (sender as FrameworkElement)?.DataContext is not AppRow { Status: Statuses.Update } r)
+        {
+            return;
+        }
+
+        DoubleClickGuard.ButtonPressed(); // a box may open under the mouse
+        Grid.SelectedItem = r;
+        await RunBusyAsync($"Updating {r.App}...", () => RunUpdateAsync((u, cancel) => u.UpdateNowAsync(r, cancel)));
+    }
+
+    /// <summary>The second click of a double-click must not start the update again.</summary>
+    private void RowUpdate_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = e.ClickCount > 1;
+
     private async Task UpdateSelectedAsync()
     {
         if (busy)
@@ -281,9 +359,7 @@ public partial class MainWindow : Window
         {
             if (RowActions.ConfirmUpdate(r, prompts))
             {
-                Updater updater = session.Updater(prompts, shell, threats);
-                await Task.Run(() => updater.UpdateAppAsync(r));
-                await RefreshGridAsync(force: false);
+                await RunUpdateAsync((u, cancel) => u.UpdateAppAsync(r, cancel));
             }
         });
     }
@@ -314,15 +390,15 @@ public partial class MainWindow : Window
 
     private async void BtnUpdate_Click(object sender, RoutedEventArgs e) => await UpdateSelectedAsync();
 
-    private async void BtnAll_Click(object sender, RoutedEventArgs e) =>
-        await RunBusyAsync("Updating all outdated apps...", async () =>
+    private async void BtnAll_Click(object sender, RoutedEventArgs e)
+    {
+        DoubleClickGuard.ButtonPressed();
+        await RunBusyAsync("Updating all outdated apps...", () =>
         {
-            AppSession s = session!;
-            Updater updater = s.Updater(prompts, shell, threats);
-            IReadOnlyList<AppRow> rows = s.Rows;
-            await Task.Run(() => updater.UpdateAllAsync(rows));
-            await RefreshGridAsync(force: false);
+            IReadOnlyList<AppRow> rows = session!.Rows;
+            return RunUpdateAsync((u, cancel) => u.UpdateAllAsync(rows, cancel));
         });
+    }
 
     private void BtnNotes_Click(object sender, RoutedEventArgs e) => ShowNotes();
 
@@ -394,8 +470,8 @@ public partial class MainWindow : Window
 
     private async void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        // a double-click on a column header or the scroll bar is not an update
-        if (Selected is not null && RowUnder(e.OriginalSource) is not null)
+        // a double-click on a column header, the scroll bar or a row's Update button is not an update
+        if (Selected is not null && Under<DataGridRow>(e.OriginalSource) is not null && Under<Button>(e.OriginalSource) is null)
         {
             await UpdateSelectedAsync();
         }
@@ -404,21 +480,23 @@ public partial class MainWindow : Window
     // K-04: right-click selects the row under the mouse, then the menu opens
     private void Grid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (RowUnder(e.OriginalSource) is DataGridRow row)
+        if (Under<DataGridRow>(e.OriginalSource) is DataGridRow row)
         {
             row.IsSelected = true;
         }
     }
 
-    private static DataGridRow? RowUnder(object source)
+    /// <summary>The nearest <typeparamref name="T"/> that holds what was clicked.</summary>
+    private static T? Under<T>(object source)
+        where T : DependencyObject
     {
         DependencyObject? d = source as DependencyObject;
-        while (d is not null and not DataGridRow)
+        while (d is not null and not T)
         {
             d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : null;
         }
 
-        return d as DataGridRow;
+        return d as T;
     }
 
     private void RowMenu_Opened(object sender, RoutedEventArgs e)

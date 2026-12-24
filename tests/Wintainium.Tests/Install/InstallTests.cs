@@ -507,23 +507,212 @@ public sealed class InstallTests : IDisposable
     }
 
     [Fact]
-    public async Task Update_all_asks_each_outdated_app_and_stops_when_asked()
+    public async Task Update_all_shows_one_tick_list_and_runs_the_ticked_apps()
     {
         var u = new Updater(rig.Ctx, null);
         await u.UpdateAllAsync([PlainRow(Entry("""{ "name": "A" }"""), Statuses.UpToDate)]);
         Assert.Contains("Nothing to update.", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Empty(rig.Prompts.Asked);
 
         AppRow[] rows =
         [
-            PlainRow(Entry("""{ "name": "A" }""")),
+            PlainRow(Entry("""{ "name": "A" }"""), page: "https://gh/a"),
             PlainRow(Entry("""{ "name": "B" }"""), Statuses.UpToDate),
-            PlainRow(Entry("""{ "name": "C" }""")),
-            PlainRow(Entry("""{ "name": "D" }""")),
+            PlainRow(Entry("""{ "name": "C" }"""), page: "https://gh/c"),
+            PlainRow(Entry("""{ "name": "D" }"""), page: "https://gh/d"),
         ];
-        rig.Prompts.YesNoStops.Enqueue(YesNoStop.Yes);
-        rig.Prompts.YesNoStops.Enqueue(YesNoStop.Stop);
+        rig.Prompts.Ticks.Enqueue([0, 2]);
         await u.UpdateAllAsync(rows);
-        Assert.Equal(["Update A via release page?", "Update C via release page?"], rig.Prompts.Asked);
-        Assert.Single(rig.Shell.Opened);
+        Assert.Equal(["Which apps do you want to update?: A  (1 to 2, release page) | C  (1 to 2, release page) | D  (1 to 2, release page)"], rig.Prompts.Asked);
+        Assert.Equal(["https://gh/a", "https://gh/d"], rig.Shell.Opened);
+        Assert.Contains("Finished: A, D", rig.Log.AllText, StringComparison.Ordinal);
+
+        rig.Prompts.Ticks.Enqueue(null);
+        await u.UpdateAllAsync(rows);
+        Assert.Equal(2, rig.Shell.Opened.Count);
+    }
+
+    /// <summary>An app with a zip update; all of them share one download.</summary>
+    private AppRow ZipRow(string name, string update = "\"zip\", \"page\"")
+    {
+        string exe = rig.Dir.Write($"apps/{name}/{name}.exe", "old");
+        AppEntry e = Entry($$"""{ "name": "{{name}}", "exe": "{{Esc(exe)}}", "update": [{{update}}] }""");
+        return new AppRow
+        {
+            Entry = e, Status = Statuses.Update, Installed = "1", Latest = "2", LatestTag = "2", Released = "",
+            Methods = e.Update, Page = "https://gh/x", Exe = exe, Assets = [new ReleaseAsset("Mod-v1.3.zip", ZipUrl)],
+        };
+    }
+
+    private string[] Backups => Directory.GetDirectories(rig.Dir.File("apps"), "*.backup-*");
+
+    [Fact]
+    public async Task Update_button_runs_the_first_method_without_asking_and_backs_up()
+    {
+        AppRow row = ZipRow("Tool");
+        zipBytes = MakeZip(("Tool.exe", "new"));
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.Empty(rig.Prompts.Asked);
+        Assert.Equal("new", File.ReadAllText(row.Exe));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(Assert.Single(Backups), "Tool.exe")));
+    }
+
+    [Fact]
+    public async Task Update_button_still_asks_for_installers_and_EmuDeck()
+    {
+        zipBytes = [1, 2, 3];
+        await new Updater(rig.Ctx, null).UpdateNowAsync(ZipRow("Tool", "\"installer\""));
+        Assert.Equal(["Run the installer now?"], rig.Prompts.Asked);
+        Assert.Empty(rig.Shell.Started);
+
+        rig.Dir.Write("AppData/EmuDeck/backend/functions/all.ps1", "#");
+        await new Updater(rig.Ctx, null).UpdateNowAsync(PlainRow(EmuApp("emu_install")));
+        Assert.Equal("Continue?", rig.Prompts.Asked[^1]);
+        Assert.Empty(rig.Runner.Runs);
+    }
+
+    [Fact]
+    public async Task Update_button_does_not_download_for_a_running_app()
+    {
+        AppRow row = ZipRow("Tool");
+        rig.Shell.Running.Add("Tool");
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.Empty(rig.Http.Requests);
+        Assert.Contains("Tool is running. Close it and try again.", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Choosing_zip_from_the_menu_still_asks()
+    {
+        AppRow row = ZipRow("Tool", "\"zip\"");
+        zipBytes = MakeZip(("Tool.exe", "new"));
+        await new Updater(rig.Ctx, null).UpdateAppAsync(row);
+        Assert.Equal(["Continue?"], rig.Prompts.Asked);
+        Assert.Equal("old", File.ReadAllText(row.Exe));
+    }
+
+    [Fact]
+    public async Task Update_all_skips_running_apps_and_goes_on_after_a_failure()
+    {
+        AppRow running = ZipRow("Runs"), broken = ZipRow("Broken", "\"inapp\""), good = ZipRow("Good");
+        File.Delete(broken.Exe);
+        rig.Shell.Running.Add("Runs");
+        zipBytes = MakeZip(("Good.exe", "new"));
+        rig.Prompts.Ticks.Enqueue([0, 1, 2]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([running, broken, good]);
+        Assert.Equal("old", File.ReadAllText(running.Exe));
+        Assert.Equal("new", File.ReadAllText(good.Exe));
+        Assert.Equal(
+            ["Finished: Good", "Skipped because they are running (close them, then update again): Runs", "Not updated (see above): Broken"],
+            rig.Log.Lines.TakeLast(3).Select(l => l.Text));
+    }
+
+    [Fact]
+    public async Task Update_all_goes_on_after_an_error()
+    {
+        AppRow bad = ZipRow("Bad"), good = ZipRow("Good");
+        rig.Progress.OnSeen = _ =>
+        {
+            rig.Progress.OnSeen = null;
+            throw new InvalidOperationException("boom");
+        };
+        zipBytes = MakeZip(("Good.exe", "new"));
+        rig.Prompts.Ticks.Enqueue([0, 1]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([bad, good]);
+        Assert.Contains("  Error: boom", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("Finished: Good", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("Not updated (see above): Bad", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Progress_has_the_size_and_cancel_is_off_from_the_backup_on()
+    {
+        AppRow row = ZipRow("Tool");
+        zipBytes = MakeZip(("Tool.exe", "new"));
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.Contains($"0 of {zipBytes.Length}", rig.Progress.Seen);
+        Assert.Equal("working, no cancel", rig.Progress.Seen[^1]);
+        Assert.Single(rig.Progress.Seen, "working, no cancel");
+    }
+
+    /// <summary>Cancel pressed while downloading, while unpacking, and in the last moment before the backup.</summary>
+    [Theory]
+    [InlineData("0 of")]
+    [InlineData("working")]
+    [InlineData("working, no cancel")]
+    public async Task Cancel_before_the_backup_changes_nothing(string at)
+    {
+        AppRow row = ZipRow("Tool");
+        zipBytes = MakeZip(("Tool.exe", "new"));
+        using var cancel = new CancellationTokenSource();
+        rig.Progress.OnSeen = what =>
+        {
+            // the first "working" is the start of the update: press during the last one, the unpacking
+            if (at == "working" ? rig.Progress.Seen.Count(s => s == at) == 3 : what.StartsWith(at, StringComparison.Ordinal))
+            {
+                cancel.Cancel();
+            }
+        };
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row, cancel.Token);
+        Assert.True(cancel.IsCancellationRequested);
+        Assert.Equal("old", File.ReadAllText(row.Exe));
+        Assert.Empty(Backups);
+        Assert.Empty(Directory.GetDirectories(rig.Ctx.TempDir));
+        Assert.Contains("  Cancelled. Tool was not changed.", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain(rig.Log.Lines, l => l.Color == LogColor.Red);
+        Assert.Equal(at != "0 of", File.Exists(Path.Combine(rig.Ctx.DownloadDir, "Mod-v1.3.zip")));
+    }
+
+    [Fact]
+    public async Task Cancel_during_the_copy_finishes_it_and_stops_the_rest()
+    {
+        AppRow first = ZipRow("First"), second = ZipRow("Second");
+        zipBytes = MakeZip(("First.exe", "new"), ("b.dll", "new"));
+        using var cancel = new CancellationTokenSource();
+        rig.Mark.OnMark = f =>
+        {
+            if (f.EndsWith("First.exe", StringComparison.Ordinal))
+            {
+                cancel.Cancel();
+            }
+        };
+        rig.Prompts.Ticks.Enqueue([0, 1]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([first, second], cancel.Token);
+        Assert.True(cancel.IsCancellationRequested);
+        Assert.Equal("new", File.ReadAllText(first.Exe));
+        Assert.True(File.Exists(rig.Dir.File("apps/First/b.dll")));
+        Assert.Single(Backups);
+        Assert.Equal("old", File.ReadAllText(second.Exe));
+        Assert.Contains("Finished: First", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("Not started: Second", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EmuDeck_is_not_stopped_once_it_runs()
+    {
+        rig.Dir.Write("AppData/EmuDeck/backend/functions/all.ps1", "#");
+        using var cancel = new CancellationTokenSource();
+        rig.Progress.OnSeen = what =>
+        {
+            if (what == "working, no cancel")
+            {
+                cancel.Cancel();
+            }
+        };
+        rig.Prompts.Ticks.Enqueue([0]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([PlainRow(EmuApp("emu_install"))], cancel.Token);
+        Assert.Empty(rig.Runner.Runs); // pressed just before: never started
+
+        using var late = new CancellationTokenSource();
+        rig.Progress.OnSeen = null;
+        rig.Runner = new FakeRunner((_, _) =>
+        {
+            late.Cancel();
+            return new ProcessOutcome(0, "");
+        });
+        rig.Prompts.Ticks.Enqueue([0]);
+        await new Updater(rig.Rebuild(), null).UpdateAllAsync([PlainRow(EmuApp("emu_install"))], late.Token);
+        Assert.Single(rig.Runner.Runs);
+        Assert.False(rig.Runner.LastCancel.CanBeCanceled);
     }
 }

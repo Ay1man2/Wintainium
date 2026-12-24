@@ -17,9 +17,7 @@ public sealed class WindowPrompts : IUserPrompts
     }
 
     public bool Confirm(string question, bool yesIsDefault = false) =>
-        OnUi(() => PromptDialog.Ask(owner, log.TakePromptContext(), question, offerStop: false, yesIsDefault)) == YesNoStop.Yes;
-
-    public YesNoStop AskYesNoStop(string question) => OnUi(() => PromptDialog.Ask(owner, log.TakePromptContext(), question, offerStop: true));
+        OnUi(() => PromptDialog.Ask(owner, log.TakePromptContext(), question, yesIsDefault));
 
     public string? Ask(string question) => OnUi(() => PromptDialog.AskText(owner, log.TakePromptContext(), question));
 
@@ -35,6 +33,9 @@ public sealed class WindowPrompts : IUserPrompts
 
         return pick;
     }
+
+    public IReadOnlyList<int>? ChooseSeveral(string title, IReadOnlyList<string> items) =>
+        OnUi(() => TickDialog.Ask(owner, log.TakePromptContext(), title, items));
 
     private T OnUi<T>(Func<T> ask) => owner.Dispatcher.CheckAccess() ? ask() : owner.Dispatcher.Invoke(ask);
 }

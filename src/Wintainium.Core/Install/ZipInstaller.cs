@@ -18,8 +18,11 @@ public static partial class ZipInstaller
         return app.InstallDir.Length > 0 ? app.ExpandedInstallDir : Path.GetDirectoryName(app.ExpandedExe) ?? "";
     }
 
-    /// <summary>Returns true when the new files were unpacked.</summary>
-    public static async Task<bool> InstallAsync(AppEntry app, string file, InstallContext ctx, CancellationToken cancel = default)
+    /// <summary>
+    /// Returns true when the new files were unpacked. <paramref name="yes"/> skips "Continue?"; the backup is
+    /// always made. Cancelling works until the backup starts and throws; the app folder is untouched then.
+    /// </summary>
+    public static async Task<bool> InstallAsync(AppEntry app, string file, InstallContext ctx, bool yes = false, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(ctx);
@@ -33,7 +36,7 @@ public static partial class ZipInstaller
             return false;
         }
 
-        if (Path.GetExtension(exe).Equals(".exe", StringComparison.OrdinalIgnoreCase) && ctx.Shell.IsRunning(Path.GetFileNameWithoutExtension(exe)))
+        if (IsRunning(app, ctx.Shell))
         {
             log.Write($"  {app.Name} is running. Close it and try again.", LogColor.Red);
             return false;
@@ -42,7 +45,7 @@ public static partial class ZipInstaller
         log.Write($"  This will back up {dir}");
         log.Write($"                 to {BackupName(dir, ctx.Now())}");
         log.Write("  and then unpack the new files over the original folder.");
-        if (!ctx.Prompts.Confirm("Continue?"))
+        if (!yes && !ctx.Prompts.Confirm("Continue?"))
         {
             log.Write("  Cancelled.");
             return false;
@@ -55,6 +58,10 @@ public static partial class ZipInstaller
         bool hadFolder = false;
         bool Prepare(string into)
         {
+            // Cancel is switched off before it is checked, so no click can land in between; from here on
+            // the backup and the copy always run to the end.
+            ctx.Progress?.Working(canCancel: false);
+            cancel.ThrowIfCancellationRequested();
             target = into;
             hadFolder = Directory.Exists(into);
             if (!hadFolder)
@@ -84,6 +91,7 @@ public static partial class ZipInstaller
             }
         }
 
+        ctx.Progress?.Working(canCancel: true);
         UnpackResult? unpacked;
         try
         {
@@ -119,6 +127,15 @@ public static partial class ZipInstaller
         }
 
         return true;
+    }
+
+    /// <summary>True when the app is a program that is running now, so its files are in use.</summary>
+    public static bool IsRunning(AppEntry app, IShell shell)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(shell);
+        string exe = app.ExpandedExe;
+        return Path.GetExtension(exe).Equals(".exe", StringComparison.OrdinalIgnoreCase) && shell.IsRunning(Path.GetFileNameWithoutExtension(exe));
     }
 
     /// <summary>Most leftover files listed by name; the rest are counted.</summary>

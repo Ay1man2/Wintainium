@@ -144,19 +144,20 @@ public sealed class AppSession : IDisposable
     public void WriteLookupNotes() => LookupNotes.Write(Rows, Log, Token.Expires, DateTime.Now);
 
     /// <summary>What updates need: the HTTP client, log, dialogs and Windows, with this session's folders.</summary>
-    public InstallContext InstallContext(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null) => new()
+    public InstallContext InstallContext(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null) => new()
     {
         Http = Http,
         Log = Log,
         Prompts = prompts,
         Shell = shell,
         Threats = threats,
+        Progress = progress,
         DownloadDir = DownloadDir,
         EmuDeckExe = EmuDeckExe,
     };
 
-    public Updater Updater(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null) =>
-        new(InstallContext(prompts, shell, threats), List, LatestReleaseAsync);
+    public Updater Updater(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null) =>
+        new(InstallContext(prompts, shell, threats, progress), List, LatestReleaseAsync);
 
     /// <summary>Add app with this session's folders, looking releases up with the saved token.</summary>
     public AddApp AddApp(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null)

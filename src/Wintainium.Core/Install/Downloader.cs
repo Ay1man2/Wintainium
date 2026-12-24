@@ -26,6 +26,7 @@ public sealed class Downloader(InstallContext ctx)
 
     public const string UserAgent = "Wintainium";
 
+    /// <summary>Downloads to <paramref name="file"/>. When cancelled, the partial file is deleted and it throws.</summary>
     public async Task<DownloadOutcome> SaveAsync(string url, string file, string label, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(ctx);
@@ -55,6 +56,9 @@ public sealed class Downloader(InstallContext ctx)
             req.Headers.UserAgent.ParseAdd(UserAgent);
             using HttpResponseMessage resp = await ctx.Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
             resp.EnsureSuccessStatusCode();
+            long? size = resp.Content.Headers.ContentLength is long l and > 0 ? l : null;
+            string ofSize = size is long s ? string.Format(CultureInfo.InvariantCulture, " of {0}", Megabytes(s)) : "";
+            ctx.Progress?.Downloading(0, size);
             await using Stream body = await resp.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
             await using var output = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.Read, 81920, useAsync: true);
             byte[] buffer = new byte[81920];
@@ -69,22 +73,23 @@ public sealed class Downloader(InstallContext ctx)
                 if (tenth != lastShown)
                 {
                     lastShown = tenth;
-                    log.Progress(string.Format(CultureInfo.InvariantCulture, "  downloading {0}... {1} MB, {2}s", label, Math.Round(total / 1048576.0, 1), (int)watch.Elapsed.TotalSeconds));
+                    log.Progress(string.Format(CultureInfo.InvariantCulture, "  downloading {0}... {1}{2} MB, {3}s", label, Megabytes(total), ofSize, (int)watch.Elapsed.TotalSeconds));
+                    ctx.Progress?.Downloading(total, size);
                 }
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or UnauthorizedAccessException)
         {
-            string why = ex is OperationCanceledException
-                ? (cancel.IsCancellationRequested ? "cancelled" : $"no data for {StallTimeout.TotalSeconds:0} seconds")
-                : ex.GetBaseException().Message;
-            log.Write($"  Download failed: {why}", LogColor.Red);
             TryDelete(file);
+            cancel.ThrowIfCancellationRequested();
+            string why = ex is OperationCanceledException ? $"no data for {StallTimeout.TotalSeconds:0} seconds" : ex.GetBaseException().Message;
+            log.Write($"  Download failed: {why}", LogColor.Red);
             return DownloadOutcome.Failed;
         }
 
         // the byte count, not the file: Windows Security may already have removed it
-        log.Progress(string.Format(CultureInfo.InvariantCulture, "  downloaded {0}, {1} MB in {2}s", label, Math.Round(total / 1048576.0, 1), (int)watch.Elapsed.TotalSeconds));
+        log.Progress(string.Format(CultureInfo.InvariantCulture, "  downloaded {0}, {1} MB in {2}s", label, Megabytes(total), (int)watch.Elapsed.TotalSeconds));
+        ctx.Progress?.Working(canCancel: true);
         if (File.Exists(file))
         {
             try
@@ -98,11 +103,22 @@ public sealed class Downloader(InstallContext ctx)
             }
         }
 
-        await ctx.Delay(TimeSpan.FromMilliseconds(1500), cancel).ConfigureAwait(false);
+        try
+        {
+            await ctx.Delay(TimeSpan.FromMilliseconds(1500), cancel).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            TryDelete(file);
+            throw;
+        }
+
         return File.Exists(file) ? DownloadOutcome.Ok : DownloadOutcome.Removed;
     }
 
-    /// <summary>Reads a small text file such as a checksum list. Null when it can't be read.</summary>
+    private static double Megabytes(long bytes) => Math.Round(bytes / 1048576.0, 1);
+
+    /// <summary>Reads a small text file such as a checksum list. Null when it can't be read; throws when cancelled.</summary>
     public async Task<string?> GetTextAsync(string url, CancellationToken cancel = default)
     {
         Uri? uri = Links.ParseHttps(url);
@@ -121,7 +137,7 @@ public sealed class Downloader(InstallContext ctx)
             resp.EnsureSuccessStatusCode();
             return await resp.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !cancel.IsCancellationRequested)
         {
             return null;
         }

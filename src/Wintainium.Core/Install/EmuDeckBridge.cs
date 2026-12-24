@@ -35,7 +35,11 @@ public static partial class EmuDeckBridge
         }
     }
 
-    public static async Task InstallAsync(AppEntry app, InstallContext ctx, bool yes, CancellationToken cancel = default)
+    /// <summary>
+    /// Returns true when the program changed, or when EmuDeck was opened for the user to do it. Cancelling works until EmuDeck starts: it copies over the app
+    /// folder itself, without a backup, so it is never stopped part-way.
+    /// </summary>
+    public static async Task<bool> InstallAsync(AppEntry app, InstallContext ctx, bool yes, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(ctx);
@@ -45,20 +49,20 @@ public static partial class EmuDeckBridge
         if (fn.Length == 0 || !File.Exists(all))
         {
             Open([app.Name], ctx);
-            return;
+            return true;
         }
 
         if (!IsInstallFunction(fn))
         {
             log.Write($"  \"{fn}\" isn't an EmuDeck install function (they look like PCSX2QT_install), so it wasn't run. Check emudeckFn in wintainium-apps.json.", LogColor.Red);
-            return;
+            return false;
         }
 
         string exe = app.ExpandedExe;
         if (ctx.Shell.IsRunning(Path.GetFileNameWithoutExtension(exe)))
         {
             log.Write($"  {app.Name} is running. Close it and try again.", LogColor.Red);
-            return;
+            return false;
         }
 
         string dir = Path.GetDirectoryName(exe) ?? "";
@@ -70,10 +74,12 @@ public static partial class EmuDeckBridge
             if (!ctx.Prompts.Confirm("Continue?"))
             {
                 log.Write("  Cancelled.");
-                return;
+                return false;
             }
         }
 
+        ctx.Progress?.Working(canCancel: false);
+        cancel.ThrowIfCancellationRequested();
         log.Write($"  Updating {app.Name} through EmuDeck...", LogColor.Cyan);
         DateTime? before = File.Exists(exe) ? File.GetLastWriteTime(exe) : null;
         string tempDir = Path.Combine(ctx.EmuDeckData, "temp");
@@ -85,7 +91,7 @@ public static partial class EmuDeckBridge
             ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
             () => log.Progress(string.Format(CultureInfo.InvariantCulture, "  working... {0}s elapsed, {1} MB in EmuDeck's temp folder", (int)(ctx.Now() - started).TotalSeconds, FolderMegabytes(tempDir))),
             TimeSpan.FromSeconds(2),
-            cancel).ConfigureAwait(false);
+            CancellationToken.None).ConfigureAwait(false);
         if (result.Errors.Length > 0)
         {
             log.Write($"  EmuDeck reported: {result.Errors.Split('\n')[0].Trim()}", LogColor.Yellow);
@@ -95,12 +101,12 @@ public static partial class EmuDeckBridge
         if (after is DateTime a && after != before)
         {
             log.Write($"  Done. {Path.GetFileName(exe)} is now dated {a.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.", LogColor.Green);
+            return true;
         }
-        else
-        {
-            log.Write("  Finished, but the exe did not change. EmuDeck may be pinned to this build, or the download failed.", LogColor.Yellow);
-            log.Write($"  Log: {Path.Combine(ctx.EmuDeckData, "logs")}");
-        }
+
+        log.Write("  Finished, but the exe did not change. EmuDeck may be pinned to this build, or the download failed.", LogColor.Yellow);
+        log.Write($"  Log: {Path.Combine(ctx.EmuDeckData, "logs")}");
+        return false;
     }
 
     private static long FolderMegabytes(string dir)

@@ -14,6 +14,8 @@ internal static class Steps
         ("search and filter", SearchAndFilter),
         ("update questions", UpdateQuestions),
         ("double-click confirm", DoubleClickConfirm),
+        ("row update button", RowUpdateButton),
+        ("update all", UpdateAll),
         ("whats new", WhatsNew),
         ("add app cancel", AddAppCancel),
         ("right-click menu", RightClickMenu),
@@ -95,6 +97,46 @@ internal static class Steps
         app.Shot();
         True(!app.Log.Any(l => l.Contains("Downloading", StringComparison.Ordinal)), "the double-click also confirmed the file");
         app.Answer(which, "Cancel");
+        app.WaitUntilReady();
+    }
+
+    /// <summary>Only the outdated app has the button; it skips the method question, and a double-click starts once.</summary>
+    private static void RowUpdateButton(AppWindow app, SampleData data)
+    {
+        IReadOnlyList<string> buttons = app.RowButtons();
+        True(buttons.SequenceEqual([$"Update {SampleData.Updatable}"]), $"the list has these buttons: {string.Join(" | ", buttons)}");
+        app.Select(SampleData.UpToDate);
+        app.DoubleClickRowButton($"Update {SampleData.Updatable}");
+        AutomationElement which = app.Dialog("Which file?");
+        Thread.Sleep(1000); // time for a wrong second click to be handled
+        app.Shot();
+        True(app.IsSelected(SampleData.Updatable), "the button did not select its row");
+        app.Answer(which, "Cancel");
+        app.WaitUntilReady();
+        True(!app.Has("BtnCancel"), "Cancel is still shown after the update ended");
+        Row(app, SampleData.Updatable, "UPDATE");
+    }
+
+    private static void UpdateAll(AppWindow app, SampleData data)
+    {
+        app.Click("BtnAll");
+        AutomationElement list = app.Dialog("Which apps do you want to update?");
+        app.Shot("ticked");
+        IReadOnlyList<(string Name, bool Ticked)> rows = AppWindow.Ticks(list);
+        True(rows.SequenceEqual([($"{SampleData.Updatable}  (v1.0.0 to v1.2.0, zip install)", true)]), $"the tick list shows {string.Join(" | ", rows)}");
+        app.Press(list, "Untick all");
+        app.WaitFor("the app to be unticked", () => !AppWindow.Ticks(list)[0].Ticked);
+        True(!AppWindow.CanPress(list, "Confirm"), "Confirm should be off with nothing ticked");
+        app.Shot("unticked");
+        app.Press(list, "Tick all");
+        app.WaitFor("Confirm to be on", () => AppWindow.CanPress(list, "Confirm"));
+        app.Press(list, "Confirm");
+        app.Answer(app.Dialog("Which file?"), "Cancel");
+        app.WaitUntilReady();
+        True(app.Log.Any(l => l.Contains($"Not updated (see above): {SampleData.Updatable}", StringComparison.Ordinal)), "the log has no summary");
+
+        app.Click("BtnAll");
+        app.Answer(app.Dialog("Which apps do you want to update?"), "Cancel");
         app.WaitUntilReady();
     }
 

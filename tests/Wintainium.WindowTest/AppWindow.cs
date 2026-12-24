@@ -49,7 +49,7 @@ internal sealed class AppWindow : IDisposable
     public IReadOnlyList<string> Log => Texts(ById("LogScroll"));
 
     /// <summary>The app names in the list, top to bottom.</summary>
-    public IReadOnlyList<string> Apps => [.. Rows().Select(r => Texts(r)[0])];
+    public IReadOnlyList<string> Apps => [.. Rows().Select(r => Texts(r).FirstOrDefault("(no text yet)"))];
 
     public void Shot(string part = "")
     {
@@ -129,6 +129,22 @@ internal sealed class AppWindow : IDisposable
         AutomationElement b = Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(x => x.Current.Name == button));
         Native.DoubleClick(Middle(b), TimeSpan.FromMilliseconds(300));
     }
+
+    /// <summary>The names of the buttons in the list's rows.</summary>
+    public IReadOnlyList<string> RowButtons() => [.. RowButtonElements().Select(b => b.Current.Name)];
+
+    /// <summary>Double-clicks a button in a row with the real mouse.</summary>
+    public void DoubleClickRowButton(string name) =>
+        Native.DoubleClick(Middle(RowButtonElements().First(b => b.Current.Name == name)), TimeSpan.FromMilliseconds(300));
+
+    /// <summary>True while the main window shows the part with this x:Name.</summary>
+    public bool Has(string id) => Main.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id)) is AutomationElement e && !e.Current.IsOffscreen;
+
+    /// <summary>The rows of a tick list, top to bottom.</summary>
+    public static IReadOnlyList<(string Name, bool Ticked)> Ticks(AutomationElement dialog) => [.. All(dialog, ControlType.CheckBox)
+        .Select(c => (c.Current.Name, ((TogglePattern)c.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState == ToggleState.On))];
+
+    public static bool CanPress(AutomationElement dialog, string button) => All(dialog, ControlType.Button).First(b => b.Current.Name == button).Current.IsEnabled;
 
     public void WaitForNoDialog() => WaitFor("the dialog to close", () => !OtherWindows(titled: true).Any());
 
@@ -230,8 +246,10 @@ internal sealed class AppWindow : IDisposable
 
     private IEnumerable<AutomationElement> Rows() => All(ById("Grid"), ControlType.DataItem);
 
+    private IEnumerable<AutomationElement> RowButtonElements() => Rows().SelectMany(r => All(r, ControlType.Button)).Where(b => !b.Current.IsOffscreen);
+
     private AutomationElement Row(string appName) =>
-        Rows().FirstOrDefault(r => Texts(r)[0] == appName) ?? throw new StepFailedException($"{appName} is not in the list");
+        Rows().FirstOrDefault(r => Texts(r).FirstOrDefault() == appName) ?? throw new StepFailedException($"{appName} is not in the list");
 
     /// <summary>The middle of the app's name on screen.</summary>
     private System.Windows.Point NameOf(string appName) => Middle(All(Row(appName), ControlType.Text).First());
