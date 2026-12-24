@@ -93,6 +93,29 @@
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
 
+  <!-- The tick box of BoxTick on its own, for rows that hold more than a label. -->
+  <Style TargetType="CheckBox" x:Key="BoxTickOnly">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource BoxFocus}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Border x:Name="box" Width="18" Height="18" CornerRadius="4" BorderThickness="1" BorderBrush="#6C7086" Background="#1E1E2E">
+            <Path x:Name="tick" Data="M 3,8 L 6.5,11.5 L 13,4.5" Stroke="#1E1E2E" StrokeThickness="2" Visibility="Hidden"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Opacity" Value="0.82"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="box" Property="Background" Value="#CBA6F7"/>
+              <Setter TargetName="box" Property="BorderBrush" Value="#CBA6F7"/>
+              <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style TargetType="TextBox" x:Key="BoxInput">
     <Setter Property="Background" Value="#313244"/>
     <Setter Property="Foreground" Value="#CDD6F4"/>

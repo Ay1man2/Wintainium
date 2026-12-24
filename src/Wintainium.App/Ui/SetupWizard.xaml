@@ -95,8 +95,8 @@
       <!-- 5: shortcuts -->
       <StackPanel x:Name="P5" Visibility="Collapsed">
         <TextBlock Style="{StaticResource H}" Text="Shortcuts"/>
-        <CheckBox x:Name="SCDesktop" Content="Desktop shortcut" Foreground="#CDD6F4" IsChecked="True" Margin="0,0,0,8"/>
-        <CheckBox x:Name="SCStart" Content="Start menu shortcut" Foreground="#CDD6F4" IsChecked="True" Margin="0,0,0,8"/>
+        <CheckBox x:Name="SCDesktop" Style="{StaticResource BoxTick}" Content="Desktop shortcut" IsChecked="True" Margin="-2,0,-2,4"/>
+        <CheckBox x:Name="SCStart" Style="{StaticResource BoxTick}" Content="Start menu shortcut" IsChecked="True" Margin="-2,0,-2,10"/>
         <TextBlock Style="{StaticResource Body}" Text="To pin Wintainium to the taskbar, right-click its taskbar button while it's open (or its Start menu entry) and choose Pin to taskbar." Margin="0,0,0,10"/>
         <TextBlock Style="{StaticResource H}" Text="You're set" Margin="0,8,0,8"/>
         <TextBlock Style="{StaticResource Body}" Text="Add more apps any time with Add app (paste a GitHub, GitLab, Codeberg or itch.io link) or Scan. Double-click a row to update it, right-click for more."/>
