@@ -114,7 +114,7 @@
             <TextBlock x:Name="EVersion" Foreground="#A6ADC8" Margin="0,0,0,10"/>
             <TextBlock Style="{StaticResource Head}" Text="Name in the list"/>
             <TextBox x:Name="NameBox" Style="{StaticResource Field}" Margin="0,0,0,12" TextChanged="NameBox_TextChanged" AutomationProperties.Name="Name in the list"/>
-            <CheckBox x:Name="PreCheck" Style="{StaticResource Tick}" Content="Include pre-releases and nightlies" Checked="PreCheck_Changed" Unchecked="PreCheck_Changed"/>
+            <CheckBox x:Name="PreCheck" Style="{StaticResource Tick}" Content="Include pre-releases and nightlies" Click="PreCheck_Click"/>
             <UniformGrid x:Name="HavePanel" Columns="2" Margin="-2,0,-2,12">
               <RadioButton x:Name="InstallNow" Style="{StaticResource BoxOption}" Margin="0,0,4,0" Content="Install it now" Checked="Have_Checked"/>
               <RadioButton x:Name="HaveIt" Style="{StaticResource BoxOption}" Margin="4,0,0,0" Content="I already have it" Checked="Have_Checked"/>
@@ -130,9 +130,9 @@
                 <Button x:Name="EPickFile" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Choose..." Click="PickFile_Click"/>
                 <TextBlock x:Name="EFile" VerticalAlignment="Center" TextWrapping="Wrap"/>
               </DockPanel>
-              <CheckBox x:Name="AskMain" Style="{StaticResource Tick}" Content="Let me pick the main program after unpacking" Checked="Answer_Changed" Unchecked="Answer_Changed"
+              <CheckBox x:Name="AskMain" Style="{StaticResource Tick}" Content="Let me pick the main program after unpacking" Click="Answer_Click"
                         ToolTip="Otherwise you are only asked when it isn't clear"/>
-              <CheckBox x:Name="PackCheck" Style="{StaticResource Tick}" Margin="-2,0" Content="If it has no program, track it as a mod or data pack" Checked="Answer_Changed" Unchecked="Answer_Changed"/>
+              <CheckBox x:Name="PackCheck" Style="{StaticResource Tick}" Margin="-2,0" Content="If it has no program, track it as a mod or data pack" Click="Answer_Click"/>
             </StackPanel>
             <StackPanel x:Name="HaveFields">
               <TextBlock x:Name="HaveHead" Style="{StaticResource Head}"/>
@@ -141,7 +141,7 @@
                 <Button x:Name="BrowseExe" Style="{StaticResource BoxButton}" Margin="0,0,0,8" Content="Pick program..." Click="BrowseExe_Click"/>
                 <Button x:Name="BrowseMod" Style="{StaticResource BoxButton}" Margin="8,0,0,8" Content="Pick mod folder..." Click="BrowseMod_Click"/>
               </StackPanel>
-              <CheckBox x:Name="IsLatest" Style="{StaticResource Tick}" Margin="-2,4,-2,0" Checked="Answer_Changed" Unchecked="Answer_Changed"/>
+              <CheckBox x:Name="IsLatest" Style="{StaticResource Tick}" Margin="-2,4,-2,0" Click="Answer_Click"/>
             </StackPanel>
           </StackPanel>
         </Grid>
