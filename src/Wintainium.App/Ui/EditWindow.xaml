@@ -99,7 +99,7 @@
           <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
           <TextBlock Style="{StaticResource Label}" Text="Update by"/>
           <StackPanel Grid.Column="1">
-            <ItemsControl x:Name="MethodList" Focusable="False" Margin="-2,-1,-2,0">
+            <ItemsControl x:Name="MethodList" Focusable="False" Grid.IsSharedSizeScope="True" Margin="-2,-1,-2,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <DockPanel Margin="0,0,0,6">
@@ -113,7 +113,12 @@
                     </Button>
                     <CheckBox Style="{StaticResource BoxTick}" Margin="0" IsChecked="{Binding On}"
                               AutomationProperties.Name="{Binding Label}" Click="Method_Click">
-                      <TextBlock TextWrapping="Wrap"><Run Text="{Binding Label, Mode=OneTime}" FontWeight="SemiBold"/><Run Text="{Binding About, Mode=OneTime}" Foreground="#A6ADC8"/></TextBlock>
+                      <!-- the names share one width, so every description starts at the same place -->
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="Method"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Label, Mode=OneTime}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding About, Mode=OneTime}" Foreground="#A6ADC8" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      </Grid>
                     </CheckBox>
                   </DockPanel>
                 </DataTemplate>

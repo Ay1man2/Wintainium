@@ -87,7 +87,7 @@ public sealed partial class EditApp
 
     private static readonly (string Method, string About)[] KnownMethods =
     [
-        ("zip", "backs up the folder, then unpacks the release"),
+        ("zip", "backs up the folder, unpacks the release"),
         ("installer", "downloads the installer and offers to run it"),
         ("download", "downloads the file and shows it in Explorer"),
         ("inapp", "starts the app, to use its own updater"),

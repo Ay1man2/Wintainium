@@ -287,7 +287,7 @@ public partial class EditWindow : BoxWindow
 
         public string Label => choice.Label;
 
-        public string About => choice.About.Length > 0 ? "  -  " + choice.About : "";
+        public string About => choice.About;
 
         public string UpName => $"Move {choice.Label} up";
 
