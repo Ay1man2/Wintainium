@@ -488,6 +488,9 @@ public sealed partial class EditApp
             return false;
         }
 
+        // skipped among the releases followed until now
+        entry.SkipTag = "";
+
         // a rolling tag wins over "prerelease", which is then left as it is
         WriteText(entry, "tag", form.Follow == Follow.Tag ? form.Tag.Trim() : "");
         if (form.Follow == Follow.Prereleases)

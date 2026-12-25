@@ -21,6 +21,7 @@ internal static class Steps
         ("add app", AddApp),
         ("get apps", GetApps),
         ("right-click menu", RightClickMenu),
+        ("skip a version", SkipVersion),
         ("font choice", FontChoice),
         ("edit app", EditApp),
         ("close", Close),
@@ -241,10 +242,13 @@ internal static class Steps
         IReadOnlyDictionary<string, AutomationElement> menu = app.RightClick(SampleData.UpToDate);
         app.Shot();
         True(app.IsSelected(SampleData.UpToDate), "right-click did not select the app under the mouse");
-        foreach (string item in new[] { "Update", "What's new", "Launch", "Open release page", "Open folder", "Edit...", "Change exe path...", "Switch to zip install...", "Remove from list..." })
+        foreach (string item in new[] { "Update", "Undo last update...", "What's new", "Launch", "Open release page", "Open folder", "Edit...", "Change exe path...", "Switch to zip install...", "Remove from list..." })
         {
             True(menu.ContainsKey(item), $"the menu has no \"{item}\"; it has: {string.Join(", ", menu.Keys)}");
         }
+
+        True(!menu.ContainsKey("Skip this version"), "an app without an update has \"Skip this version\"");
+        True(!menu["Undo last update..."].Current.IsEnabled, "\"Undo last update...\" is on without an update to undo");
 
         AppWindow.Press(menu["Remove from list..."]);
         AutomationElement remove = app.Dialog($"Remove {SampleData.UpToDate} from the list?");
@@ -252,6 +256,26 @@ internal static class Steps
         app.Answer(remove, "No");
         app.WaitForNoMenu();
         app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>A skipped version is no update any more; Stop skipping brings it back.</summary>
+    private static void SkipVersion(AppWindow app, SampleData data)
+    {
+        AppWindow.Press(app.RightClick(SampleData.Updatable)["Skip this version"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the row to say skipped", () => app.RowTexts(SampleData.Updatable).Contains("skipped"));
+        app.WaitUntilReady();
+        app.Shot("skipped");
+        True((string?)data.Saved(SampleData.Updatable)!["skipTag"] == "v1.2.0", "the skipped version is not saved");
+        Contains(app.TextOf("Summary"), "1 skipped");
+
+        AppWindow.Press(app.RightClick(SampleData.Updatable)["Stop skipping"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the row to say UPDATE again", () => app.RowTexts(SampleData.Updatable).Contains("UPDATE"));
+        app.WaitUntilReady();
+        True(!data.Saved(SampleData.Updatable)!.ContainsKey("skipTag"), "the skipped version is still saved");
+        data.RestoreList();
         app.WaitForApps(SampleData.InListOrder);
     }
 

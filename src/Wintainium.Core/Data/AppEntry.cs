@@ -75,6 +75,23 @@ public sealed class AppEntry
 
     public bool HasInstalledTag => Json.IsTruthy("installedTag");
 
+    /// <summary>The release the user skipped: it isn't shown as an update. "" when none is.</summary>
+    public string SkipTag
+    {
+        get => Get("skipTag");
+        set
+        {
+            if (value.Length > 0)
+            {
+                Set("skipTag", value);
+            }
+            else
+            {
+                Json.RemoveField("skipTag");
+            }
+        }
+    }
+
     public string Note { get => Get("note"); set => Set("note", value); }
 
     /// <summary>Wintainium's own entry (it can track its own releases).</summary>
