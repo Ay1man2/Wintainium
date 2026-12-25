@@ -326,8 +326,9 @@ internal sealed class AppWindow : IDisposable
         Rows().FirstOrDefault(r => NameIn(r) == appName) ?? throw new StepFailedException($"{appName} is not in the list");
 
     /// <summary>
-    /// The middle of the app's name on screen, scrolled into view and at rest. Right after the list changed it has no
-    /// place on screen yet, and a click there would land in the corner of the window instead.
+    /// A point on the app's name, scrolled into view and at rest. It is measured from the row: after the filter
+    /// hid a row and showed it again, UI Automation can hand out the texts of the row's old cells, which have
+    /// no place on screen, and a click there lands in the corner of the window instead.
     /// </summary>
     private System.Windows.Point NameOf(string appName)
     {
@@ -340,19 +341,22 @@ internal sealed class AppWindow : IDisposable
                 ((ScrollItemPattern)scroll).ScrollIntoView();
             }
 
-            AutomationElement name = All(row, ControlType.Text).First();
             System.Windows.Rect before = at;
-            at = name.Current.BoundingRectangle;
-            return at == before && !at.IsEmpty && !name.Current.IsOffscreen
-                && ById("Grid").Current.BoundingRectangle.Contains(Middle(name));
-        }, () => $"its name is at [{at}]");
-        clicked = Middle(at);
+            at = row.Current.BoundingRectangle;
+            return at == before && !at.IsEmpty && ById("Grid").Current.BoundingRectangle.Contains(OnName(at));
+        }, () => $"the list is at [{ById("Grid").Current.BoundingRectangle}] and its rows are at {string.Join(" ", Rows().Select(r => $"[{r.Current.BoundingRectangle}]"))}");
+        clicked = OnName(at);
         return clicked;
+
+        // the name is the first thing in the row
+        static System.Windows.Point OnName(System.Windows.Rect row) => new(row.X + 40, row.Y + (row.Height / 2));
     }
 
-    private static System.Windows.Point Middle(AutomationElement e) => Middle(e.Current.BoundingRectangle);
-
-    private static System.Windows.Point Middle(System.Windows.Rect r) => new(r.X + (r.Width / 2), r.Y + (r.Height / 2));
+    private static System.Windows.Point Middle(AutomationElement e)
+    {
+        System.Windows.Rect r = e.Current.BoundingRectangle;
+        return new System.Windows.Point(r.X + (r.Width / 2), r.Y + (r.Height / 2));
+    }
 
     /// <summary>The app's other windows: dialogs have a title, menus have none.</summary>
     private IEnumerable<AutomationElement> OtherWindows(bool titled) => Native.VisibleWindows(process.Id)
