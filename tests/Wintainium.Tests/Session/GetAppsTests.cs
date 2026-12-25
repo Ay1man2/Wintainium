@@ -1,0 +1,240 @@
+using System.IO.Compression;
+using System.Net;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Wintainium.Core.Data;
+using Wintainium.Core.Install;
+using Wintainium.Core.Json;
+using Wintainium.Core.Releases;
+using Wintainium.Core.Scan;
+using Wintainium.Core.Session;
+using Wintainium.Tests.Helpers;
+
+namespace Wintainium.Tests.Session;
+
+/// <summary>Get apps (X-25), with the network, prompts and folders faked.</summary>
+public sealed class GetAppsTests : IDisposable
+{
+    private const string Base = "https://dl.example/rel/";
+
+    private const string Made = """
+        [
+          { "name": "Kite", "exe": ["%APPDATA%\\Kites\\kite-qt.exe"], "source": "github", "repo": "o/kite", "tag": "latest", "graceDays": 30,
+            "update": ["emudeck", "page"], "emudeckFn": "Kite_install", "asset": "^kite-\\w+-win64\\.zip$", "get": { "about": "Flies high", "how": "zip" } },
+          { "name": "Boat", "exe": ["C:\\Boat\\boat.exe"], "source": "github", "repo": "o/boat", "prerelease": true,
+            "update": ["page"], "downloadUrl": "https://dl.example/rel/boat-{version}.zip", "asset": "^boat-[\\d.]+\\.zip$", "get": { "about": "Floats", "how": "zip" } },
+          { "name": "Anvil", "exe": ["C:\\Anvil\\anvil.exe"], "source": "github", "repo": "o/anvil", "update": ["page"], "asset": "^anvil\\.7z$", "get": { "about": "Heavy", "how": "7z" } },
+          { "name": "Drum", "exe": ["{EmulationPath}\\drum.exe"], "source": "github", "repo": "o/drum", "update": ["page"], "get": { "about": "Loud", "how": "installer", "site": "https://drum.example/" } },
+          { "name": "Scan only", "exe": ["C:\\S\\s.exe"], "source": "github", "repo": "o/s", "update": ["page"] }
+        ]
+        """;
+
+    /// <summary>File names of real releases, looked up 2026-12-25: the one to install, then ones it must not be mistaken for.</summary>
+    public static readonly TheoryData<string, string, string[]> RealFiles = new()
+    {
+        { "PCSX2", "pcsx2-v2.9.263-windows-x64-Qt.7z", ["pcsx2 v2.9.263 source code.zip"] },
+        { "DuckStation", "duckstation-windows-x64-release.zip", ["duckstation-windows-x64-sse2-release.zip", "duckstation-windows-arm64-release.zip", "duckstation-windows-x64-release-symbols.7z", "duckstation-windows-x64-installer.exe", "duckstation-mac-release.zip"] },
+        { "RPCS3", "rpcs3-v0.0.44-20782-71727479_win64_msvc.7z", [] },
+        { "xemu", "xemu-0.8.141-windows-x86_64.zip", ["xemu-win-x86_64-release.zip", "xemu-0.8.141-dbg-windows-x86_64.zip", "xemu-0.8.141-windows-x86_64-pdb.zip", "xemu-0.8.141-windows-arm64.zip"] },
+        { "Vita3K", "windows-latest.zip", ["windows-latest.7z", "windows-arm64-latest.zip", "ubuntu-latest.zip"] },
+        { "PPSSPP", "PPSSPP-v2.0.2-Windows-x64.zip", ["PPSSPP-v2.0.2-Windows-ARM64.zip", "PPSSPPSDL-macOS-v2.0.2.zip"] },
+        { "Xenia Canary", "xenia_canary_windows.7z", ["xenia_canary_linux.AppImage"] },
+        { "Azahar", "azahar-windows-msvc-2127.1.1.zip", ["azahar-windows-mxe-2127.1.1.zip", "azahar-windows-msvc-2127.1.1-installer.exe", "azahar-libretro-windows-x86_64-2127.1.1.zip"] },
+        { "Cemu", "cemu-2.6-windows-x64.zip", ["cemu-2.6-ubuntu-22.04-x64.zip", "cemu-2.6-macos-12-x64.dmg"] },
+        { "Dolphin", "dolphin-2609b-x64.7z", ["dolphin-2609b-arm64.7z"] },
+        { "melonDS", "melonDS-1.1-windows-x86_64.zip", ["melonDS-1.1-windows-aarch64.zip", "melonDS-1.1-ubuntu-x86_64.zip", "melonDS-1.1-appimage-x86_64.zip"] },
+        { "mGBA", "mGBA-0.11.0-win64.7z", ["mGBA-0.11.0-win32.7z", "mGBA-0.11.0-win64-installer.exe", "mGBA-0.11.0-vita.7z"] },
+    };
+
+    private readonly InstallRig rig;
+    private readonly AppList list;
+    private readonly HashSet<string> onDisk = [];
+    private readonly List<AppEntry> lookups = [];
+    private ReleaseInfo? latest;
+
+    public GetAppsTests()
+    {
+        rig = new InstallRig(new FakeHttp()
+            .On(Base + "kite-abc123-win64.zip", _ => Zip("other.exe", "Kite-QT.exe", "kite.exe"))
+            .On(Base + "boat-1.5.zip", _ => Zip("boat.exe")));
+        rig.Dir.Write("apps.json", "[]");
+        list = AppList.Load(rig.Dir.File("apps.json"), rig.Log);
+    }
+
+    public void Dispose() => rig.Dispose();
+
+    private static HttpResponseMessage Zip(params string[] files)
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (string f in files)
+            {
+                using Stream s = zip.CreateEntry(f).Open();
+                s.WriteByte(1);
+            }
+        }
+
+        return new(HttpStatusCode.OK) { Content = new ByteArrayContent(ms.ToArray()) };
+    }
+
+    private static ReleaseInfo Release(string tag, params string[] files) => new() { Tag = tag, Assets = [.. files.Select(f => new ReleaseAsset(f, Base + f))] };
+
+    private GetApps Get(bool sevenZip = true)
+    {
+        var add = new AddApp(rig.Ctx, new Updater(rig.Ctx, list), list, rig.Dir.File("Apps"), (e, _) =>
+        {
+            lookups.Add(e);
+            return Task.FromResult(latest);
+        });
+        return new GetApps(Catalog.Parse(Made), add, rig.Log, sevenZip, onDisk.Contains);
+    }
+
+    private static KnownApp App(GetApps get, string name) => get.Apps.Single(a => a.Name == name);
+
+    private static string Show(GetApps get) => string.Join(", ", get.Rows().Select(r => $"{r.App.Name}:{r.State}"));
+
+    // ---- the built-in list ----
+
+    [Fact]
+    public void Every_known_app_says_how_it_is_installed()
+    {
+        foreach (JsonObject json in Catalog.LoadBuiltIn())
+        {
+            KnownApp? a = KnownApp.From(json);
+            Assert.NotNull(a);
+            Assert.NotEmpty(a.About);
+            Assert.True(Links.IsHttps(a.Page), a.Name);
+            Assert.True(a.How is "zip" or "7z" or "installer" or "page", a.Name);
+            if (a.How is "zip" or "7z")
+            {
+                Assert.EndsWith(@"\." + a.How + "$", a.Asset, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(RealFiles))]
+    public void Pattern_matches_only_the_file_to_install(string name, string file, string[] others)
+    {
+        KnownApp a = Catalog.LoadBuiltIn().Select(KnownApp.From).Single(x => x!.Name == name)!;
+        Assert.Equal([file], others.Append(file).Where(f => Regex.IsMatch(f, a.Asset, RegexOptions.IgnoreCase)));
+        Assert.EndsWith("." + a.How, file, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Every_app_that_installs_has_a_checked_file()
+    {
+        // ScummVM's file isn't on its release: "downloadUrl" makes it, and the pattern has to fit that
+        KnownApp[] apps = [.. Catalog.LoadBuiltIn().Select(KnownApp.From).OfType<KnownApp>().Where(a => a.How is "zip" or "7z")];
+        KnownApp made = Assert.Single(apps, a => a.Source.DownloadUrl.Length > 0);
+        Assert.Matches(made.Asset, AssetPicker.FromTemplate(made.Source.DownloadUrl, "v2026.4.0").Name);
+        Assert.Equal(apps.Where(a => a != made).Select(a => a.Name).Order(), RealFiles.Select(r => (string)r[0]).Order());
+    }
+
+    // ---- the rows ----
+
+    [Fact]
+    public void Rows_put_what_can_be_installed_first()
+    {
+        Assert.Equal("Anvil:Ready, Boat:Ready, Kite:Ready, Drum:Page", Show(Get()));
+        GetApps without = Get(sevenZip: false);
+        Assert.Equal("Boat:Ready, Kite:Ready, Anvil:Page, Drum:Page", Show(without));
+        Assert.Contains("7-Zip", without.Rows()[2].Note, StringComparison.Ordinal);
+        Assert.Equal("https://github.com/o/anvil/releases", without.Rows()[2].App.Page);
+        Assert.Equal("https://drum.example/", without.Rows()[3].App.Page);
+    }
+
+    [Fact]
+    public void Rows_show_what_is_here_already()
+    {
+        list.Add(new AppEntry { Name = "My boat", Source = "github", Repo = "O/Boat", Exe = "x" });
+        list.Add(new AppEntry { Name = "drum", Source = "manual", Exe = "y" });
+        onDisk.Add(@"C:\Anvil\anvil.exe");
+        Assert.Equal("Kite:Ready, Anvil:OnThisPc, Boat:Listed, Drum:Listed", Show(Get()));
+    }
+
+    [Theory]
+    [InlineData("", 4)]
+    [InlineData(null, 4)]
+    [InlineData("KITE", 1)]
+    [InlineData(" high  flies ", 1)]
+    [InlineData("kite floats", 0)]
+    public void Search_looks_at_name_and_description(string? text, int found) =>
+        Assert.Equal(found, Get().Apps.Count(a => GetApps.Matches(a, text)));
+
+    // ---- installing ----
+
+    [Fact]
+    public async Task Install_unpacks_and_saves_the_entry()
+    {
+        latest = Release("build-717274790b", "kite-abc123-win64.zip", "kite-abc123-linux.zip");
+        GetApps get = Get();
+        GetResult r = await get.InstallAsync(App(get, "Kite"));
+        Assert.Equal("", r.Problem);
+        AppEntry e = Assert.Single(AppList.Load(list.FilePath, rig.Log).Entries);
+        Assert.Equal("Kite", e.Name);
+        Assert.Equal(Path.Combine(rig.Dir.File("Apps"), "Kite", "Kite-QT.exe"), e.Exe); // the known name wins, without a question
+        Assert.Equal(["zip", "page"], e.Update);
+        Assert.Equal(@"^kite-\w+-win64\.zip$", e.Asset); // the checked pattern, so the next build is found too
+        Assert.Equal("latest", e.Tag);
+        Assert.Equal(30, e.GraceDays);
+        Assert.False(e.Json.ContainsKey("get") || e.Json.ContainsKey("emudeckFn"));
+        Assert.Equal("latest", Assert.Single(lookups).Tag);
+        Assert.Empty(rig.Prompts.Asked);
+        Assert.Equal(GetState.Listed, get.Rows().Single(x => x.App.Name == "Kite").State);
+    }
+
+    [Fact]
+    public async Task Install_from_a_download_link_outside_the_release()
+    {
+        latest = Release("v1.5");
+        GetApps get = Get();
+        AppEntry e = (await get.InstallAsync(App(get, "Boat"))).Added!;
+        Assert.True(File.Exists(e.Exe));
+        Assert.True(e.Prerelease && lookups[0].Prerelease);
+        Assert.Equal("https://dl.example/rel/boat-{version}.zip", e.DownloadUrl);
+    }
+
+    [Theory]
+    [InlineData("kite-abc123-win32.zip")]
+    [InlineData("kite-a-win64.zip", "kite-b-win64.zip")]
+    [InlineData]
+    public async Task Install_never_guesses_a_file(params string[] files)
+    {
+        latest = Release("v2", files);
+        GetApps get = Get();
+        GetResult r = await get.InstallAsync(App(get, "Kite"));
+        Assert.Null(r.Added);
+        Assert.Contains("(v2) doesn't have the file", r.Problem, StringComparison.Ordinal);
+        Assert.Empty(rig.Http.Requests);
+        Assert.Empty(list.Entries);
+    }
+
+    [Fact]
+    public async Task Failures_are_told_and_add_nothing()
+    {
+        GetApps get = Get();
+        Assert.Contains("no release was found", (await get.InstallAsync(App(get, "Kite"))).Problem, StringComparison.Ordinal);
+
+        latest = Release("v2", "kite-gone-win64.zip"); // the download itself fails
+        GetResult r = await get.InstallAsync(App(get, "Kite"));
+        Assert.Null(r.Added);
+        Assert.NotEmpty(r.Problem);
+        Assert.Empty(list.Entries);
+        Assert.False(Directory.Exists(rig.Dir.File("Apps/Kite")));
+    }
+
+    [Fact]
+    public async Task Cancel_is_not_a_failure()
+    {
+        latest = Release("v2", "kite-abc123-win64.zip");
+        GetApps get = Get();
+        using var cancel = new CancellationTokenSource();
+        await cancel.CancelAsync();
+        GetResult r = await get.InstallAsync(App(get, "Kite"), cancel.Token);
+        Assert.Null(r.Added);
+        Assert.Equal("", r.Problem);
+        Assert.Empty(list.Entries);
+    }
+}

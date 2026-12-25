@@ -197,6 +197,7 @@ public sealed class ScanTests : IDisposable
         Assert.True(pcsx2.Selected); // recognized apps are ticked
         Assert.Equal(CandidateKind.Known, pcsx2.Kind);
         Assert.Equal(@"%APPDATA%\EmuDeck\Emulators\PCSX2-Qt\pcsx2-qtx64.exe", pcsx2.Def.GetString("exe")); // entry keeps the portable %APPDATA% path
+        Assert.Null(pcsx2.Def.GetField("get")); // what only Get apps needs is not saved
         Assert.Equal("inapp,page", Update(pcsx2.Def)); // without EmuDeck installed, its update method is dropped
         Assert.Null(pcsx2.Def.GetField("emudeckFn"));
         ScanCandidate playnite = Named(res, "Playnite")!;

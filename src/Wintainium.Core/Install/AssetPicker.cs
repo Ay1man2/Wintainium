@@ -28,9 +28,7 @@ public static class AssetPicker
         string downloadUrl = row.Entry.DownloadUrl;
         if (downloadUrl.Length > 0 && row.LatestTag.Length > 0)
         {
-            string url = downloadUrl.Replace("{version}", VersionCompare.TagNumber(row.LatestTag), StringComparison.Ordinal);
-            string path = Uri.TryCreate(url, UriKind.Absolute, out Uri? u) ? u.AbsolutePath : url;
-            return new ReleaseAsset(Uri.UnescapeDataString(ReleaseSources.FileNameOf(path)), url);
+            return FromTemplate(downloadUrl, row.LatestTag);
         }
 
         var assets = row.Assets.Where(a => a.Url.Length > 0).ToList();
@@ -68,6 +66,14 @@ public static class AssetPicker
 
         cancelled = true;
         return null;
+    }
+
+    /// <summary>The file a "downloadUrl" points to for this release.</summary>
+    internal static ReleaseAsset FromTemplate(string downloadUrl, string tag)
+    {
+        string url = downloadUrl.Replace("{version}", VersionCompare.TagNumber(tag), StringComparison.Ordinal);
+        string path = Uri.TryCreate(url, UriKind.Absolute, out Uri? u) ? u.AbsolutePath : url;
+        return new ReleaseAsset(Uri.UnescapeDataString(ReleaseSources.FileNameOf(path)), url);
     }
 
     internal static bool Matches(string name, string pattern)

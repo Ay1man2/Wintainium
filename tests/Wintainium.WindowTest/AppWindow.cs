@@ -175,6 +175,10 @@ internal sealed class AppWindow : IDisposable
     public static void Tick(AutomationElement dialog, string box) =>
         ((TogglePattern)All(dialog, ControlType.CheckBox).First(b => b.Current.Name == box).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
 
+    /// <summary>Clicks a dialog's check box with the real mouse.</summary>
+    public static void ClickTick(AutomationElement dialog, string box) =>
+        Native.Click(Middle(All(dialog, ControlType.CheckBox).First(b => b.Current.Name == box)));
+
     /// <summary>Selects a row of a choice.</summary>
     public static void PickRow(AutomationElement dialog, string row) =>
         ((SelectionItemPattern)All(dialog, ControlType.ListItem).First(i => i.Current.Name == row).GetCurrentPattern(SelectionItemPattern.Pattern)).Select();

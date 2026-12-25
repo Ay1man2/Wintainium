@@ -40,6 +40,10 @@ public static partial class MainProgram
         return null;
     }
 
+    /// <summary>The one program with one of these file names, or null.</summary>
+    public static string? Named(IReadOnlyList<string> programs, IReadOnlyList<string> fileNames) =>
+        Only((programs ?? []).Where(p => (fileNames ?? []).Contains(Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)));
+
     private static string? Only(IEnumerable<string> found)
     {
         string[] first = [.. found.Take(2)];
