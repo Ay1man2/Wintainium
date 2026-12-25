@@ -75,9 +75,9 @@ public sealed class UndoUpdate
         }
 
         bool otherTag = app.HasInstalledTag && !string.Equals(app.InstalledTag, last.Versions.To, StringComparison.OrdinalIgnoreCase);
-        if (otherTag || !last.record.Program.Existed || !IsUnchanged(exe, last.record.Program))
+        if (otherTag || !last.record.Program.Existed || !IsUnchanged(exe, last.record.Program, quick: true))
         {
-            whyNot = $"{app.Name} was changed after its last zip update, so that update can't be undone.";
+            whyNot = WasChanged(app);
             return null;
         }
 
@@ -94,6 +94,12 @@ public sealed class UndoUpdate
         if (ZipInstaller.IsRunning(app, ctx.Shell))
         {
             log.Write($"  {app.Name} is running. Close it and try again.", LogColor.Red);
+            return false;
+        }
+
+        if (!IsUnchanged(InFolder(record.Program.Path), record.Program, quick: false))
+        {
+            log.Write($"  {WasChanged(app)}", LogColor.Yellow);
             return false;
         }
 
@@ -170,7 +176,7 @@ public sealed class UndoUpdate
                     restore.Add(f);
                 }
             }
-            else if (!IsUnchanged(path, f) || (!f.Existed && new FileInfo(path).LinkTarget is not null))
+            else if (!IsUnchanged(path, f, quick: false) || (!f.Existed && new FileInfo(path).LinkTarget is not null))
             {
                 // an undo that was cut short may have put it back already
                 if (!f.Existed || !UpdateRecord.SameContent(path, InBackup(f.Path)))
@@ -223,19 +229,35 @@ public sealed class UndoUpdate
         foreach (RecordedFile f in restore.OrderBy(f => f.Path.Equals(record.Program.Path, StringComparison.OrdinalIgnoreCase)))
         {
             string path = InFolder(f.Path);
-            if (File.Exists(path))
+            string saved = InBackup(f.Path);
+            if (!File.Exists(path))
             {
-                string copy = Aside();
-                File.Copy(path, copy);
+                MakeFolder(Path.GetDirectoryName(path)!, changes);
+                Put(saved, path, sleep);
+                changes.Push(path, () => FolderUpdate.Delete(path));
+                continue;
+            }
+
+            string copy = Aside();
+            File.Copy(path, copy);
+            if (new FileInfo(path).LinkTarget is null)
+            {
+                // in one step: when it fails, for a file in use, there is nothing to take back
+                Put(saved, path, sleep);
                 changes.Push(path, () => Put(copy, path, sleep));
             }
             else
             {
-                MakeFolder(Path.GetDirectoryName(path)!, changes);
-                changes.Push(path, () => FolderUpdate.Delete(path));
+                // written in place, so it can stop half-way
+                changes.Push(path, () =>
+                {
+                    if (!UpdateRecord.SameContent(copy, path))
+                    {
+                        Put(copy, path, sleep);
+                    }
+                });
+                Put(saved, path, sleep);
             }
-
-            Put(InBackup(f.Path), path, sleep);
         }
     }
 
@@ -300,17 +322,19 @@ public sealed class UndoUpdate
         }
     }
 
-    private static bool IsUnchanged(string path, RecordedFile file)
+    private static bool IsUnchanged(string path, RecordedFile file, bool quick)
     {
         try
         {
-            return UpdateRecord.Unchanged(path, file);
+            return UpdateRecord.Unchanged(path, file, quick);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false; // can't tell, so it is left alone
         }
     }
+
+    private static string WasChanged(AppEntry app) => $"{app.Name} was changed after its last zip update, so that update can't be undone.";
 
     private string InFolder(string rel) => Path.Combine(Folder, rel);
 

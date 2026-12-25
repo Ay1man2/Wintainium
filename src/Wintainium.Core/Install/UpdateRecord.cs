@@ -62,12 +62,13 @@ internal sealed record UpdateRecord
 
     /// <summary>
     /// True when the file is still the one the update left. Its date alone can change without its
-    /// content, for example when the download mark is removed; then the content decides.
+    /// content, for example when the download mark is removed; then the content decides. With
+    /// <paramref name="quick"/>, the same size and date are enough; without it, only the content counts.
     /// </summary>
-    public static bool Unchanged(string path, RecordedFile file)
+    public static bool Unchanged(string path, RecordedFile file, bool quick)
     {
         FileInfo now = Real(path);
-        return now.Exists && now.Length == file.Size && (now.LastWriteTimeUtc.Ticks == file.Ticks || Hash(now.FullName) == file.Sha256);
+        return now.Exists && now.Length == file.Size && ((quick && now.LastWriteTimeUtc.Ticks == file.Ticks) || Hash(now.FullName) == file.Sha256);
     }
 
     public static bool SameContent(string a, string b)

@@ -264,6 +264,51 @@ public sealed class UndoTests : IDisposable
         Assert.False(Directory.Exists(At("n")));
     }
 
+    [WindowsTheory(DisplayName = "X-28: a file in use stops the undo, and nothing is reported as lost")]
+    [InlineData("Tool.exe")]
+    [InlineData("m.dll")]
+    public async Task A_file_in_use_stops_the_undo(string inUse)
+    {
+        Old("Tool.exe");
+        Old("a.dll");
+        Old("m.dll");
+        AppList list = List();
+        AppRow row = Row(list);
+        Updater u = await UpdateAsync(list, row, ("Tool.exe", "new"), ("a.dll", "new"), ("m.dll", "new"), ("n.dll", "new"));
+        string[] updated = Snapshot();
+        rig.Prompts.Choices.Enqueue(0);
+        using (new FileStream(At(inUse), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(u.Undo(row));
+            Assert.Equal(updated, Snapshot());
+        }
+
+        Assert.Contains("was put back as it was", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("could not be put back", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFileSystemEntries(rig.Ctx.TempDir));
+        rig.Prompts.Choices.Enqueue(0);
+        Assert.True(u.Undo(row));
+    }
+
+    [Theory(DisplayName = "X-28: a change that keeps a file's size and date is still a change")]
+    [InlineData("config.ini", true)]
+    [InlineData("Tool.exe", false)]
+    public async Task Same_size_and_date_is_not_trusted(string changed, bool undone)
+    {
+        Old("Tool.exe");
+        Old("config.ini", "vsync=2");
+        AppList list = List();
+        AppRow row = Row(list);
+        Updater u = await UpdateAsync(list, row, ("Tool.exe", "vsync=1"), ("config.ini", "vsync=1"));
+        DateTime date = File.GetLastWriteTimeUtc(At(changed));
+        File.WriteAllText(At(changed), "vsync=0");
+        File.SetLastWriteTimeUtc(At(changed), date);
+        rig.Prompts.Choices.Enqueue(1);
+        Assert.Equal(undone, u.Undo(row));
+        Assert.Equal("vsync=0", Text(changed));
+        Assert.Contains(undone ? "1 file(s) had changed after the update" : "was changed after its last zip update", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "X-28: an undo that was cut short is finished by the next one")]
     public async Task A_cut_short_undo_can_be_finished()
     {
