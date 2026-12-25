@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" alt="The Wintainium window listing tracked emulators and tools with their update status" width="820">
+  <img src="assets/screenshot.png" alt="The Wintainium window listing tracked emulators and tools with their update status, and the menu of one app open" width="820">
 </p>
 
-> **Shared as-is.** Wintainium is a personal project I'm sharing for others to clone, fork and tinker with. I'm not maintaining it for others: issues are open, but they're my own backlog for developing it with Claude, and I'm not taking feature requests or pull requests; see [Contributing](#contributing). It downloads and runs programs, so please review the code and use it at your own discretion; see [Before you run it](#before-you-run-it).
+> **Shared as-is.** Wintainium is a personal project I'm sharing for others to clone, fork and tinker with. I'm not maintaining it for others: issues are open, but they're my own backlog for developing it with Claude, and I'm not taking feature requests or pull requests (suggestions for apps to add to [Get apps](#get-apps) are the exception); see [Contributing](#contributing). It downloads and runs programs, so please review the code and use it at your own discretion; see [Before you run it](#before-you-run-it).
 
 **Wintainium** keeps the Windows apps you install by hand up to date: emulators, PC ports, mods and tools that live on release pages instead of in a store or package manager. It is inspired by [Obtainium](https://github.com/ImranR98/Obtainium) on Android, but is an independent project with no affiliation to Obtainium, EmuDeck or Microsoft.
 
@@ -37,9 +37,12 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **Careful downloads:** only over https, into your downloads folder, using just the plain file name from the release (so a release can't write anywhere else). Each file is checked against the SHA-256 the release publishes (`file.sha256`, `SHA256SUMS`, `checksums.txt`) or, without one, against the SHA-256 GitHub lists for the file, and a mismatch deletes the download. The downloaded file keeps Windows' "downloaded from the internet" mark.
 - **Safe links:** Release page, What's new and the other links only open when they are `https://` web addresses, so a release server can't make Windows open a network path or a program.
 - **Honest about antivirus:** if Windows Security removes a download, Wintainium shows the detection name and the published hash, and offers a VirusTotal lookup and Microsoft's false-positive form. It never restores files, allows threats or adds exclusions on its own.
-- **Window:** search, an "only show updates" filter, release notes ("What's new"), Launch, Open folder and more in each app's menu (right-click, or the **...** at the end of its row), an UPDATE label you can click on each outdated app, Update all with a list to choose from, and F5 to refresh.
-- **Get apps:** select apps in a searchable list of known emulators and tools and press **Install**. Apps with their own installer open their download page.
+- **One-click updates:** click **UPDATE** on a row, or **Update all** and deselect what you want to leave out. A progress bar shows the download, with **Cancel** until the backup starts.
+- **Skip and undo:** **Skip this version** hides an update until a newer one is out. **Undo last update...** goes back to the version before a zip update and keeps saves and settings changed since.
+- **Get apps:** select apps in a searchable list of known emulators and tools and press **Install**. See [Get apps](#get-apps).
 - **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have.
+- **Edit window:** an app's name, folders, releases, file and update method in one place, almost all by clicking.
+- **Clean window:** search, an "Only show updates" filter, a short toolbar, a menu on each row (right-click, or the **...** at its end) with What's new, Launch, Open folder and more, and a log that stays folded until you open it or something goes wrong. The list appears at once from the last check, then refreshes in place. The font is Montserrat, or Segoe UI if you choose it in Setup.
 - **Mods and data packs too:** a release with no program inside (a widescreen patch, a texture pack) is tracked by the release you installed, and flagged when a newer one is published.
 - **Easy start:** download one file, `Wintainium.exe`, and double-click it. It installs itself for your user (no admin rights), and a short setup wizard asks where new apps should go, walks you through an optional no-permission GitHub token, finds the apps you already have, and adds shortcuts.
 - **Scan your PC:** **More > Scan** finds emulators and tools Wintainium recognizes at their usual paths, plus programs whose files came from GitHub, GitLab, Codeberg or itch.io, and adds the ones you select in one go. Read-only until you click Add.
@@ -47,7 +50,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 
 ## Contents
 
-[Features](#features) - [Before you run it](#before-you-run-it) - [Official downloads](#official-downloads) - [Install](#install) - [Updating and uninstalling](#updating-and-uninstalling) - [Use](#use) - [Your app list](#your-app-list) - [GitHub token](#github-token-optional) - [Find what you have](#find-what-you-have) - [Notes and limits](#notes-and-limits) - [Tests](#tests) - [Security](#security) - [Contributing](#contributing)
+[Features](#features) - [Before you run it](#before-you-run-it) - [Official downloads](#official-downloads) - [Install](#install) - [Updating and uninstalling](#updating-and-uninstalling) - [Use](#use) - [Get apps](#get-apps) - [Your app list](#your-app-list) - [GitHub token](#github-token-optional) - [Find what you have](#find-what-you-have) - [Notes and limits](#notes-and-limits) - [Tests](#tests) - [Security](#security) - [Contributing](#contributing)
 
 ## Before you run it
 
@@ -91,7 +94,7 @@ Each [release](https://github.com/Ay1man2/Wintainium/releases/latest) has four f
 1. Download **[`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe)** (from the [latest release](https://github.com/Ay1man2/Wintainium/releases/latest), under Assets).
 2. Double-click it. If SmartScreen appears, see [Before you run it](#before-you-run-it).
 3. It installs itself to `%LOCALAPPDATA%\Programs\Wintainium` for your user only (no admin rights needed) and opens. You can delete the file you downloaded.
-4. The setup wizard asks where new apps should go, offers the optional [GitHub token](#github-token-optional), scans for apps you already have, and adds Desktop and Start menu shortcuts. Pin Wintainium by right-clicking its taskbar button while it's open. Reopen the wizard any time with **More > Setup**.
+4. The setup wizard asks which font you like and where new apps should go, offers the optional [GitHub token](#github-token-optional), scans for apps you already have, and adds Desktop and Start menu shortcuts. Pin Wintainium by right-clicking its taskbar button while it's open. Reopen the wizard any time with **More > Setup**.
 
 Your app list, settings and token are saved in the install folder.
 
@@ -129,7 +132,23 @@ Wintainium.exe --uninstall        # remove the installed copy (asks first)
 
 `Wintainium.exe` is a window program, so PowerShell doesn't capture what `--list` prints. To save the table to a file, use `Start-Process Wintainium.exe --list -Wait -NoNewWindow -RedirectStandardOutput list.txt`.
 
-In the window: click **Update** on an outdated app to update it by its first method, or double-click a row to choose the method. While it runs, the bottom of the window shows the progress and **Cancel**. **Update all** shows a list to choose from first. Right-click a row, or click the **...** at its end, for everything else. F5 refreshes and Delete removes the selected app from the list (asking first). **Edit...** in the right-click menu changes everything about an app in one window: name, program, folder, which releases and file to get, and how it updates. **Skip this version** hides an update until a newer one is out, and **Undo last update...** goes back to the version before the last zip update, keeping saves and settings changed since.
+In the window:
+
+- **Update one app:** click **UPDATE** on its row to use its first method, or double-click the row to choose the method. The bottom of the window shows the progress and **Cancel**.
+- **Update several:** **Update all** lists every outdated app, all selected. Deselect what you want to leave out and click **Confirm**.
+- **Everything else about an app:** right-click its row, or click the **...** at its end.
+  - **Edit...** changes its name, program, folder, which releases and file to get, and how it updates. Nothing is written until **Save**.
+  - **Skip this version** shows the app as "skipped" until a newer version is out. **Stop skipping** takes it back.
+  - **Undo last update...** puts the version before the last zip update back from its backup. Saves, settings and other files changed since stay as they are. It works for zip updates made with v0.5.0 or newer.
+- **Scan, Re-check all and Setup** are under **More**.
+- **Log** at the bottom left shows what Wintainium did.
+- **Keys:** F5 refreshes, and Delete removes the selected app from the list (asking first).
+
+## Get apps
+
+**Get apps** in the toolbar lists the emulators and tools Wintainium knows, with a search box. Select the ones you want and press **Install**: the latest release of each is downloaded, checked, unpacked into its own folder and added to your list. Apps you already have say so. Apps with their own installer, or without a file that could be checked beforehand, have an **Open page** button instead. Apps that come as a `.7z` file need EmuDeck's 7-Zip.
+
+This list is a first draft that will grow with future releases, so suggestions for apps to add here are welcome: use the [Recognize an app](https://github.com/Ay1man2/Wintainium/issues/new?template=3-known-app.yml) issue form.
 
 ## Your app list
 
@@ -209,7 +228,7 @@ Found a security problem? Please don't open a public issue. Report it privately 
 
 Wintainium is a personal project, shared as-is for anyone who finds it useful. **You're very welcome to fork it** and make it your own: add sources, change the look, rework it for your setup.
 
-I'm not maintaining it for others. Issues are turned on, but they're my own backlog for developing Wintainium with Claude, not a support channel: I'm not taking feature requests or pull requests from others at the moment. If you build something on top of it, a fork is the place for it. More in [CONTRIBUTING.md](CONTRIBUTING.md).
+I'm not maintaining it for others. Issues are turned on, but they're my own backlog for developing Wintainium with Claude, not a support channel: I'm not taking feature requests or pull requests from others at the moment. The one exception is suggestions for apps to add to [Get apps](#get-apps). If you build something on top of it, a fork is the place for it. More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Changelog
 
