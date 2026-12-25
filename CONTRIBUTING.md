@@ -4,7 +4,7 @@ Thanks for your interest in Wintainium!
 
 This is a personal project that I'm sharing as-is, for people to clone, fork and tinker with. I'm not maintaining it for others at the moment, which means:
 
-- **Issues are my own backlog.** They're turned on so I can plan and track work I do with Claude; the issue forms are written for that. I'm not taking feature requests from others.
+- **Issues are my own backlog.** They're turned on so I can plan and track work I do with Claude; the issue forms are written for that. I'm not taking feature requests from others, with one exception: suggestions for apps to add to **Get apps** are welcome through the [Recognize an app](https://github.com/Ay1man2/Wintainium/issues/new?template=3-known-app.yml) form.
 - **Pull requests aren't accepted.** I'm not taking code contributions.
 - **Forks are welcome.** Make it your own: add release sources, change the window, adapt it to your setup. You don't need to ask.
 - **No support or update schedule.** I update it when it's useful for my own setup.
