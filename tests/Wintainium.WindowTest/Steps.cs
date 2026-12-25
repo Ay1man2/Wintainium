@@ -265,9 +265,9 @@ internal static class Steps
         AppWindow.PickRow(which, SampleData.WindowsFile);
         app.Press(which, "Confirm");
         app.WaitFor("the picked file to show", () => app.ValueOf(edit, "FileBox") == SampleData.WindowsFile);
-        True(!AppWindow.IsOn(edit, "Choose what else to offer"), "the extra options should start hidden");
+        True(!AppWindow.IsShown(edit, "Choose what else to offer"), "the extra options should start hidden");
         app.Press(edit, "More options");
-        app.WaitFor("the extra options", () => AppWindow.IsOn(edit, "Choose what else to offer"));
+        app.WaitFor("the extra options", () => AppWindow.IsShown(edit, "Choose what else to offer"));
         app.Press(edit, "Choose what else to offer");
         AutomationElement also = app.Dialog("Which other ways should be offered?");
         AppWindow.Tick(also, "download");
