@@ -1,8 +1,6 @@
-using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Wintainium.Core.Data;
 using Wintainium.Core.Releases;
 using Wintainium.Core.Session;
@@ -16,9 +14,10 @@ namespace Wintainium.App.Ui;
 public partial class EditWindow : BoxWindow
 {
     private readonly EditApp edit;
-    private readonly ObservableCollection<MethodRow> methods;
+    private readonly IReadOnlyList<MethodChoice> methods;
     private readonly CancellationToken closing;
     private EntryForm form;
+    private IReadOnlyList<string> offered;
     private bool ready;
     private bool saved;
 
@@ -43,8 +42,10 @@ public partial class EditWindow : BoxWindow
             Follow.Prereleases => PreChoice,
             _ => StableChoice,
         }).IsChecked = true;
-        methods = [.. edit.Methods().Select(m => new MethodRow(m))];
+        methods = edit.Methods();
+        offered = form.Methods;
         MethodList.ItemsSource = methods;
+        AlsoRow.Visibility = Show(methods.Count > 1);
         ready = true;
         ShowForm();
         ContentRendered += async (_, _) =>
@@ -86,6 +87,9 @@ public partial class EditWindow : BoxWindow
         ReleaseInfo? release = edit.Known(form);
         FileBox.Text = (edit.Files(form, release).FirstOrDefault(f => f.Asset == form.Asset) ?? new FileChoice(form.Asset, form.Asset)).Label;
         FileNote.Text = EditApp.FileNote(form, release);
+        string[] also = [.. form.Methods.Skip(1).Select(m => methods.First(c => c.Method == m).Label)];
+        AlsoBox.Text = also.Length > 0 ? string.Join(", ", also) : "Nothing else";
+        AlsoButton.IsEnabled = form.Methods.Count > 0;
         GraceBox.Text = edit.GraceDays(form).First(g => g.Days == form.GraceDays).Label;
         Problem.Text = "";
 
@@ -225,37 +229,28 @@ public partial class EditWindow : BoxWindow
         }
     }
 
-    private void Method_Click(object sender, RoutedEventArgs e) => MethodsChanged();
-
-    private void Move_Click(object sender, RoutedEventArgs e)
+    private void Method_Checked(object sender, RoutedEventArgs e)
     {
-        var button = (Button)sender;
-        var row = (MethodRow)button.DataContext;
-        bool up = (string)button.Tag == "Up";
-        int from = methods.IndexOf(row);
-        int to = from + (up ? -1 : 1);
-        if (to < 0 || to >= methods.Count)
+        if (!ready)
         {
             return;
         }
 
-        methods.Move(from, to);
-        MethodsChanged();
-
-        // the row was drawn anew: the keyboard stays on its button
-        MethodList.UpdateLayout();
-        if (MethodList.ItemContainerGenerator.ContainerFromIndex(to) is DependencyObject drawn
-            && VisualTreeHelper.GetChildrenCount(drawn) > 0
-            && VisualTreeHelper.GetChild(drawn, 0) is DockPanel panel)
-        {
-            panel.Children.OfType<Button>().First(b => (string)b.Tag == (string)button.Tag).Focus();
-        }
+        var picked = (MethodChoice)((RadioButton)sender).DataContext;
+        form = form with { Methods = EditApp.PutFirst(offered, picked.Method) };
+        ShowForm();
     }
 
-    private void MethodsChanged()
+    private void Also_Click(object sender, RoutedEventArgs e)
     {
-        form = form with { Methods = [.. methods.Where(m => m.On).Select(m => m.Method)] };
-        ShowForm();
+        List<MethodChoice> others = [.. methods.Where(m => m.Method != form.Methods[0])];
+        int[] ticked = [.. Enumerable.Range(0, others.Count).Where(i => form.Methods.Contains(others[i].Method))];
+        if (TickDialog.Ask(this, "", "Which other ways should be offered?", [.. others.Select(m => m.Label)], ticked) is IReadOnlyList<int> picks)
+        {
+            offered = EditApp.Offer(form.Methods, [.. picks.Select(i => others[i].Method)]);
+            form = form with { Methods = offered };
+            ShowForm();
+        }
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -278,21 +273,5 @@ public partial class EditWindow : BoxWindow
         }
 
         Answered();
-    }
-
-    /// <summary>One update method in the list.</summary>
-    private sealed class MethodRow(MethodChoice choice)
-    {
-        public string Method => choice.Method;
-
-        public string Label => choice.Label;
-
-        public string About => choice.About;
-
-        public string UpName => $"Move {choice.Label} up";
-
-        public string DownName => $"Move {choice.Label} down";
-
-        public bool On { get; set; } = choice.On;
     }
 }

@@ -29,7 +29,7 @@
     </Style>
     <Style TargetType="Button" x:Key="Pick" BasedOn="{StaticResource BoxButton}">
       <Setter Property="MinWidth" Value="92"/>
-      <Setter Property="Margin" Value="6,-1,0,0"/>
+      <Setter Property="Margin" Value="6,-2,0,0"/>
       <Setter Property="VerticalAlignment" Value="Top"/>
       <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
     </Style>
@@ -102,30 +102,29 @@
             <ItemsControl x:Name="MethodList" Focusable="False" Grid.IsSharedSizeScope="True" Margin="-2,-1,-2,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <DockPanel Margin="0,0,0,6">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource BoxButton}" MinWidth="0" Padding="10,4" Tag="Down"
-                            ToolTip="Move down" AutomationProperties.Name="{Binding DownName}" Click="Move_Click">
-                      <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="10" Text="&#xE70D;"/>
-                    </Button>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource BoxButton}" MinWidth="0" Padding="10,4" Tag="Up"
-                            ToolTip="Move up" AutomationProperties.Name="{Binding UpName}" Click="Move_Click">
-                      <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="10" Text="&#xE70E;"/>
-                    </Button>
-                    <CheckBox Style="{StaticResource BoxTick}" Margin="0" IsChecked="{Binding On}"
-                              AutomationProperties.Name="{Binding Label}" Click="Method_Click">
-                      <!-- the names share one width, so every description starts at the same place -->
-                      <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="Method"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Label, Mode=OneTime}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                        <TextBlock Grid.Column="1" Text="{Binding About, Mode=OneTime}" Foreground="#A6ADC8" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                      </Grid>
-                    </CheckBox>
-                  </DockPanel>
+                  <RadioButton Style="{StaticResource BoxOption}" Margin="0,0,0,6" Padding="14,9" HorizontalContentAlignment="Stretch"
+                               GroupName="Method" IsChecked="{Binding First, Mode=OneTime}" AutomationProperties.Name="{Binding Label}" Checked="Method_Checked">
+                    <!-- the names share one width, so every description starts at the same place -->
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="Method"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding Label, Mode=OneTime}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                      <TextBlock Grid.Column="1" Text="{Binding About, Mode=OneTime}" FontWeight="Normal" Opacity="0.75" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </Grid>
+                  </RadioButton>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Style="{StaticResource Note}" Text="The first ticked one is used first. Use the arrows to change the order."/>
           </StackPanel>
+        </Grid>
+
+        <Grid x:Name="AlsoRow" Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Label}" Text="Also offer"/>
+          <StackPanel Grid.Column="1">
+            <TextBox x:Name="AlsoBox" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Also offer"/>
+            <TextBlock Style="{StaticResource Note}" Text="Double-clicking the app in the list then asks which way to use."/>
+          </StackPanel>
+          <Button x:Name="AlsoButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Choose..." AutomationProperties.Name="Choose what else to offer" Click="Also_Click"/>
         </Grid>
 
         <Grid x:Name="GraceRow" Style="{StaticResource Row}">

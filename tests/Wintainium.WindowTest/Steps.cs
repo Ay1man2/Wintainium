@@ -265,8 +265,15 @@ internal static class Steps
         AppWindow.PickRow(which, SampleData.WindowsFile);
         app.Press(which, "Confirm");
         app.WaitFor("the picked file to show", () => app.ValueOf(edit, "FileBox") == SampleData.WindowsFile);
-        AppWindow.Tick(edit, "download");
-        app.Press(edit, "Move download up");
+        app.Press(edit, "Choose what else to offer");
+        AutomationElement also = app.Dialog("Which other ways should be offered?");
+        AppWindow.Tick(also, "download");
+        app.Shot("also-offer");
+        app.Press(also, "Confirm");
+        app.WaitFor("the other ways to show", () => app.ValueOf(edit, "AlsoBox") == "release page, download");
+        app.Pick(edit, "release page");
+        app.WaitFor("the first way to move behind", () => app.ValueOf(edit, "AlsoBox") == "zip install, download");
+        app.Pick(edit, "zip install");
         app.Shot("changed");
         app.Answer(edit, "Save");
         app.WaitForApps([renamed, .. SampleData.InListOrder.Skip(1)]);
