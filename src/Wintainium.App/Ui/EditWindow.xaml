@@ -108,7 +108,7 @@
                     <Grid>
                       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="Method"/><ColumnDefinition/></Grid.ColumnDefinitions>
                       <TextBlock Text="{Binding Label, Mode=OneTime}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                      <TextBlock Grid.Column="1" Text="{Binding About, Mode=OneTime}" FontWeight="Normal" Opacity="0.75" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding About, Mode=OneTime}" FontWeight="Normal" Opacity="0.85" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </Grid>
                   </RadioButton>
                 </DataTemplate>

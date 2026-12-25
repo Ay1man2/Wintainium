@@ -245,7 +245,9 @@ public partial class EditWindow : BoxWindow
     {
         List<MethodChoice> others = [.. methods.Where(m => m.Method != form.Methods[0])];
         int[] ticked = [.. Enumerable.Range(0, others.Count).Where(i => form.Methods.Contains(others[i].Method))];
-        if (TickDialog.Ask(this, "", "Which other ways should be offered?", [.. others.Select(m => m.Label)], ticked) is IReadOnlyList<int> picks)
+        IReadOnlyList<int>? picks = TickDialog.Ask(this, "", "Which other ways should be offered?", [.. others.Select(m => m.Label)], ticked);
+        DoubleClickGuard.ButtonPressed(); // its second click must not pick a row behind it
+        if (picks is not null)
         {
             offered = EditApp.Offer(form.Methods, [.. picks.Select(i => others[i].Method)]);
             form = form with { Methods = offered };
