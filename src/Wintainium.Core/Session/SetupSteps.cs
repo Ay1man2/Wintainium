@@ -17,7 +17,7 @@ public static class SetupSteps
     {
         if (!saved)
         {
-            return "No token saved. You can skip this with Next and add one later with Setup.";
+            return "No token saved. You can skip this with Next and add one later with More > Setup.";
         }
 
         string until = expires is DateTime e ? "expires " + e.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "no expiry date recorded";
@@ -42,7 +42,7 @@ public static class SetupSteps
     /// <summary>N-05: the line under Scan this PC once the scan window closed.</summary>
     public static string ScanResult(int added) => added > 0
         ? $"Added {added} app{(added != 1 ? "s" : "")} to your list. Click Next."
-        : "Nothing added. You can scan again any time with the Scan button.";
+        : "Nothing added. You can scan again any time with More > Scan.";
 
     /// <summary>
     /// N-07: saves the folders (empty boxes keep the current ones) and setupDone, and logs it.

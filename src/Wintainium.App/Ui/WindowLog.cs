@@ -31,6 +31,9 @@ public sealed class WindowLog : ILog
 
     public ObservableCollection<LogLine> Lines { get; } = [];
 
+    /// <summary>A line was added; raised on the window's thread.</summary>
+    public event Action<LogLine, LogColor>? Written;
+
     public void Write(string text, LogColor color = LogColor.Default)
     {
         text ??= "";
@@ -42,9 +45,11 @@ public sealed class WindowLog : ILog
         OnUi(() =>
         {
             string line = text.TrimEnd();
-            Lines.Add(new LogLine(line, Palette.For(color)));
+            var added = new LogLine(line, Palette.For(color));
+            Lines.Add(added);
             promptContext.Add(line);
             scroll.ScrollToEnd();
+            Written?.Invoke(added, color);
         });
     }
 

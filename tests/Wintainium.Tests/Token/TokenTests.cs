@@ -183,7 +183,7 @@ public class TokenTests
         var log = new MemoryLog();
         var store = new TokenStore(path, new FakeProtector(), () => null);
         Assert.Null(store.ReadSaved(log));
-        Assert.Contains("Click Setup to save the token again", log.AllText, StringComparison.Ordinal);
+        Assert.Contains("Click More > Setup to save the token again", log.AllText, StringComparison.Ordinal);
     }
 
     [Fact]

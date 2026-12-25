@@ -17,7 +17,7 @@ using Wintainium.Core.Token;
 
 namespace Wintainium.App;
 
-/// <summary>The main window: toolbar, app grid, log pane and status bar (Show-Gui of v0.3.0).</summary>
+/// <summary>The main window: toolbar, app grid, a log pane that folds away and status bar (Show-Gui of v0.3.0).</summary>
 public partial class MainWindow : Window
 {
     private readonly string dataFolder;
@@ -27,6 +27,8 @@ public partial class MainWindow : Window
     private readonly WindowPrompts prompts;
     private readonly UiShell shell;
     private readonly DefenderThreatInfo threats = new();
+    private readonly MenuOpener rowMenu;
+    private readonly MenuOpener moreMenu;
     private Button[] buttons = [];
     private AppSession? session;
     private bool busy;
@@ -45,9 +47,12 @@ public partial class MainWindow : Window
         this.setupFirst = setupFirst;
         log = new WindowLog(Dispatcher, LogScroll, StatusText);
         Log.ItemsSource = log.Lines;
+        log.Written += Log_Written;
         prompts = new WindowPrompts(this, log);
         shell = new UiShell(new WindowsShell(), Dispatcher);
-        buttons = [BtnUpdate, BtnAll, BtnNotes, BtnLaunch, BtnPage, BtnFolder, BtnAdd, BtnGet, BtnRefresh, BtnForce, BtnSetup, BtnScan];
+        rowMenu = new MenuOpener(RowMenu);
+        moreMenu = new MenuOpener(MoreMenu);
+        buttons = [BtnAll, BtnAdd, BtnGet, BtnRefresh, BtnMore];
         PreviewKeyDown += Window_PreviewKeyDown;
         ContentRendered += Window_ContentRendered;
         Closing += Window_Closing;
@@ -88,6 +93,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        LastLine.Text = "";
+        ShowLastLine();
         try
         {
             action(r);
@@ -175,7 +182,39 @@ public partial class MainWindow : Window
         RowMenu.IsEnabled = !on;
 
         log.SetStatus(on ? label : "Ready");
+        if (on)
+        {
+            LastLine.Text = ""; // it belongs to the action before
+        }
+
+        ShowLastLine();
     }
+
+    /// <summary>The log opens by itself when something goes wrong.</summary>
+    private void Log_Written(LogLine line, LogColor color)
+    {
+        LastLine.Text = line.Text.Trim();
+        LastLine.Foreground = line.Brush;
+        if (color == LogColor.Red)
+        {
+            BtnLog.IsChecked = true;
+        }
+
+        ShowLastLine();
+    }
+
+    /// <summary>Only with the log folded away, and not next to the progress of a running action.</summary>
+    private void ShowLastLine() =>
+        LastLine.Visibility = busy || BtnLog.IsChecked == true || LastLine.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+    private void BtnLog_Changed(object sender, RoutedEventArgs e)
+    {
+        LogPane.Visibility = BtnLog.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        LogScroll.ScrollToEnd();
+        ShowLastLine();
+    }
+
+    private void LastLine_Click(object sender, MouseButtonEventArgs e) => BtnLog.IsChecked = true;
 
     /// <summary>
     /// Update-Grid: shows the saved answers at once, then looks everything up and changes the rows
@@ -393,9 +432,7 @@ public partial class MainWindow : Window
         });
     }
 
-    private void ShowNotes() => Quick(r => new NotesWindow(this, RowViews.Notes(r), shell, log).ShowDialog());
-
-    private async void BtnUpdate_Click(object sender, RoutedEventArgs e) => await UpdateSelectedAsync();
+    private async void MenuUpdate_Click(object sender, RoutedEventArgs e) => await UpdateSelectedAsync();
 
     private async void BtnAll_Click(object sender, RoutedEventArgs e)
     {
@@ -407,13 +444,9 @@ public partial class MainWindow : Window
         });
     }
 
-    private void BtnNotes_Click(object sender, RoutedEventArgs e) => ShowNotes();
+    private void MenuNotes_Click(object sender, RoutedEventArgs e) => Quick(r => new NotesWindow(this, RowViews.Notes(r), shell, log).ShowDialog());
 
-    private void BtnLaunch_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.Launch(r, shell, log));
-
-    private void BtnPage_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenPage(r, shell, log));
-
-    private void BtnFolder_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenFolder(r, shell, log));
+    private void MenuLaunch_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.Launch(r, shell, log));
 
     private async void BtnAdd_Click(object sender, RoutedEventArgs e) =>
         await RunBusyAsync("Adding an app...", async () =>
@@ -433,8 +466,10 @@ public partial class MainWindow : Window
             }
         });
 
+    private void BtnMore_Click(object sender, RoutedEventArgs e) => moreMenu.Open(BtnMore);
+
     // M-14: a refresh after Setup; after Scan only when something was added
-    private async void BtnScan_Click(object sender, RoutedEventArgs e)
+    private async void MenuScan_Click(object sender, RoutedEventArgs e)
     {
         if (busy || session is null)
         {
@@ -447,7 +482,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void BtnSetup_Click(object sender, RoutedEventArgs e)
+    private async void MenuSetup_Click(object sender, RoutedEventArgs e)
     {
         if (busy || session is null)
         {
@@ -476,7 +511,7 @@ public partial class MainWindow : Window
     private async void BtnRefresh_Click(object sender, RoutedEventArgs e) =>
         await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
 
-    private async void BtnForce_Click(object sender, RoutedEventArgs e) =>
+    private async void MenuForce_Click(object sender, RoutedEventArgs e) =>
         await RunBusyAsync("Re-checking every release source...", () => RefreshGridAsync(force: true));
 
     private void Filter_Changed(object sender, RoutedEventArgs e)
@@ -515,6 +550,18 @@ public partial class MainWindow : Window
         }
 
         return d as T;
+    }
+
+    /// <summary>The button at the end of a row: opens the right-click menu below it.</summary>
+    private void RowMore_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || sender is not Button { DataContext: AppRow r } button)
+        {
+            return;
+        }
+
+        Grid.SelectedItem = r;
+        rowMenu.Open(button);
     }
 
     private async void RowMenu_Opened(object sender, RoutedEventArgs e)
@@ -656,9 +703,9 @@ public partial class MainWindow : Window
         });
     }
 
-    private void MenuPage_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenPage(r, shell, log, quietWhenMissing: true));
+    private void MenuPage_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenPage(r, shell, log));
 
-    private void MenuFolder_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenFolder(r, shell, log, quietWhenMissing: true));
+    private void MenuFolder_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenFolder(r, shell, log));
 
     private async void MenuRemove_Click(object sender, RoutedEventArgs e) => await RemoveSelectedAsync();
 

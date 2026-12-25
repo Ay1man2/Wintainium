@@ -10,7 +10,7 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
-      <RowDefinition Height="170"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
@@ -26,60 +26,48 @@
       </StackPanel>
     </StackPanel>
 
+    <!-- What concerns one app is in its row and in the right-click menu. -->
     <WrapPanel Grid.Row="1" Margin="20,8,20,4">
-      <Button x:Name="BtnUpdate" Style="{StaticResource Primary}" Click="BtnUpdate_Click">
-        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE896;"/><TextBlock Text="Update selected"/></StackPanel>
-      </Button>
-      <Button x:Name="BtnAll" Style="{StaticResource Btn}" Click="BtnAll_Click">
+      <Button x:Name="BtnAll" Style="{StaticResource Primary}" Click="BtnAll_Click" AutomationProperties.Name="Update all">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE895;"/><TextBlock Text="Update all"/></StackPanel>
       </Button>
-      <Button x:Name="BtnNotes" Style="{StaticResource Btn}" Click="BtnNotes_Click">
-        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8A5;"/><TextBlock Text="What's new"/></StackPanel>
-      </Button>
-      <Button x:Name="BtnLaunch" Style="{StaticResource Btn}" Click="BtnLaunch_Click">
-        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE768;"/><TextBlock Text="Launch"/></StackPanel>
-      </Button>
-      <Button x:Name="BtnPage" Style="{StaticResource Btn}" Click="BtnPage_Click">
-        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;"/><TextBlock Text="Release page"/></StackPanel>
-      </Button>
-      <Button x:Name="BtnFolder" Style="{StaticResource Btn}" Click="BtnFolder_Click">
-        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE838;"/><TextBlock Text="Open folder"/></StackPanel>
-      </Button>
-      <Button x:Name="BtnAdd" Style="{StaticResource Btn}" Click="BtnAdd_Click">
+      <Button x:Name="BtnAdd" Style="{StaticResource Btn}" Click="BtnAdd_Click" AutomationProperties.Name="Add app"
+              ToolTip="Add an app from its link">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/><TextBlock Text="Add app"/></StackPanel>
       </Button>
-      <Button x:Name="BtnGet" Style="{StaticResource Btn}" Click="BtnGet_Click"
+      <Button x:Name="BtnGet" Style="{StaticResource Btn}" Click="BtnGet_Click" AutomationProperties.Name="Get apps"
               ToolTip="Pick from a list of known apps and install them">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE719;"/><TextBlock Text="Get apps"/></StackPanel>
       </Button>
-      <Button x:Name="BtnRefresh" Style="{StaticResource Btn}" Click="BtnRefresh_Click">
+      <Button x:Name="BtnRefresh" Style="{StaticResource Btn}" Click="BtnRefresh_Click" AutomationProperties.Name="Refresh"
+              ToolTip="Look for new releases (F5)">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;"/><TextBlock Text="Refresh"/></StackPanel>
       </Button>
-      <Button x:Name="BtnForce" Style="{StaticResource Btn}" Click="BtnForce_Click"
-              ToolTip="Ignore the 60-minute cache and ask every release source again">
-        <TextBlock Text="Re-check all"/>
-      </Button>
-      <Button x:Name="BtnScan" Style="{StaticResource Btn}" Click="BtnScan_Click"
-              ToolTip="Find apps already installed on this PC and add them">
-        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE721;"/><TextBlock Text="Scan"/></StackPanel>
-      </Button>
-      <Button x:Name="BtnSetup" Style="{StaticResource Btn}" Click="BtnSetup_Click"
-              ToolTip="Folders, GitHub token and shortcuts">
-        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE713;"/><TextBlock Text="Setup"/></StackPanel>
+      <Button x:Name="BtnMore" Style="{StaticResource Btn}" Click="BtnMore_Click" AutomationProperties.Name="More"
+              ToolTip="Scan, Re-check all and Setup">
+        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE712;"/><TextBlock Text="More"/></StackPanel>
+        <Button.ContextMenu>
+          <ContextMenu x:Name="MoreMenu">
+            <MenuItem Header="Scan" Click="MenuScan_Click" ToolTip="Find apps already installed on this PC and add them"/>
+            <MenuItem Header="Re-check all" Click="MenuForce_Click" ToolTip="Ignore the 60-minute cache and ask every release source again"/>
+            <Separator/>
+            <MenuItem Header="Setup" Click="MenuSetup_Click" ToolTip="Folders, GitHub token, font and shortcuts"/>
+          </ContextMenu>
+        </Button.ContextMenu>
       </Button>
     </WrapPanel>
 
-    <DockPanel Grid.Row="2" Margin="20,0,20,8" LastChildFill="False">
-      <Grid DockPanel.Dock="Left" Width="300">
-        <TextBox x:Name="Search" Background="#313244" Foreground="#CDD6F4" BorderBrush="#45475A"
+    <DockPanel Grid.Row="2" Margin="20,0,20,8">
+      <Grid DockPanel.Dock="Left" Width="240">
+        <TextBox x:Name="Search" Background="#313244" Foreground="#CDD6F4" BorderBrush="#45475A" AutomationProperties.Name="Search apps"
                  Padding="8,5" CaretBrush="#CDD6F4" VerticalContentAlignment="Center" TextChanged="Filter_Changed"/>
         <TextBlock x:Name="SearchHint" Text="Search apps..." Foreground="#6C7086" Margin="11,0,0,0"
                    VerticalAlignment="Center" IsHitTestVisible="False"/>
       </Grid>
-      <CheckBox x:Name="OnlyUpdates" DockPanel.Dock="Left" Content="Only show updates" Foreground="#CDD6F4"
-                VerticalAlignment="Center" Margin="16,0,0,0" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-      <TextBlock DockPanel.Dock="Right" Foreground="#6C7086" VerticalAlignment="Center"
-                 Text="Double-click to update  -  right-click for more  -  Del to remove  -  F5 to refresh"/>
+      <CheckBox x:Name="OnlyUpdates" DockPanel.Dock="Left" Style="{StaticResource BoxTick}" Content="Only show updates"
+                Padding="10,4" Margin="8,0,16,0" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+      <TextBlock Foreground="#6C7086" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                 Text="Double-click to update  -  right-click for more"/>
     </DockPanel>
 
     <DataGrid x:Name="Grid" Grid.Row="3" Margin="20,0,20,10" AutoGenerateColumns="False" IsReadOnly="True"
@@ -122,11 +110,11 @@
       </DataGrid.CellStyle>
       <DataGrid.ContextMenu>
         <ContextMenu x:Name="RowMenu" Opened="RowMenu_Opened">
-          <MenuItem Header="Update" Click="BtnUpdate_Click"/>
+          <MenuItem Header="Update" Click="MenuUpdate_Click" InputGestureText="Double-click"/>
           <MenuItem x:Name="SkipItem" Header="Skip this version" Click="MenuSkip_Click" ToolTipService.ShowOnDisabled="True"/>
           <MenuItem x:Name="UndoItem" Header="Undo last update..." Click="MenuUndo_Click" ToolTipService.ShowOnDisabled="True"/>
-          <MenuItem Header="What's new" Click="BtnNotes_Click"/>
-          <MenuItem Header="Launch" Click="BtnLaunch_Click"/>
+          <MenuItem Header="What's new" Click="MenuNotes_Click"/>
+          <MenuItem Header="Launch" Click="MenuLaunch_Click"/>
           <Separator/>
           <MenuItem Header="Open release page" Click="MenuPage_Click"/>
           <MenuItem Header="Open folder" Click="MenuFolder_Click"/>
@@ -137,7 +125,7 @@
           <MenuItem x:Name="ZipItem" Header="Switch to zip install..." Click="MenuZip_Click"
                     ToolTipService.ShowOnDisabled="True"/>
           <Separator/>
-          <MenuItem Header="Remove from list..." Click="MenuRemove_Click"/>
+          <MenuItem Header="Remove from list..." Click="MenuRemove_Click" InputGestureText="Del"/>
           <Separator x:Name="GoldSep"/>
           <MenuItem x:Name="GoldItem" Header="Show Wintainium in gold" IsCheckable="True" Click="GoldItem_Click"/>
         </ContextMenu>
@@ -166,7 +154,7 @@
                   <TextBlock x:Name="pt" Text="{Binding StatusText}" FontSize="12" Foreground="#A6ADC8"/>
                 </Border>
                 <Button x:Name="go" Style="{StaticResource PillButton}" Visibility="Collapsed"
-                        IsEnabled="{Binding IsEnabled, ElementName=BtnUpdate}"
+                        IsEnabled="{Binding IsEnabled, ElementName=BtnAll}"
                         AutomationProperties.Name="{Binding App, StringFormat='Update {0}'}"
                         PreviewMouseLeftButtonDown="RowUpdate_PreviewMouseLeftButtonDown" Click="RowUpdate_Click">
                   <Button.ToolTip>
@@ -225,10 +213,21 @@
         </DataGridTextColumn>
         <DataGridTextColumn Header="Released" Binding="{Binding Released}" Width="100"/>
         <DataGridTextColumn Header="Update via" Binding="{Binding Via}" Width="110"/>
+        <!-- the right-click menu for those who don't right-click -->
+        <DataGridTemplateColumn Width="48" CanUserResize="False" CanUserReorder="False">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Button Style="{StaticResource RowMenuButton}" IsEnabled="{Binding IsEnabled, ElementName=BtnAll}"
+                      AutomationProperties.Name="{Binding App, StringFormat='More for {0}'}" ToolTip="What you can do with this app"
+                      Click="RowMore_Click"/>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
       </DataGrid.Columns>
     </DataGrid>
 
-    <Border Grid.Row="4" Margin="20,0,20,12" Background="#181825" CornerRadius="8" Padding="10,6">
+    <!-- Folded away until the Log button is pressed or something goes wrong. -->
+    <Border x:Name="LogPane" Grid.Row="4" Height="158" Margin="20,0,20,12" Background="#181825" CornerRadius="8" Padding="10,6" Visibility="Collapsed">
       <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <ItemsControl x:Name="Log">
           <ItemsControl.ItemTemplate>
@@ -249,7 +248,12 @@
                 ToolTipService.ShowOnDisabled="True"/>
         <ProgressBar x:Name="UpdateProgress" DockPanel.Dock="Right" Width="260" Height="8" Margin="12,0,0,0" Maximum="1"
                      VerticalAlignment="Center" Background="#313244" Foreground="#CBA6F7" BorderThickness="0" Visibility="Collapsed"/>
-        <TextBlock x:Name="StatusText" Foreground="#A6ADC8" Text="Ready" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <ToggleButton x:Name="BtnLog" DockPanel.Dock="Left" Style="{StaticResource FoldButton}" Content="Log" Margin="-10,0,12,0"
+                      VerticalAlignment="Center" ToolTip="Show or hide what Wintainium did" Checked="BtnLog_Changed" Unchecked="BtnLog_Changed"/>
+        <TextBlock x:Name="StatusText" DockPanel.Dock="Left" Foreground="#A6ADC8" Text="Ready" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <!-- the newest log line, so a folded log hides no answer -->
+        <TextBlock x:Name="LastLine" Margin="16,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Cursor="Hand"
+                   Visibility="Collapsed" MouseLeftButtonUp="LastLine_Click"/>
       </DockPanel>
     </Border>
   </Grid>

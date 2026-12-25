@@ -24,6 +24,7 @@ internal static class Steps
         ("skip a version", SkipVersion),
         ("font choice", FontChoice),
         ("edit app", EditApp),
+        ("menus and log", MenusAndLog),
         ("close", Close),
     ];
 
@@ -40,6 +41,9 @@ internal static class Steps
         Row(app, SampleData.Manual, "check manually");
         Contains(app.TextOf("Summary"), "1 update available  -  1 needs attention  -  5 apps");
         True(System.Text.RegularExpressions.Regex.IsMatch(app.TextOf("VersionText"), @"^v\d+\.\d+\.\d+$"), $"no version under the title: \"{app.TextOf("VersionText")}\"");
+        True(!app.Has("LogScroll"), "the log should start folded away");
+        app.Toggle("BtnLog"); // the other steps read it
+        app.WaitFor("the log to open", () => app.Has("LogScroll"));
     }
 
     private static void SearchAndFilter(AppWindow app, SampleData data)
@@ -59,8 +63,7 @@ internal static class Steps
 
     private static void UpdateQuestions(AppWindow app, SampleData data)
     {
-        app.Select(SampleData.UpToDate);
-        app.Click("BtnUpdate");
+        app.PickFromMenu(SampleData.UpToDate, "Update");
         AutomationElement anyway = app.Dialog($"{SampleData.UpToDate} is up to date. Run its update anyway?");
         app.Shot("anyway");
         app.Answer(anyway, "No");
@@ -109,7 +112,7 @@ internal static class Steps
     /// <summary>Only the outdated app has the button; it skips the method question, and a double-click starts once.</summary>
     private static void RowUpdateButton(AppWindow app, SampleData data)
     {
-        IReadOnlyList<string> buttons = app.RowButtons();
+        IReadOnlyList<string> buttons = [.. app.RowButtons().Where(b => b.StartsWith("Update ", StringComparison.Ordinal))];
         True(buttons.SequenceEqual([$"Update {SampleData.Updatable}"]), $"the list has these buttons: {string.Join(" | ", buttons)}");
         app.Select(SampleData.UpToDate);
         app.DoubleClickRowButton($"Update {SampleData.Updatable}");
@@ -149,8 +152,7 @@ internal static class Steps
     /// <summary>Files that fit equally well: none is suggested, and Confirm waits for a pick.</summary>
     private static void FilesAlike(AppWindow app, SampleData data)
     {
-        app.Select(SampleData.UpToDate);
-        app.Click("BtnUpdate");
+        app.PickFromMenu(SampleData.UpToDate, "Update");
         app.Press(app.Dialog($"{SampleData.UpToDate} is up to date. Run its update anyway?"), "Yes");
         AutomationElement which = app.Dialog("Which file?");
         app.Shot();
@@ -167,8 +169,7 @@ internal static class Steps
 
     private static void WhatsNew(AppWindow app, SampleData data)
     {
-        app.Select(SampleData.Updatable);
-        app.Click("BtnNotes");
+        app.PickFromMenu(SampleData.Updatable, "What's new");
         app.Dialog("you have v1.0.0");
         app.Shot();
         Native.PressEscape();
@@ -282,7 +283,7 @@ internal static class Steps
     /// <summary>Setup's first step: a click on a font saves it, without Finish.</summary>
     private static void FontChoice(AppWindow app, SampleData data)
     {
-        app.Click("BtnSetup");
+        AppWindow.Press(app.MoreMenu()["Setup"]);
         AutomationElement setup = app.Dialog("Welcome to Wintainium");
         True(app.IsPicked(setup, "Montserrat"), "Montserrat should be picked at first");
         app.Pick(setup, "Segoe UI");
@@ -359,6 +360,35 @@ internal static class Steps
     {
         AppWindow.Press(app.RightClick(name)["Edit..."]);
         return app.Dialog($"Edit {name}");
+    }
+
+    /// <summary>The menus of a row's button and of the toolbar, and a log that opens by itself on an error.</summary>
+    private static void MenusAndLog(AppWindow app, SampleData data)
+    {
+        app.Toggle("BtnLog");
+        app.WaitFor("the log to fold away", () => !app.Has("LogScroll"));
+        app.Shot("folded");
+
+        IReadOnlyDictionary<string, AutomationElement> more = app.MoreMenu();
+        app.Shot("more");
+        True(more.Keys.SequenceEqual(["Scan", "Re-check all", "Setup"]), $"More has: {string.Join(", ", more.Keys)}");
+        Native.PressEscape();
+        app.WaitForNoMenu();
+
+        app.Select(SampleData.Updatable);
+        IReadOnlyDictionary<string, AutomationElement> row = app.RowMenu(SampleData.Missing);
+        app.Shot("row-button");
+        True(app.IsSelected(SampleData.Missing), "the button did not select its row");
+        AppWindow.Press(row["Launch"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the log to open by itself", () => app.Has("LogScroll"));
+        True(app.Log.Any(l => l.Contains("Not found:", StringComparison.Ordinal)), "the log doesn't say what is missing");
+        app.Shot("opened");
+
+        app.Toggle("BtnLog");
+        app.WaitFor("the newest log line to show below the list", () => app.Has("LastLine") && app.TextOf("LastLine").StartsWith("Not found:", StringComparison.Ordinal));
+        app.Toggle("BtnLog");
+        app.WaitFor("the log to open again", () => app.Has("LogScroll"));
     }
 
     private static void Close(AppWindow app, SampleData data)

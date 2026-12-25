@@ -579,8 +579,8 @@ public sealed class AddAppTests : IDisposable
     [InlineData("o/tool", false, 404, "", "there is no release at that link (404). If the project only has pre-releases, choose Edit and tick pre-releases.")]
     [InlineData("o/tool", true, 404, "", "there is no release at that link (404).")]
     [InlineData("https://codeberg.org/o/tool", false, 404, "", "there is no release at that link (404).")]
-    [InlineData("o/tool", false, 403, "rate limit", "GitHub's hourly lookup limit was reached. It resets within the hour. Click Setup to add a free GitHub token (5,000 lookups an hour).")]
-    [InlineData("o/tool", false, 401, "Bad credentials", "GitHub rejected the saved token (expired or deleted). Click Setup to save a new one.")]
+    [InlineData("o/tool", false, 403, "rate limit", "GitHub's hourly lookup limit was reached. It resets within the hour. Click More > Setup to add a free GitHub token (5,000 lookups an hour).")]
+    [InlineData("o/tool", false, 401, "Bad credentials", "GitHub rejected the saved token (expired or deleted). Click More > Setup to save a new one.")]
     public async Task A_failed_lookup_says_what_to_do(string link, bool prerelease, int code, string body, string why)
     {
         AddApp flow = Failing(new LookupException("raw text", (HttpStatusCode)code, body, unreachable: false));

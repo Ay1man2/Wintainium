@@ -13,7 +13,7 @@ public sealed record NotesView(string Title, string Subtitle, string Body, strin
 /// <summary>Texts and filters the window shows for rows, kept here so they are tested without a window.</summary>
 public static partial class RowViews
 {
-    public const string NoNotesCached = "No release notes were published, or they are not cached yet (use Re-check all).";
+    public const string NoNotesCached = "No release notes were published, or they are not cached yet (use More > Re-check all).";
     public const string NoReleaseInfo = "No release information for this app.";
 
     /// <summary>M-04 / M-05: search by name (case-insensitive) and "Only show updates".</summary>

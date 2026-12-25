@@ -7,8 +7,8 @@ namespace Wintainium.Core.Status;
 /// <summary>Explains failed or fallback lookups in the log pane (Show-LookupNotes).</summary>
 public static class LookupNotes
 {
-    public const string TokenHint = "Click Setup to save a new one.";
-    public const string LimitHint = "Click Setup to add a free GitHub token (5,000 lookups an hour).";
+    public const string TokenHint = "Click More > Setup to save a new one.";
+    public const string LimitHint = "Click More > Setup to add a free GitHub token (5,000 lookups an hour).";
 
     public static void Write(IReadOnlyList<AppRow> rows, ILog log, DateTime? tokenExpires, DateTime now)
     {

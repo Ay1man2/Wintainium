@@ -4,9 +4,10 @@
              ShutdownMode="OnMainWindowClose">
   <Application.Resources>
     <ResourceDictionary>
-    <!-- the font, and the question boxes' shared look -->
+    <!-- the font, the question boxes' shared look, and menus, tooltips and scroll bars -->
     <ResourceDictionary.MergedDictionaries>
       <ResourceDictionary Source="Ui/Font.xaml"/>
+      <ResourceDictionary Source="Ui/Menus.xaml"/>
       <ResourceDictionary Source="Ui/Boxes.xaml"/>
     </ResourceDictionary.MergedDictionaries>
     <!-- Styles and palette as in v0.3.0 (M-15). -->
@@ -17,7 +18,7 @@
       <Setter Property="Padding" Value="12,7"/>
       <Setter Property="Margin" Value="0,0,8,8"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource BoxFocus}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
@@ -65,6 +66,59 @@
         <Trigger Property="IsPressed" Value="True">
           <Setter Property="Background" Value="#B48EE6"/>
         </Trigger>
+      </Style.Triggers>
+    </Style>
+    <!-- The three dots at the end of a row. They look the same while they are switched off. -->
+    <Style TargetType="Button" x:Key="RowMenuButton">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#A6ADC8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+              <Path Fill="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Data="M 0,2 A 2,2 0 1 1 4,2 A 2,2 0 1 1 0,2 M 6,2 A 2,2 0 1 1 10,2 A 2,2 0 1 1 6,2 M 12,2 A 2,2 0 1 1 16,2 A 2,2 0 1 1 12,2"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Background" Value="#CBA6F7"/>
+          <Setter Property="Foreground" Value="#1E1E2E"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <!-- Folds a part of the window open (the arrow points down) or away (up). -->
+    <Style TargetType="ToggleButton" x:Key="FoldButton">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#CDD6F4"/>
+      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource BoxFocus}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+              <StackPanel Orientation="Horizontal">
+                <Path x:Name="arrow" Data="M 0,5 L 5,0 L 10,5" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6"
+                      VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="arrow" Property="Data" Value="M 0,0 L 5,5 L 10,0"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#313244"/></Trigger>
       </Style.Triggers>
     </Style>
     <!-- Toolbar icons: Segoe MDL2 Assets, the same glyph codes as v0.3.0. -->

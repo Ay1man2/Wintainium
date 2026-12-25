@@ -119,7 +119,7 @@
     </Setter>
   </Style>
 
-  <Style TargetType="TextBox" x:Key="BoxInput">
+  <Style TargetType="TextBox" x:Key="BoxInput" BasedOn="{StaticResource {x:Type TextBox}}">
     <Setter Property="Background" Value="#313244"/>
     <Setter Property="Foreground" Value="#CDD6F4"/>
     <Setter Property="BorderBrush" Value="#45475A"/>
@@ -210,13 +210,14 @@
   <Style TargetType="CheckBox" x:Key="BoxTick">
     <Setter Property="Background" Value="#313244"/>
     <Setter Property="Foreground" Value="#CDD6F4"/>
+    <Setter Property="Padding" Value="14,10"/>
     <Setter Property="Margin" Value="0,0,0,8"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="CheckBox">
-          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="14,10" BorderThickness="2" BorderBrush="Transparent">
+          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="2" BorderBrush="Transparent">
             <DockPanel>
               <Border x:Name="box" DockPanel.Dock="Left" Width="18" Height="18" CornerRadius="4" BorderThickness="1"
                       BorderBrush="#6C7086" Background="#1E1E2E" Margin="0,0,12,0" VerticalAlignment="Center">

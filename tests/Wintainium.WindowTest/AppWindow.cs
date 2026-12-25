@@ -45,7 +45,7 @@ internal sealed class AppWindow : IDisposable
 
     public TimeSpan SinceStart => sinceStart.Elapsed;
 
-    /// <summary>The log pane's lines.</summary>
+    /// <summary>The log pane's lines. Only while the log is open.</summary>
     public IReadOnlyList<string> Log => Texts(ById("LogScroll"));
 
     /// <summary>The app names in the list, top to bottom.</summary>
@@ -189,12 +189,31 @@ internal sealed class AppWindow : IDisposable
     public IReadOnlyDictionary<string, AutomationElement> RightClick(string appName)
     {
         Native.RightClick(NameOf(appName));
-        return Wait("the right-click menu", () =>
-        {
-            var items = OtherWindows(titled: false).SelectMany(w => All(w, ControlType.MenuItem)).ToDictionary(i => i.Current.Name);
-            return items.Count > 0 ? items : null;
-        });
+        return OpenMenu();
     }
+
+    /// <summary>Picks from an app's right-click menu, for items that a dialog or a change in the list follows.</summary>
+    public void PickFromMenu(string appName, string item) => Press(RightClick(appName)[item]);
+
+    /// <summary>Opens the menu of the button at the end of an app's row and returns its items by text.</summary>
+    public IReadOnlyDictionary<string, AutomationElement> RowMenu(string appName)
+    {
+        Press(RowButtonElements().First(b => b.Current.Name == $"More for {appName}"));
+        return OpenMenu();
+    }
+
+    /// <summary>Opens the toolbar's More menu and returns its items by text.</summary>
+    public IReadOnlyDictionary<string, AutomationElement> MoreMenu()
+    {
+        Click("BtnMore");
+        return OpenMenu();
+    }
+
+    private Dictionary<string, AutomationElement> OpenMenu() => Wait("the menu", () =>
+    {
+        var items = OtherWindows(titled: false).SelectMany(w => All(w, ControlType.MenuItem)).ToDictionary(i => i.Current.Name);
+        return items.Count > 0 ? items : null;
+    });
 
     public void WaitForNoMenu() => WaitFor("the menu to close", () => !OtherWindows(titled: false).Any(w => All(w, ControlType.MenuItem).Any()));
 
