@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Wintainium.Core.Install;
 
-/// <summary>Tells a setup program, which installs the app somewhere else, from a download that is the app itself (X-35).</summary>
+/// <summary>Tells a setup program, which installs the app somewhere else, from a download that is the app itself (X-36).</summary>
 public static partial class SetupFiles
 {
     /// <summary>The builder's marks sit in the program part at the start; the packed files behind it aren't read.</summary>

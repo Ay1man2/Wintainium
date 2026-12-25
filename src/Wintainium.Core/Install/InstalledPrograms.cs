@@ -17,7 +17,7 @@ public interface IInstalledPrograms
 /// <param name="Likely">The index of the one that is clearly the app, or null.</param>
 public sealed record FoundPrograms(IReadOnlyList<string> Programs, int? Likely);
 
-/// <summary>What the box needs that waits for a setup and then asks which program it installed (X-35).</summary>
+/// <summary>What the box needs that waits for a setup and then asks which program it installed (X-36).</summary>
 /// <param name="Ended">Completes when the setup closed. It may never do so, or too early when the setup goes on in another process.</param>
 /// <param name="Find">Looks for the installed program; slow enough to run off the window's thread.</param>
 /// <param name="Check">Why a program can't be the app, or null when it can.</param>

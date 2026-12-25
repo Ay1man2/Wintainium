@@ -555,7 +555,7 @@ public sealed partial class AddApp
     }
 
     /// <summary>
-    /// X-35: runs a setup file, waits for it, and asks which program it installed. The setup file is
+    /// X-36: runs a setup file, waits for it, and asks which program it installed. The setup file is
     /// never tracked itself. Once it was started nothing is taken away again: the setup did the installing.
     /// </summary>
     private bool RunSetup(AppEntry def, AddPlan plan, string file)

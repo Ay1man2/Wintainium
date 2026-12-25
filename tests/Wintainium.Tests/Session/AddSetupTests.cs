@@ -10,7 +10,7 @@ using Wintainium.Tests.Helpers;
 
 namespace Wintainium.Tests.Session;
 
-/// <summary>Add app with a file that is a setup program (X-35): it is run, and the entry points at what it installed.</summary>
+/// <summary>Add app with a file that is a setup program (X-36): it is run, and the entry points at what it installed.</summary>
 public sealed class AddSetupTests : IDisposable
 {
     private const string Base = "https://dl.example/rel/";

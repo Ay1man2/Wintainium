@@ -4,7 +4,7 @@ using Wintainium.Core.Install;
 
 namespace Wintainium.Core.Session;
 
-/// <summary>Finds the program a setup installed, from what Windows lists before and after it ran (X-35).</summary>
+/// <summary>Finds the program a setup installed, from what Windows lists before and after it ran (X-36).</summary>
 public static partial class InstalledFinder
 {
     /// <summary>

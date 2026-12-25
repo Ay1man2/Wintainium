@@ -87,7 +87,7 @@ public sealed class AddPlan
     /// <summary>Only an .exe can be either: an .msi always installs, and an archive never does.</summary>
     public bool CanBeEither => Path.GetExtension(File?.Name ?? "").Equals(".exe", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The file is run as a setup, which picks its own folder, instead of being put in <see cref="Folder"/> (X-35).</summary>
+    /// <summary>The file is run as a setup, which picks its own folder, instead of being put in <see cref="Folder"/> (X-36).</summary>
     public bool IsSetup => (CanBeEither ? RunSetup : null) ?? SetupFiles.ByName(File?.Name) ?? false;
 
     /// <summary>Ask which program is the main one even when it seems clear.</summary>

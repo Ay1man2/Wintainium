@@ -8,7 +8,7 @@ namespace Wintainium.App.Ui;
 
 /// <summary>
 /// Waits while an app's own setup is open, then shows the programs it installed, so the person can check
-/// that the entry points at the right one (X-35). Cancel, Esc, X and Alt+F4 cancel.
+/// that the entry points at the right one (X-36). Cancel, Esc, X and Alt+F4 cancel.
 /// </summary>
 public partial class InstalledDialog : BoxWindow
 {
