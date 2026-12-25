@@ -50,7 +50,7 @@ public partial class TickDialog : BoxWindow
     private void ShowCount()
     {
         ConfirmButton.IsEnabled = !needsOne || boxes.Any(b => b.IsChecked == true);
-        AllButton.Content = boxes.All(b => b.IsChecked == true) ? "Untick all" : "Tick all";
+        AllButton.Content = boxes.All(b => b.IsChecked == true) ? "Deselect all" : "Select all";
     }
 
     private void All_Click(object sender, RoutedEventArgs e)

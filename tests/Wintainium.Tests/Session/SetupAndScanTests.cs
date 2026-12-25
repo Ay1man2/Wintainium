@@ -110,8 +110,8 @@ public sealed class SetupAndScanTests : IDisposable
         Assert.Equal((ScanPicker.NothingNew, true), ScanPicker.Summary([]));
         Assert.Equal(("Found 1 app.", false), ScanPicker.Summary([new ScanPick(Cand("A", "a.exe"))]));
         var two = new[] { new ScanPick(Cand("A", "", CandidateKind.Download)), new ScanPick(Cand("B", "", CandidateKind.Download)) };
-        Assert.Equal("Found 2 apps. 2 were downloaded but not found installed: use Locate .exe to point at them, leave them unticked, or click Don't show again.", ScanPicker.Summary(two).Text);
-        Assert.Contains("1 was downloaded but not found installed: use Locate .exe to point at it, leave it unticked", ScanPicker.Summary([two[0]]).Text, StringComparison.Ordinal);
+        Assert.Equal("Found 2 apps. 2 were downloaded but not found installed: use Locate .exe to point at them, leave them unselected, or click Don't show again.", ScanPicker.Summary(two).Text);
+        Assert.Contains("1 was downloaded but not found installed: use Locate .exe to point at it, leave it unselected", ScanPicker.Summary([two[0]]).Text, StringComparison.Ordinal);
         Assert.Equal("Add selected", ScanPicker.AddLabel(0));
         Assert.Equal("Add selected (2)", ScanPicker.AddLabel(2));
         Assert.Equal("Downloaded x.zip", ScanPicker.LocateNote("Downloaded x.zip; click Locate to pick the installed .exe"));

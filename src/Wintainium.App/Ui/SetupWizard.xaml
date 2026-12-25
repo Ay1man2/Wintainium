@@ -103,7 +103,7 @@
           <Border Background="#26352B" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
             <TextBlock Style="{StaticResource Body}" Margin="0" Foreground="#A6E3A1" Text="The token has no permissions at all: it can't see your private repositories or change anything on your account. It only tells GitHub who is asking, so you get the higher limit. It is stored encrypted for your Windows account only and never leaves this PC except to talk to GitHub."/>
           </Border>
-          <TextBlock Style="{StaticResource Body}" Text="1.  Click Open GitHub and sign in if asked. The page opens with every box unticked: leave them all unticked."/>
+          <TextBlock Style="{StaticResource Body}" Text="1.  Click Open GitHub and sign in if asked. The page opens with no boxes selected: leave it that way."/>
           <TextBlock Style="{StaticResource Body}" Text="2.  Pick an expiration (1 year is fine; Wintainium reminds you a week before) and click Generate token at the bottom."/>
           <TextBlock Style="{StaticResource Body}" Text="3.  Copy the token (it starts with ghp_), paste it below and click Check and save. Don't reuse a token you made for something else, such as pushing code."/>
           <Button x:Name="OpenGitHub" Style="{StaticResource Btn}" Content="Open GitHub" HorizontalAlignment="Left" Margin="0,2,0,12" Click="OpenGitHub_Click"/>

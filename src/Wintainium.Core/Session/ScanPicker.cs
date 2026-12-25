@@ -60,7 +60,7 @@ public static class ScanPicker
         if (needs > 0)
         {
             bool one = needs == 1;
-            msg += $" {needs} {(one ? "was" : "were")} downloaded but not found installed: use Locate .exe to point at {(one ? "it" : "them")}, leave {(one ? "it" : "them")} unticked, or click Don't show again.";
+            msg += $" {needs} {(one ? "was" : "were")} downloaded but not found installed: use Locate .exe to point at {(one ? "it" : "them")}, leave {(one ? "it" : "them")} unselected, or click Don't show again.";
         }
 
         return (msg, false);

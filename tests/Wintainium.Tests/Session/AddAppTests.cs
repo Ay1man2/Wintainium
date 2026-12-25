@@ -576,7 +576,7 @@ public sealed class AddAppTests : IDisposable
     }
 
     [Theory]
-    [InlineData("o/tool", false, 404, "", "there is no release at that link (404). If the project only has pre-releases, choose Edit and tick pre-releases.")]
+    [InlineData("o/tool", false, 404, "", "there is no release at that link (404). If the project only has pre-releases, choose Edit and select Include pre-releases.")]
     [InlineData("o/tool", true, 404, "", "there is no release at that link (404).")]
     [InlineData("https://codeberg.org/o/tool", false, 404, "", "there is no release at that link (404).")]
     [InlineData("o/tool", false, 403, "rate limit", "GitHub's hourly lookup limit was reached. It resets within the hour. Click More > Setup to add a free GitHub token (5,000 lookups an hour).")]
