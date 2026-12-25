@@ -310,6 +310,18 @@ public sealed class Updater
                 return result;
             }
 
+            case "file":
+            {
+                string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
+                if (file is null || ModFile.Replace(app, file, ctx, cancel) is not string now)
+                {
+                    return UpdateResult.NotDone;
+                }
+
+                SaveModFile(row, now);
+                return UpdateResult.Done;
+            }
+
             case "download":
             {
                 string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
@@ -423,6 +435,15 @@ public sealed class Updater
             // as in ReleaseLookup, any failure only means no newer answer: the mismatch stands
             return "";
         }
+    }
+
+    /// <summary>The new file has its own name, so the entry follows it, with the release it is.</summary>
+    private void SaveModFile(AppRow row, string file)
+    {
+        AppEntry app = list?.Find(row.App) ?? row.Entry;
+        app.Exe = Path.Combine(Path.GetDirectoryName(app.Exe) ?? "", Path.GetFileName(file));
+        app.InstalledTag = row.LatestTag;
+        list?.Save();
     }
 
     /// <summary>Records the release now installed, for apps tracked by release tag (mods, data packs).</summary>

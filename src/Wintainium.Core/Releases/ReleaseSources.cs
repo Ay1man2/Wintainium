@@ -10,7 +10,7 @@ namespace Wintainium.Core.Releases;
 
 /// <summary>
 /// Asks an app's release source for its latest release (Get-LatestRelease): GitHub, GitLab,
-/// Gitea/Forgejo/Codeberg, itch.io, the Dolphin feed. Every request has a timeout. The GitHub
+/// Gitea/Forgejo/Codeberg, itch.io, Modrinth, the Dolphin feed. Every request has a timeout. The GitHub
 /// token is only ever sent to api.github.com.
 /// </summary>
 public sealed partial class ReleaseSources
@@ -42,6 +42,7 @@ public sealed partial class ReleaseSources
         {
             "gitea" or "gitlab" or "dolphin" => app.Api,
             "itch" => app.Url,
+            "modrinth" => app.Api.Length > 0 ? Modrinth.VersionsUrl(app) : null,
             _ => null,
         };
     }
@@ -55,6 +56,7 @@ public sealed partial class ReleaseSources
             case "github": return "GitHub";
             case "itch": return "itch.io";
             case "gitlab": return "GitLab";
+            case "modrinth": return "Modrinth";
             case "dolphin": return "dolphin-emu.org";
         }
 
@@ -92,6 +94,10 @@ public sealed partial class ReleaseSources
                 return ItchPage.Read(await GetItchPageAsync(lookup!, cancel).ConfigureAwait(false), lookup!, app.Asset);
             case "dolphin":
                 return FromDolphin(await GetJsonAsync(lookup!, cancel).ConfigureAwait(false));
+            case "modrinth":
+                return lookup is null ? null
+                    : Modrinth.Latest(Modrinth.ReadVersions(await GetJsonAsync(lookup, cancel).ConfigureAwait(false), app.Url), app.Prerelease)?.Release
+                        ?? throw new LookupException($"there is no version for {Modrinth.MadeFor(app.GameVersion, app.Loader)} on Modrinth");
             default:
                 return null;
         }
@@ -103,6 +109,57 @@ public sealed partial class ReleaseSources
         ArgumentNullException.ThrowIfNull(app);
         JsonNode? list = await GetJsonAsync($"{GitHubRepoUrl(app)}/releases?per_page=100", cancel, gitHub: true).ConfigureAwait(false);
         return [.. (list as JsonArray ?? []).OfType<JsonObject>().Where(r => !r.IsTruthy("draft")).Select(r => r.GetString("tag_name")).Where(t => t.Length > 0)];
+    }
+
+    /// <summary>A Modrinth project with all its versions, without their notes, and the names of what they need.</summary>
+    public async Task<ModrinthProject> GetModrinthAsync(string api, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+        if (!Links.IsHttps(api))
+        {
+            throw new LookupException($"{api} is not an https link");
+        }
+
+        Task<JsonNode?> about = GetJsonAsync(api, cancel);
+        Task<JsonNode?> versions = GetJsonAsync(api.TrimEnd('/') + "/version?include_changelog=false", cancel);
+        await Task.WhenAll(about, versions).ConfigureAwait(false);
+        if (await about.ConfigureAwait(false) is not JsonObject p || p.GetString("id").Length == 0)
+        {
+            throw new LookupException("the answer from Modrinth is not a project");
+        }
+
+        string slug = p.GetString("slug");
+        string type = p.GetString("project_type");
+        IReadOnlyList<ModrinthVersion> all = Modrinth.ReadVersions(await versions.ConfigureAwait(false), Modrinth.PageOf(type, slug));
+        return new ModrinthProject(
+            p.GetString("id"), slug, p.GetString("title"), type, Modrinth.NewestFirst(p.GetStringList("game_versions")), all,
+            await ModrinthNamesAsync([.. all.SelectMany(v => v.Needs).Distinct().Take(50)], cancel).ConfigureAwait(false));
+    }
+
+    /// <summary>Titles by project id. They are only shown, so no answer just means no names.</summary>
+    private async Task<Dictionary<string, string>> ModrinthNamesAsync(string[] ids, CancellationToken cancel)
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (ids.Length == 0)
+        {
+            return names;
+        }
+
+        try
+        {
+            string list = new JsonArray([.. ids.Select(i => (JsonNode)i)]).ToJsonString();
+            JsonNode? found = await GetJsonAsync($"https://api.modrinth.com/v2/projects?ids={Uri.EscapeDataString(list)}", cancel).ConfigureAwait(false);
+            foreach (JsonObject p in (found as JsonArray ?? []).OfType<JsonObject>())
+            {
+                names[p.GetString("id")] = p.GetString("title");
+            }
+        }
+        catch (LookupException)
+        {
+            // shown without names
+        }
+
+        return names;
     }
 
     private static string GitHubRepoUrl(AppEntry app)
@@ -254,7 +311,7 @@ public sealed partial class ReleaseSources
         }
         else
         {
-            req.Headers.UserAgent.ParseAdd(UserAgent);
+            req.Headers.UserAgent.ParseAdd(req.RequestUri!.Host == "api.modrinth.com" ? Modrinth.UserAgent : UserAgent);
         }
 
         string body = await SendAsync(req, DefaultTimeout, cancel).ConfigureAwait(false);

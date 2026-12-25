@@ -18,6 +18,7 @@ public partial class EditWindow : BoxWindow
     private readonly CancellationToken closing;
     private EntryForm form;
     private IReadOnlyList<string> offered;
+    private ModrinthProject? project;
     private bool ready;
     private bool saved;
 
@@ -35,6 +36,9 @@ public partial class EditWindow : BoxWindow
         FolderButton.ToolTip = edit.NoFolder;
         ReleasesRow.Visibility = Show(edit.HasReleaseKinds);
         FileRow.Visibility = Show(edit.HasFiles);
+        GameRow.Visibility = Show(edit.HasGame);
+        ExeLabel.Text = edit.HasGame ? "File" : "Program";
+        LoaderButton.Visibility = Show(form.Loader.Length > 0);
         GraceRow.Visibility = Show(edit.HasGraceDays);
         (form.Follow switch
         {
@@ -85,6 +89,7 @@ public partial class EditWindow : BoxWindow
         SetPath(FolderBox, form.Folder);
         TagPanel.Visibility = Show(form.Follow == Follow.Tag);
         TagBox.Text = form.Tag;
+        GameBox.Text = Modrinth.MadeFor(form.GameVersion, form.Loader);
         ReleaseInfo? release = edit.Known(form);
         FileBox.Text = (edit.Files(form, release).FirstOrDefault(f => f.Asset == form.Asset) ?? new FileChoice(form.Asset, form.Asset)).Label;
         FileNote.Text = EditApp.FileNote(form, release);
@@ -208,6 +213,56 @@ public partial class EditWindow : BoxWindow
         }
 
         await LookUpFilesAsync();
+    }
+
+    private async void Game_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ProjectAsync() is ModrinthProject p
+            && Choose("Which Minecraft version?", p.GameVersions, p.GameVersions.ToList().IndexOf(form.GameVersion)) is int i)
+        {
+            form = EditApp.WithGameVersion(form, p, p.GameVersions[i]);
+            ShowForm();
+        }
+    }
+
+    private async void Loader_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ProjectAsync() is ModrinthProject p)
+        {
+            List<string> loaders = [.. p.LoadersFor(form.GameVersion)];
+            if (loaders.Count > 0 && Choose("Which mod loader does your game use?", [.. loaders.Select(Modrinth.LoaderName)], loaders.IndexOf(form.Loader)) is int i)
+            {
+                form = form with { Loader = loaders[i] };
+                ShowForm();
+            }
+        }
+    }
+
+    /// <summary>Reads the Modrinth project once, saying so while it takes; null when it can't be read or the window closed.</summary>
+    private async Task<ModrinthProject?> ProjectAsync()
+    {
+        if (project is not null)
+        {
+            return project;
+        }
+
+        GameButton.IsEnabled = LoaderButton.IsEnabled = false;
+        GameNote.Text = "Reading the versions...";
+        try
+        {
+            (project, string? problem) = await Task.Run(() => edit.ProjectAsync(closing));
+            GameNote.Text = problem is null ? "" : $"Could not read the versions: {problem}";
+            return closing.IsCancellationRequested ? null : project;
+        }
+        catch (OperationCanceledException)
+        {
+            // the window was closed
+            return null;
+        }
+        finally
+        {
+            GameButton.IsEnabled = LoaderButton.IsEnabled = true;
+        }
     }
 
     private void File_Click(object sender, RoutedEventArgs e)

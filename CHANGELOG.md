@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Modrinth** as a source: paste the link of a Minecraft mod, resource pack or shader into Add app. It finds your Prism Launcher instances and shows the ones the mod has a version for; picking one sets the Minecraft version, the mod loader and the folder. Without Prism, choose the version, loader and folder yourself. The file is checked against the SHA-512 Modrinth lists, and Add app says which other mods it needs. An update only offers versions made for the same Minecraft version and loader, puts the new file in and moves the old one to a `mods.backup` folder next to `mods`; other mods aren't touched, and a mod that is switched off stays off. When Prism or you replace the file yourself, the row follows the new one, but only if its SHA-512 is one Modrinth lists for that mod; otherwise it says **file not found**. After moving to a new Minecraft version, change it under **Edit**. Modpacks belong in a launcher, so they aren't added.
+- Add app says why it can't follow a CurseForge link.
+
 ## v0.5.0 - 2026-12-25
 
 ### Added

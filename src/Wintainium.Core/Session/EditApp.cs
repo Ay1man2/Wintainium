@@ -37,6 +37,11 @@ public sealed record EntryForm
     /// <summary>Only counts with <see cref="Follow.Tag"/>.</summary>
     public required string Tag { get; init; }
 
+    /// <summary>The Minecraft version and mod loader a Modrinth file must be made for; "" for other sources.</summary>
+    public string GameVersion { get; init; } = "";
+
+    public string Loader { get; init; } = "";
+
     /// <summary>The file name pattern; "" asks when a release has several files.</summary>
     public required string Asset { get; init; }
 
@@ -59,6 +64,8 @@ public sealed record EntryForm
             InstallDir = e.InstallDir,
             Follow = e.Tag.Length > 0 ? Follow.Tag : e.Prerelease ? Follow.Prereleases : Follow.Stable,
             Tag = e.Tag,
+            GameVersion = e.GameVersion,
+            Loader = e.Loader,
             Asset = e.Asset,
             GraceDays = e.GraceDays,
             Methods = [.. e.Update.Distinct(StringComparer.OrdinalIgnoreCase)],
@@ -89,6 +96,7 @@ public sealed partial class EditApp
     [
         ("zip", "backs up the folder, unpacks the release"),
         ("installer", "downloads the installer and offers to run it"),
+        ("file", "puts the new file in, moves the old one to a folder next to it"),
         ("download", "downloads the file and shows it in Explorer"),
         ("inapp", "starts the app, to use its own updater"),
         ("emudeck", "uses EmuDeck's own installer"),
@@ -129,6 +137,9 @@ public sealed partial class EditApp
     /// <summary>Only GitHub releases have pre-releases and rolling tags to follow.</summary>
     public bool HasReleaseKinds => IsSource("github");
 
+    /// <summary>A Modrinth file is made for one Minecraft version and mod loader.</summary>
+    public bool HasGame => IsSource("modrinth");
+
     /// <summary>False when there are no release files to choose from, or "downloadUrl" already names the file.</summary>
     public bool HasFiles => row.Entry.DownloadUrl.Length == 0 && EntryEdits.HasDownloads(row.Entry);
 
@@ -165,6 +176,7 @@ public sealed partial class EditApp
 
     private bool Offers(string method) => method switch
     {
+        "file" => HasGame,
         "zip" => EntryEdits.CannotSwitchToZip(row) is null,
         "installer" or "download" => EntryEdits.HasDownloads(row.Entry),
         "inapp" => !row.Self && !row.Entry.HasInstalledTag,
@@ -347,6 +359,29 @@ public sealed partial class EditApp
         }
     }
 
+    /// <summary>The Modrinth project, to choose another Minecraft version or loader from, or why it can't be read.</summary>
+    public async Task<(ModrinthProject? Project, string? Problem)> ProjectAsync(CancellationToken cancel = default)
+    {
+        try
+        {
+            return (await session.ModrinthAsync(row.Entry.Api, cancel).ConfigureAwait(false), null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancel.IsCancellationRequested)
+        {
+            return (null, ex.Message);
+        }
+    }
+
+    /// <summary>The form for another Minecraft version. The loader stays when that version has it, else the first one there is.</summary>
+    public static EntryForm WithGameVersion(EntryForm form, ModrinthProject project, string gameVersion)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        ArgumentNullException.ThrowIfNull(project);
+        IReadOnlyList<string> loaders = project.LoadersFor(gameVersion);
+        bool keep = form.Loader.Length == 0 || loaders.Count == 0 || loaders.Contains(form.Loader);
+        return form with { GameVersion = gameVersion, Loader = keep ? form.Loader : loaders[0] };
+    }
+
     /// <summary>Why the form can't be saved, or null when it can. Fields that weren't changed are not checked.</summary>
     public string? Check(EntryForm form)
     {
@@ -492,6 +527,8 @@ public sealed partial class EditApp
         entry.SkipTag = "";
 
         // a rolling tag wins over "prerelease", which is then left as it is
+        WriteText(entry, "gameVersion", form.GameVersion);
+        WriteText(entry, "loader", form.Loader);
         WriteText(entry, "tag", form.Follow == Follow.Tag ? form.Tag.Trim() : "");
         if (form.Follow == Follow.Prereleases)
         {
@@ -551,7 +588,8 @@ public sealed partial class EditApp
     private AppEntry Trial() => new((JsonObject)row.Entry.Json.DeepClone());
 
     /// <summary>The same text for forms that follow the same releases.</summary>
-    private static string Key(EntryForm form) => form.Follow == Follow.Tag ? "tag " + form.Tag.Trim() : form.Follow.ToString();
+    private static string Key(EntryForm form) =>
+        (form.Follow == Follow.Tag ? "tag " + form.Tag.Trim() : form.Follow.ToString()) + (form.GameVersion.Length > 0 ? $" {form.GameVersion} {form.Loader}" : "");
 
     private bool IsSource(string source) => row.Entry.Source.Equals(source, StringComparison.OrdinalIgnoreCase);
 

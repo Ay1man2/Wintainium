@@ -19,6 +19,9 @@ public sealed record AddSource(string Source, string Repo, string Url, string Ap
     /// <summary>Where the file is when the release doesn't hold it, with {version}.</summary>
     public string DownloadUrl { get; init; } = "";
 
+    /// <summary>The version a Modrinth link names; "" for the newest.</summary>
+    public string Version { get; init; } = "";
+
     /// <summary>From the built-in list, so there is no Edit to point to when its lookup fails.</summary>
     public bool Known { get; init; }
 }
@@ -37,14 +40,27 @@ public sealed partial class AddApp
     private readonly AppList list;
     private readonly string installRoot;
     private readonly Func<AppEntry, CancellationToken, Task<ReleaseInfo?>> latestRelease;
+    private readonly Func<string, CancellationToken, Task<ModrinthProject>>? modrinth;
+    private readonly Func<IReadOnlyList<PrismInstance>>? instances;
 
     /// <summary>What "install it now" put on disk, so a cancelled or failed add can take it away again.</summary>
     private Installed? installed;
 
     private sealed record Installed(string Dir, string? TopCreated, IReadOnlyList<string> Files, string Download, IReadOnlySet<string> FoldersBefore);
 
-    public AddApp(InstallContext ctx, Updater updater, AppList list, string installRoot, Func<AppEntry, CancellationToken, Task<ReleaseInfo?>> latestRelease)
+    /// <param name="modrinth">Reads a Modrinth project from its API address; null when such links aren't followed.</param>
+    /// <param name="instances">The Minecraft setups on this PC.</param>
+    public AddApp(
+        InstallContext ctx,
+        Updater updater,
+        AppList list,
+        string installRoot,
+        Func<AppEntry, CancellationToken, Task<ReleaseInfo?>> latestRelease,
+        Func<string, CancellationToken, Task<ModrinthProject>>? modrinth = null,
+        Func<IReadOnlyList<PrismInstance>>? instances = null)
     {
+        this.modrinth = modrinth;
+        this.instances = instances;
         this.ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
         this.updater = updater ?? throw new ArgumentNullException(nameof(updater));
         this.list = list ?? throw new ArgumentNullException(nameof(list));
@@ -53,8 +69,8 @@ public sealed partial class AddApp
     }
 
     /// <summary>
-    /// GitHub (a link or owner/repo), an itch.io game page, a gitlab.com project, or any other host as
-    /// Gitea/Forgejo. Null when the text isn't a link to a repository. User names and passwords in the
+    /// GitHub (a link or owner/repo), an itch.io game page, a gitlab.com project, a Modrinth project, or any
+    /// other host as Gitea/Forgejo. Null when the text isn't a link to a repository. User names and passwords in the
     /// link are dropped (X-05), and so is anything from a ? or # on.
     /// </summary>
     public static AddSource? ParseSource(string? text)
@@ -65,6 +81,16 @@ public sealed partial class AddApp
         if (extra >= 0)
         {
             src = src[..extra];
+        }
+
+        if (Modrinth.ParseLink(src) is (string type, string slug, string version))
+        {
+            return new AddSource("modrinth", "", Modrinth.PageOf(type, slug), Modrinth.ApiOf(slug), slug) { Version = version };
+        }
+
+        if (ClosedHost().IsMatch(src))
+        {
+            return null;
         }
 
         Match m = GitHubLink().Match(src);
@@ -134,7 +160,8 @@ public sealed partial class AddApp
     public async Task<AddPlan> PlanAsync(AddSource source, bool prerelease = false, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return new AddPlan(source, installRoot, await LookUpAsync(source, prerelease, cancel).ConfigureAwait(false));
+        AddRelease release = await LookUpAsync(source, prerelease, cancel).ConfigureAwait(false);
+        return new AddPlan(release.Mod is ModPlan m ? source with { ShortName = m.Project.Title, Url = m.Project.Page } : source, installRoot, release);
     }
 
     /// <summary>A plan for a known app, with what is known about its file and program.</summary>
@@ -153,6 +180,11 @@ public sealed partial class AddApp
         string why;
         try
         {
+            if (source.Source == "modrinth" && modrinth is not null)
+            {
+                return await LookUpModAsync(source, prerelease, cancel).ConfigureAwait(false);
+            }
+
             ReleaseInfo? r = await latestRelease(NewEntry(source, source.ShortName, prerelease), cancel).ConfigureAwait(false);
             if (r is not null)
             {
@@ -239,6 +271,10 @@ public sealed partial class AddApp
             {
                 def.Exe = plan.InstalledAt;
                 def.Update = ["page"];
+            }
+            else if (plan.Mod is not null)
+            {
+                ok = await AddModAsync(def, plan, cancel).ConfigureAwait(false);
             }
             else if (!plan.AlreadyInstalled)
             {
@@ -628,6 +664,10 @@ public sealed partial class AddApp
 
     [GeneratedRegex(@"github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?(?:/.*)?$", RegexOptions.IgnoreCase)]
     private static partial Regex GitHubLink();
+
+    /// <summary>Sites that look like owner/project but are no Forgejo: Modrinth's other pages and CurseForge.</summary>
+    [GeneratedRegex(@"^https?://(?:[\w-]+\.)*(?:modrinth|curseforge)\.com(?:[/?#]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ClosedHost();
 
     [GeneratedRegex(@"^([\w.-]+)/([\w.-]+)$", RegexOptions.IgnoreCase)]
     private static partial Regex OwnerRepo();

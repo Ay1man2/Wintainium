@@ -22,7 +22,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 
 ## Features
 
-- **Many release sources:** GitHub (stable, pre-release or rolling tags), GitLab, Gitea/Forgejo (Codeberg and self-hosted), itch.io game pages, Dolphin's update feed, and project download servers through a URL template.
+- **Many release sources:** GitHub (stable, pre-release or rolling tags), GitLab, Gitea/Forgejo (Codeberg and self-hosted), itch.io game pages, Modrinth (Minecraft mods, resource packs and shaders), Dolphin's update feed, and project download servers through a URL template.
 - **The right update method per app:**
 
   | Method | What happens |
@@ -164,12 +164,13 @@ Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder
 |---|---|
 | `name` | Display name |
 | `exe` | The installed program. Its version and date are compared with the latest release. For a mod, one of its files (used to spot a missing install) |
-| `source` | `github`, `gitea` (also Forgejo/Codeberg), `gitlab`, `itch`, `dolphin` or `manual` |
+| `source` | `github`, `gitea` (also Forgejo/Codeberg), `gitlab`, `itch`, `modrinth`, `dolphin` or `manual` |
 | `repo` | `owner/name` for GitHub |
 | `api` | Release API URL for `gitea`, `gitlab` and `dolphin` |
 | `url` | Page for `itch` and `manual` |
 | `prerelease` | `true` to track nightlies and betas (GitHub) |
 | `tag` | A rolling tag such as `latest` or `continuous`. The newest asset date is used |
+| `gameVersion`, `loader` | For Modrinth: the Minecraft version and mod loader updates must be made for |
 | `graceDays` | How much newer a release must be before it counts as an update (default 3; raise it for nightlies) |
 | `update` | Update methods, in order of preference (see the table above) |
 | `asset` | Regex that picks the right download from a release |

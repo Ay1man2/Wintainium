@@ -54,7 +54,7 @@
 
         <Grid Style="{StaticResource Row}">
           <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBlock Style="{StaticResource Label}" Text="Program"/>
+          <TextBlock x:Name="ExeLabel" Style="{StaticResource Label}" Text="Program"/>
           <TextBox x:Name="ExeBox" Grid.Column="1" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Program"/>
           <Button x:Name="ExeButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Browse..." AutomationProperties.Name="Browse for the program" Click="Exe_Click"/>
         </Grid>
@@ -83,6 +83,17 @@
             </DockPanel>
             <TextBlock x:Name="TagNote" Style="{StaticResource Note}"/>
           </StackPanel>
+        </Grid>
+
+        <Grid x:Name="GameRow" Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Label}" Text="Made for"/>
+          <StackPanel Grid.Column="1">
+            <TextBox x:Name="GameBox" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Made for"/>
+            <TextBlock x:Name="GameNote" Style="{StaticResource Note}"/>
+          </StackPanel>
+          <Button x:Name="GameButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Version..." AutomationProperties.Name="Choose the Minecraft version" Click="Game_Click"/>
+          <Button x:Name="LoaderButton" Grid.Column="3" Style="{StaticResource Pick}" Content="Loader..." AutomationProperties.Name="Choose the mod loader" Click="Loader_Click"/>
         </Grid>
 
         <Grid x:Name="FileRow" Style="{StaticResource Row}">

@@ -188,6 +188,10 @@
                   <Setter TargetName="pill" Property="Background" Value="#3B2530"/>
                   <Setter TargetName="pt" Property="Foreground" Value="#F38BA8"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="file not found">
+                  <Setter TargetName="pill" Property="Background" Value="#3B2530"/>
+                  <Setter TargetName="pt" Property="Foreground" Value="#F38BA8"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Checking}" Value="True">
                   <Setter TargetName="pill" Property="Opacity" Value="0.6"/>
                   <Setter TargetName="pill" Property="ToolTip" Value="From the last check. Looking for a newer release now..."/>

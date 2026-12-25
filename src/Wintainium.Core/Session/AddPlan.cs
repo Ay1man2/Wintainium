@@ -9,10 +9,11 @@ namespace Wintainium.Core.Session;
 /// <param name="Prerelease">Pre-releases were included.</param>
 /// <param name="Latest">The release, or null when there is none to show.</param>
 /// <param name="Problem">Why there is no release; "" when there is one or none was looked for (itch.io).</param>
-public sealed record AddRelease(bool Prerelease, ReleaseInfo? Latest, string Problem)
+/// <param name="Mod">For Modrinth: the project and what its file must be made for, which decides <paramref name="Latest"/>.</param>
+public sealed record AddRelease(bool Prerelease, ReleaseInfo? Latest, string Problem, ModPlan? Mod = null)
 {
     /// <summary>The Windows files, the best match for this PC first (A-06, X-19).</summary>
-    public IReadOnlyList<ReleaseAsset> Files { get; } = AssetRanking.Order(
+    public IReadOnlyList<ReleaseAsset> Files { get; } = Mod is not null ? Latest?.Assets ?? [] : AssetRanking.Order(
         [.. (Latest?.Assets ?? []).Where(a => a.Url.Length > 0 && AssetPicker.Matches(a.Name, AddApp.WindowsFiles))],
         RuntimeInformation.OSArchitecture);
 
@@ -38,6 +39,26 @@ public sealed class AddPlan
         this.installRoot = installRoot ?? throw new ArgumentNullException(nameof(installRoot));
         Release = release ?? throw new ArgumentNullException(nameof(release));
         AlreadyInstalled = InstalledOnly;
+        ModChanged(release.Prerelease);
+    }
+
+    /// <summary>Set for a Modrinth file. Call <see cref="ModChanged"/> after changing it.</summary>
+    public ModPlan? Mod => Release.Mod;
+
+    /// <summary>Picks the version again for what the Modrinth file must be made for. Nothing is looked up.</summary>
+    public void ModChanged(bool prerelease)
+    {
+        if (Mod is not ModPlan mod)
+        {
+            return;
+        }
+
+        ReleaseInfo? latest = mod.NeedsLoader && mod.Loader.Length == 0 && mod.Loaders.Count > 0 ? null : mod.Latest(prerelease)?.Release;
+        string problem = latest is not null ? ""
+            : mod.Loaders.Count > 0 && mod.Fitting.Count > 0 ? "Choose which Prism instance it is for."
+            : mod.Loaders.Count > 0 ? "Choose the mod loader your game uses."
+            : $"{mod.Project.Title} has no version for {Modrinth.MadeFor(mod.GameVersion, mod.Loader)}.";
+        Release = new AddRelease(prerelease, latest, problem, mod);
     }
 
     public AddSource Source { get; }
@@ -66,7 +87,7 @@ public sealed class AddPlan
     /// <summary>The install folder as typed; empty means the default one, which follows the name.</summary>
     public string InstallDir { get; set; } = "";
 
-    public string DefaultFolder => Path.Combine(installRoot, FolderName(AppName));
+    public string DefaultFolder => Mod is not null ? Mod.Folder : Path.Combine(installRoot, FolderName(AppName));
 
     public string Folder => Unquote(InstallDir) is { Length: > 0 } d ? d : DefaultFolder;
 
@@ -91,13 +112,19 @@ public sealed class AddPlan
 
     internal string InstalledAt => Unquote(InstalledPath);
 
-    public bool IsFolder => InstalledAt.Length > 0 && Directory.Exists(AppEntry.Expand(InstalledAt));
+    public bool IsFolder => Mod is null && InstalledAt.Length > 0 && Directory.Exists(AppEntry.Expand(InstalledAt));
 
     /// <summary>The install folder has something in it, so installing asks first.</summary>
     public bool FolderInUse
     {
         get
         {
+            if (Mod is not null)
+            {
+                // a mods folder is shared, and nothing in it is replaced
+                return false;
+            }
+
             try
             {
                 string dir = AppEntry.Expand(Folder);
@@ -120,6 +147,11 @@ public sealed class AddPlan
     /// <summary>What still stops this plan, in words for the window, or null when it can go ahead.</summary>
     public string? Missing()
     {
+        if (Mod is null && Source.Source == "modrinth")
+        {
+            return Release.Problem;
+        }
+
         if (AlreadyInstalled)
         {
             return MissingInstalled();
@@ -141,6 +173,11 @@ public sealed class AddPlan
         }
 
         string dir = AppEntry.Expand(Folder);
+        if (Mod is not null && dir.Length == 0)
+        {
+            return "Choose where it goes: a Prism instance, or your game's own folder.";
+        }
+
         if (!Path.IsPathFullyQualified(dir))
         {
             return "The install folder must be a full path. Use Browse to pick one.";
@@ -156,6 +193,7 @@ public sealed class AddPlan
         {
             return InstalledOnly
                 ? "itch.io downloads go through its website. Install the app from there, then pick its .exe here."
+                : Mod is not null ? "Pick the file in your game's folder."
                 : "Pick the app's .exe, or a mod's folder.";
         }
 
@@ -170,6 +208,11 @@ public sealed class AddPlan
         if (!System.IO.File.Exists(full))
         {
             return $"Not found: {path}";
+        }
+
+        if (Mod is not null)
+        {
+            return ModFile.IsAllowed(ModFile.WithoutOff(full)) ? null : "Pick a .jar or .zip file.";
         }
 
         return Path.GetExtension(full).Equals(".lnk", StringComparison.OrdinalIgnoreCase)

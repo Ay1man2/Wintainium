@@ -6,8 +6,8 @@ using Wintainium.Core.Releases;
 namespace Wintainium.Core.Install;
 
 /// <summary>The SHA-256 a release publishes for a file, or why it couldn't be used.</summary>
-/// <param name="FromGitHub">True when no checksum file is published and this is GitHub's own SHA-256 of the file (X-29).</param>
-public sealed record PublishedHash(string From, string? Hash, string? Error, bool FromGitHub = false);
+/// <param name="FromSite">True when no checksum file is published and this is what the site itself lists for the file (X-29, X-37).</param>
+public sealed record PublishedHash(string From, string? Hash, string? Error, bool FromSite = false);
 
 public enum ChecksumOutcome
 {
@@ -37,7 +37,7 @@ public static partial class Checksums
         sum ??= all.FirstOrDefault(a => ListName().IsMatch(a.Name));
         if (sum is null)
         {
-            return ParseDigest(digest) is string hash ? new PublishedHash("GitHub", hash, null, FromGitHub: true) : null;
+            return ParseDigest(digest) is string hash ? new PublishedHash(IsSha512(hash) ? "Modrinth" : "GitHub", hash, null, FromSite: true) : null;
         }
 
         if (!Links.IsHttps(sum.Url))
@@ -96,7 +96,9 @@ public static partial class Checksums
         try
         {
             await using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-            actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(s, cancel).ConfigureAwait(false));
+            actual = Convert.ToHexStringLower(IsSha512(p.Hash)
+                ? await SHA512.HashDataAsync(s, cancel).ConfigureAwait(false)
+                : await SHA256.HashDataAsync(s, cancel).ConfigureAwait(false));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -116,26 +118,29 @@ public static partial class Checksums
             return ChecksumOutcome.Bad;
         }
 
-        if (p.FromGitHub && actual != p.Hash && freshDigest is not null
+        if (p.FromSite && actual != p.Hash && freshDigest is not null
             && ParseDigest(await freshDigest(cancel).ConfigureAwait(false)) is string fresh)
         {
             p = p with { Hash = fresh };
         }
 
-        string source = p.FromGitHub ? "the one GitHub lists for this file" : $"the published checksum ({p.From})";
+        string kind = IsSha512(p.Hash) ? "SHA-512" : "SHA-256";
+        string source = p.FromSite ? $"the one {p.From} lists for this file" : $"the published checksum ({p.From})";
         if (actual == p.Hash)
         {
-            log.Write($"  SHA-256 matches {source}.", LogColor.Green);
+            log.Write($"  {kind} matches {source}.", LogColor.Green);
             return ChecksumOutcome.Ok;
         }
 
-        log.Write($"  SHA-256 does NOT match {source}. The download was deleted.", LogColor.Red);
+        log.Write($"  {kind} does NOT match {source}. The download was deleted.", LogColor.Red);
         log.Write($"    expected {p.Hash}", LogColor.Red);
         log.Write($"    got      {actual}", LogColor.Red);
         return ChecksumOutcome.Bad;
     }
 
-    /// <summary>The hash in "sha256:&lt;hex&gt;", or null for anything else (no digest, another algorithm).</summary>
+    private static bool IsSha512(string? hash) => hash?.Length == 128;
+
+    /// <summary>The hash in "sha256:&lt;hex&gt;" or "sha512:&lt;hex&gt;", or null for anything else (no digest, another algorithm).</summary>
     internal static string? ParseDigest(string digest)
     {
         Match m = Sha256Digest().Match(digest);
@@ -182,7 +187,7 @@ public static partial class Checksums
     [GeneratedRegex(@"^(sha256sums|checksums?|sha256|hashes)(\.txt|\.sha256)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ListName();
 
-    [GeneratedRegex(@"\Asha256:([0-9a-f]{64})\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A(?:sha256:(?=.{64}\z)|sha512:(?=.{128}\z))([0-9a-f]+)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Sha256Digest();
 
     [GeneratedRegex(@"\b([0-9a-f]{64})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
