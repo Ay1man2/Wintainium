@@ -182,7 +182,7 @@ public sealed partial class AddApp
         if (ex is LookupException { Status: System.Net.HttpStatusCode.NotFound })
         {
             return app.Source == "github" && !app.Prerelease && !known
-                ? "there is no release at that link (404). If the project only has pre-releases, choose Edit and tick pre-releases."
+                ? "there is no release at that link (404). If the project only has pre-releases, choose Edit and select Include pre-releases."
                 : "there is no release at that link (404).";
         }
 
