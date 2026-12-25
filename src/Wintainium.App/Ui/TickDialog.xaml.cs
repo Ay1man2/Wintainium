@@ -5,16 +5,17 @@ using System.Windows.Controls;
 namespace Wintainium.App.Ui;
 
 /// <summary>
-/// A question with a tick box per item, all ticked at the start. Confirm or Enter takes the ticked ones
-/// and is off while nothing is ticked. Cancel, Esc, X and Alt+F4 cancel.
+/// A question with a tick box per item. Confirm or Enter takes the ticked ones. Cancel, Esc, X and Alt+F4 cancel.
 /// </summary>
 public partial class TickDialog : BoxWindow
 {
     private readonly List<CheckBox> boxes = [];
+    private readonly bool needsOne;
     private IReadOnlyList<int>? picked;
 
-    private TickDialog(Window? owner, string context, string title, IReadOnlyList<string> items)
+    private TickDialog(Window? owner, string context, string title, IReadOnlyList<string> items, IReadOnlyList<int>? ticked)
     {
+        needsOne = ticked is null;
         InitializeComponent();
         Over(owner);
         Context = context;
@@ -25,7 +26,7 @@ public partial class TickDialog : BoxWindow
             {
                 Style = (Style)FindResource("BoxTick"),
                 Content = new TextBlock { Text = item, TextWrapping = TextWrapping.Wrap },
-                IsChecked = true,
+                IsChecked = ticked?.Contains(boxes.Count) ?? true,
             };
             AutomationProperties.SetName(box, item);
             box.Click += (_, _) => ShowCount();
@@ -38,16 +39,17 @@ public partial class TickDialog : BoxWindow
     }
 
     /// <summary>The indexes of the ticked items, or null when cancelled or closed.</summary>
-    public static IReadOnlyList<int>? Ask(Window? owner, string context, string title, IReadOnlyList<string> items)
+    /// <param name="ticked">What starts ticked, where none is an answer too; null: everything, and Confirm needs at least one.</param>
+    public static IReadOnlyList<int>? Ask(Window? owner, string context, string title, IReadOnlyList<string> items, IReadOnlyList<int>? ticked = null)
     {
-        var d = new TickDialog(owner, context, title, items);
+        var d = new TickDialog(owner, context, title, items, ticked);
         d.ShowDialog();
         return d.picked;
     }
 
     private void ShowCount()
     {
-        ConfirmButton.IsEnabled = boxes.Any(b => b.IsChecked == true);
+        ConfirmButton.IsEnabled = !needsOne || boxes.Any(b => b.IsChecked == true);
         AllButton.Content = boxes.All(b => b.IsChecked == true) ? "Untick all" : "Tick all";
     }
 

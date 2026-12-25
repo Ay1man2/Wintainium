@@ -290,16 +290,34 @@ public sealed class EditAppTests : IDisposable
         EditApp edit = OpenA(""", "update": ["page", "mystery", "download"]""");
         IReadOnlyList<MethodChoice> all = edit.Methods();
         Assert.Equal(["page", "mystery", "download", "zip", "installer", "inapp"], all.Select(m => m.Method));
-        Assert.Equal([true, true, true, false, false, false], all.Select(m => m.On));
+        Assert.Equal([true, false, false, false, false, false], all.Select(m => m.First));
         Assert.Equal("mystery", all[1].Label);
-        Assert.Equal("Tick at least one way to update.", edit.Check(edit.Start with { Methods = [] }));
+        Assert.Equal("Pick a way to update.", edit.Check(edit.Start with { Methods = [] }));
     }
+
+    [Theory]
+    [InlineData("zip,page,download", "zip", "zip,page,download")]
+    [InlineData("zip,page,download", "download", "download,zip,page")]
+    [InlineData("zip,page", "installer", "installer,page")]
+    [InlineData("download", "zip", "zip")]
+    [InlineData("", "page", "page")]
+    public void The_picked_method_goes_first_and_the_others_stay_offered(string offered, string pick, string expected) =>
+        Assert.Equal(Split(expected), EditApp.PutFirst(Split(offered), pick));
+
+    [Theory]
+    [InlineData("zip,page,download", "download,page", "zip,page,download")]
+    [InlineData("zip,page", "installer,page", "zip,page,installer")]
+    [InlineData("zip,page", "", "zip")]
+    public void The_other_methods_on_offer_keep_their_order(string methods, string others, string expected) =>
+        Assert.Equal(Split(expected), EditApp.Offer(Split(methods), Split(others)));
+
+    private static string[] Split(string methods) => methods.Split(',', StringSplitOptions.RemoveEmptyEntries);
 
     [Fact]
     public void Emudeck_is_offered_with_its_function_and_manual_apps_have_little_to_edit()
     {
         EditApp deck = OpenA(""", "emudeckFn": "PCSX2QT_install" """);
-        Assert.Contains(deck.Methods(), m => m.Method == "emudeck" && !m.On);
+        Assert.Contains(deck.Methods(), m => m.Method == "emudeck" && !m.First);
 
         EditApp manual = Open("""{ "name": "M", "exe": "m.exe", "source": "manual" }""");
         Assert.Equal(["page", "inapp"], manual.Methods().Select(m => m.Method));

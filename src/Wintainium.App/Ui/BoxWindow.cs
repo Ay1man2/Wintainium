@@ -21,6 +21,9 @@ public class BoxWindow : Window
     public static readonly DependencyProperty ButtonsProperty =
         DependencyProperty.Register(nameof(Buttons), typeof(object), typeof(BoxWindow));
 
+    public static readonly DependencyProperty LeftButtonProperty =
+        DependencyProperty.Register(nameof(LeftButton), typeof(object), typeof(BoxWindow));
+
     public BoxWindow()
     {
         Style = (Style)Application.Current.FindResource("Box");
@@ -61,6 +64,13 @@ public class BoxWindow : Window
     {
         get => GetValue(ButtonsProperty);
         set => SetValue(ButtonsProperty, value);
+    }
+
+    /// <summary>A button at the bottom left that changes what the box shows, apart from those that end it.</summary>
+    public object? LeftButton
+    {
+        get => GetValue(LeftButtonProperty);
+        set => SetValue(LeftButtonProperty, value);
     }
 
     /// <summary>Puts the box over the window it belongs to, with the same icon.</summary>

@@ -14,7 +14,10 @@
           <Border Background="{TemplateBinding Background}">
             <AdornerDecorator>
               <DockPanel Margin="20,18,20,20">
-                <ContentPresenter DockPanel.Dock="Bottom" ContentSource="Buttons" HorizontalAlignment="Right" Margin="0,14,-2,-2"/>
+                <DockPanel DockPanel.Dock="Bottom" Margin="-2,14,-2,-2">
+                  <ContentPresenter DockPanel.Dock="Left" ContentSource="LeftButton"/>
+                  <ContentPresenter ContentSource="Buttons" HorizontalAlignment="Right"/>
+                </DockPanel>
                 <Grid>
                   <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -129,13 +132,14 @@
     <Setter Property="Background" Value="#313244"/>
     <Setter Property="Foreground" Value="#CDD6F4"/>
     <Setter Property="Padding" Value="12,8"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
           <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="2" BorderBrush="Transparent">
-            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
