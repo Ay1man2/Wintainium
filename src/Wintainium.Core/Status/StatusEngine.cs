@@ -131,6 +131,7 @@ public static class StatusEngine
             Latest = latest is null ? "" : latest.Tag + (stale is not null ? " (cached)" : ""),
             LatestTag = latest?.Tag ?? "",
             Stale = stale,
+            Problem = latest is null ? lookup?.Problem ?? "" : "",
             Released = latest?.Date is DateTime rd ? rd.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "",
             Methods = methods,
             Page = page,

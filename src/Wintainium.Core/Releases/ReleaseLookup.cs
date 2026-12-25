@@ -3,7 +3,8 @@ using Wintainium.Core.Data;
 namespace Wintainium.Core.Releases;
 
 /// <summary>Why a shown release is an older, saved answer.</summary>
-public sealed record StaleInfo(string Reason, string Site, DateTime? FetchedUtc);
+/// <param name="Problem">What went wrong, for the log (<see cref="LookupStatus.Explain"/>); "" when not known.</param>
+public sealed record StaleInfo(string Reason, string Site, DateTime? FetchedUtc, string Problem = "");
 
 /// <summary>The outcome of looking up one app: a release (maybe a saved one), or a failure status.</summary>
 public sealed record LookupResult
@@ -15,6 +16,9 @@ public sealed record LookupResult
 
     /// <summary>Failure status when there is no release to show (token rejected, rate limited, site busy, lookup failed).</summary>
     public string? FailureStatus { get; init; }
+
+    /// <summary>What went wrong, for the log, when there is no release to show.</summary>
+    public string Problem { get; init; } = "";
 }
 
 /// <summary>
@@ -96,15 +100,16 @@ public sealed class ReleaseLookup
                 return new LookupResult
                 {
                     Release = c.Release,
-                    Stale = new StaleInfo(reason, ReleaseSources.SiteName(app), c.FetchedUtc),
+                    Stale = new StaleInfo(reason, ReleaseSources.SiteName(app), c.FetchedUtc, LookupStatus.Explain(ex)),
                 };
             }
 
-            return new LookupResult { FailureStatus = reason };
+            return new LookupResult { FailureStatus = reason, Problem = LookupStatus.Explain(ex) };
         }
 
         if (release is not null)
         {
+            release = Dated(app, release, c);
             lock (gate)
             {
                 cache.Set(app.Name, release, utcNow());
@@ -113,6 +118,23 @@ public sealed class ReleaseLookup
         }
 
         return new LookupResult { Release = release };
+    }
+
+    /// <summary>
+    /// itch.io's version check gives no date, and a version like "a8c30565" can't be compared with a
+    /// program's. So the same version keeps its saved date, and a new one counts as released now, when
+    /// it was first seen. The first check of an app has nothing to compare with and stays without one.
+    /// </summary>
+    private ReleaseInfo Dated(AppEntry app, ReleaseInfo release, CachedRelease? saved)
+    {
+        if (release.Date is not null || saved is null || saved.Release.Tag.Length == 0
+            || !string.Equals(app.Source, "itch", StringComparison.OrdinalIgnoreCase))
+        {
+            return release;
+        }
+
+        bool same = string.Equals(saved.Release.Tag, release.Tag, StringComparison.OrdinalIgnoreCase);
+        return release with { Date = same ? saved.Release.Date : utcNow() };
     }
 
     /// <summary>

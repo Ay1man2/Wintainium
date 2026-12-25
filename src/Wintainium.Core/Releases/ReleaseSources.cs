@@ -16,7 +16,6 @@ namespace Wintainium.Core.Releases;
 public sealed partial class ReleaseSources
 {
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
-    public static readonly TimeSpan ItchTimeout = TimeSpan.FromSeconds(20);
 
     private readonly HttpClient http;
 
@@ -30,9 +29,6 @@ public sealed partial class ReleaseSources
     public string? GitHubToken { get; set; }
 
     public static string UserAgent => $"Wintainium/{AppInfo.Version}";
-
-    /// <summary>itch.io serves web pages, not an API, and is quicker to refuse requests that don't look like a browser.</summary>
-    public static string ItchUserAgent => $"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Wintainium/{AppInfo.Version} (+https://github.com/Ay1man2/Wintainium)";
 
     /// <summary>The address a non-GitHub app is looked up at (GitHub's is built in), or null (Get-LookupUrl).</summary>
     public static string? LookupUrl(AppEntry app)
@@ -86,10 +82,12 @@ public sealed partial class ReleaseSources
                 return await GitHubAsync(app, cancel).ConfigureAwait(false);
             case "gitea":
                 return FromGiteaOrGitHub(await GetJsonAsync(lookup!, cancel).ConfigureAwait(false), useAssetDates: false, gitHub: false);
+            case "gitlab" when EsDeRelease.IsOldApi(lookup):
+                return EsDeRelease.Read(await GetJsonAsync(EsDeRelease.FileUrl, cancel).ConfigureAwait(false));
             case "gitlab":
                 return FromGitLab(await GetJsonAsync(lookup!, cancel).ConfigureAwait(false));
             case "itch":
-                return ItchPage.Read(await GetItchPageAsync(lookup!, cancel).ConfigureAwait(false), lookup!, app.Asset);
+                return await ItchAsync(lookup!, cancel).ConfigureAwait(false);
             case "dolphin":
                 return FromDolphin(await GetJsonAsync(lookup!, cancel).ConfigureAwait(false));
             default:
@@ -268,13 +266,22 @@ public sealed partial class ReleaseSources
         }
     }
 
-    private async Task<string> GetItchPageAsync(string url, CancellationToken cancel)
+    /// <summary>Asks itch.io's version check for each usual Windows channel name until one is known.</summary>
+    private async Task<ReleaseInfo> ItchAsync(string page, CancellationToken cancel)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.TryAddWithoutValidation("User-Agent", ItchUserAgent);
-        req.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-        req.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
-        return await SendAsync(req, ItchTimeout, cancel).ConfigureAwait(false);
+        foreach (string url in ItchVersion.Addresses(page))
+        {
+            try
+            {
+                return ItchVersion.Read(await GetJsonAsync(url, cancel).ConfigureAwait(false), page);
+            }
+            catch (LookupException ex) when (ItchVersion.IsUnknownChannel(ex))
+            {
+                // not the name this developer uses
+            }
+        }
+
+        throw new LookupException("itch.io's version check knows no Windows download under the usual names");
     }
 
     private async Task<string> SendAsync(HttpRequestMessage req, TimeSpan timeout, CancellationToken cancel)
