@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Json;
+using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
 using Wintainium.Core.Scan;
 using Wintainium.Core.Session;
@@ -51,6 +52,7 @@ public sealed class GetAppsTests : IDisposable
     private readonly HashSet<string> onDisk = [];
     private readonly List<AppEntry> lookups = [];
     private ReleaseInfo? latest;
+    private Exception? lookupFails;
 
     public GetAppsTests()
     {
@@ -82,13 +84,33 @@ public sealed class GetAppsTests : IDisposable
 
     private GetApps Get(bool sevenZip = true)
     {
-        var add = new AddApp(rig.Ctx, new Updater(rig.Ctx, list), list, rig.Dir.File("Apps"), (e, _) =>
+        AddApp Add(ILog log)
         {
-            lookups.Add(e);
-            return Task.FromResult(latest);
-        });
-        return new GetApps(Catalog.Parse(Made), add, rig.Log, sevenZip, onDisk.Contains);
+            InstallContext ctx = Logging(log);
+            return new AddApp(ctx, new Updater(ctx, list), list, rig.Dir.File("Apps"), (e, _) =>
+            {
+                lookups.Add(e);
+                return lookupFails is null ? Task.FromResult(latest) : throw lookupFails;
+            });
+        }
+
+        return new GetApps(Catalog.Parse(Made), Add, rig.Log, sevenZip, onDisk.Contains);
     }
+
+    private InstallContext Logging(ILog log) => new()
+    {
+        Http = rig.Client,
+        Log = log,
+        Prompts = rig.Prompts,
+        Shell = rig.Shell,
+        Mark = rig.Mark,
+        Progress = rig.Progress,
+        DownloadDir = rig.Ctx.DownloadDir,
+        EmuDeckExe = rig.Ctx.EmuDeckExe,
+        EmuDeckData = rig.Ctx.EmuDeckData,
+        TempDir = rig.Ctx.TempDir,
+        Delay = (_, _) => Task.CompletedTask,
+    };
 
     private static KnownApp App(GetApps get, string name) => get.Apps.Single(a => a.Name == name);
 
@@ -223,6 +245,67 @@ public sealed class GetAppsTests : IDisposable
         Assert.NotEmpty(r.Problem);
         Assert.Empty(list.Entries);
         Assert.False(Directory.Exists(rig.Dir.File("Apps/Kite")));
+    }
+
+    [Fact]
+    public async Task A_failure_keeps_its_own_reason_when_the_next_app_works()
+    {
+        GetApps get = Get();
+        latest = new ReleaseInfo { Tag = "v2", Assets = [new ReleaseAsset("kite-abc123-win64.zip", Base + "kite-abc123-win64.zip", "sha256:" + new string('0', 64))] };
+        GetResult bad = await get.InstallAsync(App(get, "Kite"));
+        latest = Release("v1.5");
+        GetResult good = await get.InstallAsync(App(get, "Boat"));
+
+        Assert.Null(bad.Added);
+        Assert.StartsWith("SHA-256 does NOT match", bad.Problem, StringComparison.Ordinal);
+        Assert.Equal("", good.Problem);
+        Assert.Equal("Boat", Assert.Single(list.Entries).Name);
+        Assert.False(Directory.Exists(rig.Dir.File("Apps/Kite")));
+        Assert.False(File.Exists(Path.Combine(rig.Ctx.DownloadDir, "kite-abc123-win64.zip")));
+    }
+
+    [Fact]
+    public async Task Saying_no_to_a_folder_in_use_is_not_a_failure()
+    {
+        rig.Dir.Write("Apps/Boat/mine.txt", "x");
+        latest = Release("v1.5");
+        GetApps get = Get();
+        GetResult r = await get.InstallAsync(App(get, "Boat")); // the fake answers No
+        Assert.Null(r.Added);
+        Assert.Equal("", r.Problem);
+        Assert.Single(rig.Prompts.Asked);
+    }
+
+    [Fact]
+    public async Task A_missing_release_does_not_point_to_Edit()
+    {
+        lookupFails = new LookupException("404", HttpStatusCode.NotFound, "", unreachable: false);
+        GetApps get = Get();
+        Assert.Equal("Could not read the releases: there is no release at that link (404).", (await get.InstallAsync(App(get, "Kite"))).Problem);
+    }
+
+    [Fact]
+    public async Task Cancel_in_the_middle_of_a_download_leaves_nothing()
+    {
+        latest = Release("v1.5");
+        GetApps get = Get();
+        using var cancel = new CancellationTokenSource();
+        int seen = 0;
+        rig.Progress.OnSeen = what =>
+        {
+            if (what.Contains(" of ", StringComparison.Ordinal))
+            {
+                seen++;
+                cancel.Cancel();
+            }
+        };
+        GetResult r = await get.InstallAsync(App(get, "Boat"), cancel.Token);
+        Assert.True(seen > 0); // the download had started
+        Assert.Null(r.Added);
+        Assert.Equal("", r.Problem);
+        Assert.Empty(list.Entries);
+        Assert.False(Directory.Exists(rig.Dir.File("Apps/Boat")));
+        Assert.Empty(Directory.GetFiles(rig.Ctx.DownloadDir));
     }
 
     [Fact]

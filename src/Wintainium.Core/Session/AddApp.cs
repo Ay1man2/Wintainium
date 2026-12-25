@@ -11,13 +11,16 @@ namespace Wintainium.Core.Session;
 /// <summary>Where a pasted link points: the fields a new entry starts with (A-01).</summary>
 public sealed record AddSource(string Source, string Repo, string Url, string Api, string ShortName)
 {
-    /// <summary>A rolling release to follow; "" for the newest. Only known apps (Get apps) set this and the two below.</summary>
+    /// <summary>A rolling release to follow; "" for the newest. Only known apps (Get apps) set this and the rest.</summary>
     public string Tag { get; init; } = "";
 
     public int? GraceDays { get; init; }
 
     /// <summary>Where the file is when the release doesn't hold it, with {version}.</summary>
     public string DownloadUrl { get; init; } = "";
+
+    /// <summary>From the built-in list, so there is no Edit to point to when its lookup fails.</summary>
+    public bool Known { get; init; }
 }
 
 /// <summary>
@@ -166,7 +169,7 @@ public sealed partial class AddApp
         catch (Exception ex) when (ex is LookupException or HttpRequestException or IOException or System.Text.Json.JsonException or InvalidOperationException
                                    || (ex is OperationCanceledException && !cancel.IsCancellationRequested))
         {
-            why = Explain(ex, NewEntry(source, source.ShortName, prerelease));
+            why = Explain(ex, NewEntry(source, source.ShortName, prerelease), source.Known);
         }
 
         cancel.ThrowIfCancellationRequested();
@@ -174,11 +177,11 @@ public sealed partial class AddApp
         return new AddRelease(prerelease, null, $"Could not read the releases: {why}");
     }
 
-    private static string Explain(Exception ex, AppEntry app)
+    private static string Explain(Exception ex, AppEntry app, bool known)
     {
         if (ex is LookupException { Status: System.Net.HttpStatusCode.NotFound })
         {
-            return app.Source == "github" && !app.Prerelease
+            return app.Source == "github" && !app.Prerelease && !known
                 ? "there is no release at that link (404). If the project only has pre-releases, choose Edit and tick pre-releases."
                 : "there is no release at that link (404).";
         }

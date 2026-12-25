@@ -32,7 +32,7 @@
     </DataTemplate>
     <DataTemplate x:Key="TickRow">
       <CheckBox Style="{StaticResource BoxTick}" IsChecked="{Binding Ticked}" Content="{Binding}" ContentTemplate="{StaticResource RowText}"
-                HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}" Click="Tick_Click"/>
+                HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}" Checked="Tick_Changed" Unchecked="Tick_Changed"/>
     </DataTemplate>
     <!-- nothing to tick: the texts stay in line with the rows above -->
     <DataTemplate x:Key="PlainRow">

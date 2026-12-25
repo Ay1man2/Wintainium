@@ -170,7 +170,7 @@ public sealed class AppSession : IDisposable
 
     /// <summary>Get apps: the known apps, installed the same way as with <see cref="AddApp"/>.</summary>
     public GetApps GetApps(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null) =>
-        new(Catalog.LoadBuiltIn(), AddApp(prompts, shell, threats, log), log ?? Log, File.Exists(InstallContext(prompts, shell).SevenZip));
+        new(Catalog.LoadBuiltIn(), l => AddApp(prompts, shell, threats, l), log ?? Log, File.Exists(InstallContext(prompts, shell).SevenZip));
 
     /// <summary>Looks one app up with the saved token, without the cache.</summary>
     internal async Task<ReleaseInfo?> LatestReleaseAsync(AppEntry entry, CancellationToken cancel)

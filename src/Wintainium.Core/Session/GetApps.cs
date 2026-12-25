@@ -31,7 +31,7 @@ public sealed record KnownApp(string Name, string About, string How, string Asse
             e.Asset,
             site.Length > 0 ? site : $"https://github.com/{e.Repo}/releases",
             e.Prerelease,
-            new AddSource(e.Source, e.Repo, e.Url, e.Api, e.Name) { Tag = e.Tag, GraceDays = e.GraceDays, DownloadUrl = e.DownloadUrl },
+            new AddSource(e.Source, e.Repo, e.Url, e.Api, e.Name) { Tag = e.Tag, Known = true, GraceDays = e.GraceDays, DownloadUrl = e.DownloadUrl },
             json.GetStringList("exe"));
     }
 }
@@ -60,17 +60,19 @@ public sealed record GetResult(AppEntry? Added, string Problem);
 public sealed class GetApps
 {
     private readonly AddApp add;
-    private readonly ILog log;
+    private readonly ReasonLog log;
     private readonly bool sevenZip;
     private readonly Func<string, bool> exists;
 
+    /// <param name="add">Makes the Add app that installs, writing to the log it is given.</param>
     /// <param name="sevenZip">.7z files can be unpacked on this PC.</param>
     /// <param name="exists">Looks for a program by its full path.</param>
-    public GetApps(IEnumerable<JsonObject> catalog, AddApp add, ILog log, bool sevenZip, Func<string, bool>? exists = null)
+    public GetApps(IEnumerable<JsonObject> catalog, Func<ILog, AddApp> add, ILog log, bool sevenZip, Func<string, bool>? exists = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        this.add = add ?? throw new ArgumentNullException(nameof(add));
-        this.log = log ?? throw new ArgumentNullException(nameof(log));
+        ArgumentNullException.ThrowIfNull(add);
+        this.log = new ReasonLog(log ?? throw new ArgumentNullException(nameof(log)));
+        this.add = add(this.log);
         this.sevenZip = sevenZip;
         this.exists = exists ?? File.Exists;
         Apps = [.. catalog.Select(KnownApp.From).OfType<KnownApp>()];
@@ -119,6 +121,7 @@ public sealed class GetApps
     public async Task<GetResult> InstallAsync(KnownApp app, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(app);
+        log.Forget();
         log.Write("");
         log.Write($"Getting {app.Name}...", LogColor.Cyan);
         try
@@ -141,7 +144,8 @@ public sealed class GetApps
             plan.Name = app.Name;
             plan.File = files[0];
             AppEntry? added = await add.CarryOutAsync(plan, cancel).ConfigureAwait(false);
-            return new GetResult(added, added is not null || cancel.IsCancellationRequested ? "" : "Not installed. The lines below say why.");
+            // no reason was logged when a question was answered with No or Cancel
+            return new GetResult(added, added is not null || cancel.IsCancellationRequested ? "" : log.Reason);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -155,6 +159,34 @@ public sealed class GetApps
             log.Write($"Error: {ex.Message}", LogColor.Red);
             return new GetResult(null, ex.Message);
         }
+    }
+
+    /// <summary>Passes everything on and remembers why an install failed: the first red line, else the first yellow one.</summary>
+    private sealed class ReasonLog(ILog inner) : ILog
+    {
+        private string red = "";
+        private string yellow = "";
+
+        public string Reason => red.Length > 0 ? red : yellow;
+
+        public void Forget() => red = yellow = "";
+
+        public void Write(string text, LogColor color = LogColor.Default)
+        {
+            string line = (text ?? "").Trim();
+            if (color == LogColor.Red && red.Length == 0)
+            {
+                red = line;
+            }
+            else if (color == LogColor.Yellow && yellow.Length == 0)
+            {
+                yellow = line;
+            }
+
+            inner.Write(text ?? "", color);
+        }
+
+        public void Progress(string text) => inner.Progress(text);
     }
 
     // catalog paths use backslashes, also where the tests run

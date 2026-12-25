@@ -69,7 +69,15 @@ public partial class GetAppsWindow : BoxWindow
         Scroll.ScrollToTop();
     }
 
-    private void Tick_Click(object sender, RoutedEventArgs e) => ShowCount();
+    /// <summary>Not Click, which a screen reader's toggle doesn't raise. The row may not have the new value yet.</summary>
+    private void Tick_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { DataContext: GetAppsItem item } box)
+        {
+            item.Ticked = box.IsChecked == true;
+            ShowCount();
+        }
+    }
 
     /// <summary>Counts ticks the search hides too, so the button always says what it will install.</summary>
     private void ShowCount()

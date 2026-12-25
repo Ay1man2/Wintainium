@@ -218,7 +218,7 @@ internal static class Steps
         app.WaitFor("the search to leave nothing", () => AppWindow.Ticks(get).Count == 0);
         app.Type(get, "SearchBox", "MELON");
         app.WaitFor("the search to leave one app", () => AppWindow.Ticks(get).Select(t => t.Name).SequenceEqual([wanted]));
-        AppWindow.ClickTick(get, wanted);
+        AppWindow.Tick(get, wanted);
         app.WaitFor("Install to be on", () => AppWindow.IsOn(get, "Install"));
         app.Shot("ticked");
         app.Press(get, "Install");

@@ -60,13 +60,6 @@ internal static class Native
         }
     }
 
-    public static void Click(System.Windows.Point at)
-    {
-        MoveTo(at);
-        mouse_event(LeftDown, 0, 0, 0, UIntPtr.Zero);
-        mouse_event(LeftUp, 0, 0, 0, UIntPtr.Zero);
-    }
-
     public static void RightClick(System.Windows.Point at)
     {
         MoveTo(at);
