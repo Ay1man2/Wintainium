@@ -117,31 +117,37 @@
           </StackPanel>
         </Grid>
 
-        <Grid x:Name="AlsoRow" Style="{StaticResource Row}">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBlock Style="{StaticResource Label}" Text="Also offer"/>
-          <StackPanel Grid.Column="1">
-            <TextBox x:Name="AlsoBox" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Also offer"/>
-            <TextBlock Style="{StaticResource Note}" Text="Double-clicking the app in the list then asks which way to use."/>
-          </StackPanel>
-          <Button x:Name="AlsoButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Choose..." AutomationProperties.Name="Choose what else to offer" Click="Also_Click"/>
-        </Grid>
+        <!-- shown by More options -->
+        <StackPanel x:Name="MorePanel" Visibility="Collapsed">
+          <Grid x:Name="AlsoRow" Style="{StaticResource Row}">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource Label}" Text="Also offer"/>
+            <StackPanel Grid.Column="1">
+              <TextBox x:Name="AlsoBox" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Also offer"/>
+              <TextBlock Style="{StaticResource Note}" Text="Double-clicking the app in the list then asks which way to use."/>
+            </StackPanel>
+            <Button x:Name="AlsoButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Choose..." AutomationProperties.Name="Choose what else to offer" Click="Also_Click"/>
+          </Grid>
 
-        <Grid x:Name="GraceRow" Style="{StaticResource Row}">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBlock Style="{StaticResource Label}" Text="Grace period"/>
-          <StackPanel Grid.Column="1">
-            <TextBox x:Name="GraceBox" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Grace period"/>
-            <TextBlock Style="{StaticResource Note}" Text="How much newer a release must be to count as an update, when version numbers can't be compared. Raise it for nightlies."/>
-          </StackPanel>
-          <Button x:Name="GraceButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Choose..." AutomationProperties.Name="Choose the grace period" Click="Grace_Click"/>
-        </Grid>
+          <Grid x:Name="GraceRow" Style="{StaticResource Row}">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource Label}" Text="Grace period"/>
+            <StackPanel Grid.Column="1">
+              <TextBox x:Name="GraceBox" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Grace period"/>
+              <TextBlock Style="{StaticResource Note}" Text="How much newer a release must be to count as an update, when version numbers can't be compared. Raise it for nightlies."/>
+            </StackPanel>
+            <Button x:Name="GraceButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Choose..." AutomationProperties.Name="Choose the grace period" Click="Grace_Click"/>
+          </Grid>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
 
     <TextBlock x:Name="Problem" Grid.Row="1" Style="{StaticResource Note}" FontSize="13" Foreground="#F38BA8" Margin="0"
                AutomationProperties.LiveSetting="Assertive"/>
   </Grid>
+  <ui:BoxWindow.LeftButton>
+    <Button x:Name="MoreButton" Style="{StaticResource BoxButton}" Content="More options" Margin="0" Click="More_Click"/>
+  </ui:BoxWindow.LeftButton>
   <ui:BoxWindow.Buttons>
     <StackPanel Orientation="Horizontal">
       <Button x:Name="SaveButton" Style="{StaticResource BoxPrimary}" Content="Save" IsDefault="True" Click="Save_Click"/>

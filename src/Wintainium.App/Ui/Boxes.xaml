@@ -14,7 +14,10 @@
           <Border Background="{TemplateBinding Background}">
             <AdornerDecorator>
               <DockPanel Margin="20,18,20,20">
-                <ContentPresenter DockPanel.Dock="Bottom" ContentSource="Buttons" HorizontalAlignment="Right" Margin="0,14,-2,-2"/>
+                <DockPanel DockPanel.Dock="Bottom" Margin="-2,14,-2,-2">
+                  <ContentPresenter DockPanel.Dock="Left" ContentSource="LeftButton"/>
+                  <ContentPresenter ContentSource="Buttons" HorizontalAlignment="Right"/>
+                </DockPanel>
                 <Grid>
                   <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

@@ -46,6 +46,7 @@ public partial class EditWindow : BoxWindow
         offered = form.Methods;
         MethodList.ItemsSource = methods;
         AlsoRow.Visibility = Show(methods.Count > 1);
+        MoreButton.Visibility = Show(methods.Count > 1 || edit.HasGraceDays);
         ready = true;
         ShowForm();
         ContentRendered += async (_, _) =>
@@ -239,6 +240,20 @@ public partial class EditWindow : BoxWindow
         var picked = (MethodChoice)((RadioButton)sender).DataContext;
         form = form with { Methods = EditApp.PutFirst(offered, picked.Method) };
         ShowForm();
+    }
+
+    /// <summary>Shows or hides the settings most apps never need.</summary>
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        bool more = !MorePanel.IsVisible;
+        MorePanel.Visibility = Show(more);
+        MoreButton.Content = more ? "Fewer options" : "More options";
+        if (more)
+        {
+            // on a small screen they are below the edge
+            UpdateLayout();
+            MorePanel.BringIntoView();
+        }
     }
 
     private void Also_Click(object sender, RoutedEventArgs e)
