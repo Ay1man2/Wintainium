@@ -132,6 +132,10 @@ internal sealed class AppWindow : IDisposable
     public static bool IsOn(AutomationElement dialog, string button) =>
         All(dialog, ControlType.Button).Any(b => b.Current.Name == button && b.Current.IsEnabled);
 
+    /// <summary>True when a dialog's button can be seen. Collapsed ones are still listed, but off screen.</summary>
+    public static bool IsShown(AutomationElement dialog, string button) =>
+        All(dialog, ControlType.Button).Any(b => b.Current.Name == button && !b.Current.IsOffscreen);
+
     public void WaitForText(AutomationElement dialog, string text) =>
         WaitFor($"\"{text}\"", () => Texts(dialog).Any(t => t.Contains(text, StringComparison.Ordinal)));
 
