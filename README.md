@@ -114,7 +114,13 @@ A build run this way always runs in place: it never installs itself.
 
 ## Updating and uninstalling
 
-**Updating:** Wintainium tracks itself (Scan offers it, and its row is shown in gold). When a new version is out, update it like any other app: it downloads the new `Wintainium.exe`, checks it against the published SHA-256 and runs it; close Wintainium when asked and it reopens updated. You can also just download and run a newer `Wintainium.exe`. Either way your app list, settings and token are kept, and an older exe never replaces a newer install. In a portable folder, Wintainium opens the release page instead: close it and unpack the new portable zip over the folder (your list is kept). From the source, `git pull` and run it again.
+**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **More > Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and asks before running it. Close Wintainium when asked, and it reopens updated.
+
+You can also update by hand: close Wintainium, then download and run the new [`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe). It replaces the installed version. Either way your app list, settings and token are kept, and an older exe never replaces a newer install.
+
+- **UPDATE only opens the release page?** In an installed copy, that is an old setting from v0.2.0. Update by hand this time. To make the row work from then on, right-click Wintainium > **Edit...**, set **File to get** to `Wintainium.exe` with **Choose...**, select **installer** under **Update by**, and click **Save**.
+- **Portable zip:** here **UPDATE** opens the release page on purpose. Download the new portable zip, close Wintainium and unpack the zip over its folder; your list, settings and token are kept. Don't run a downloaded `Wintainium.exe` instead: it would install a separate copy.
+- **From the source:** `git pull` and run it again.
 
 **Uninstalling:** Settings > Apps > Installed apps > Wintainium > Uninstall. It asks whether to delete your app list, settings and token or keep them in `%LOCALAPPDATA%\Programs\Wintainium` so a later install picks up where you left off. It never touches the apps it tracks. From a terminal, `Wintainium.exe --uninstall` does the same. For the portable zip or a clone, delete the folder.
 
