@@ -6,6 +6,17 @@
   <!-- the two to pick from in Setup -->
   <FontFamily x:Key="MontserratFont">pack://application:,,,/Fonts/#Montserrat, Segoe UI</FontFamily>
   <FontFamily x:Key="SegoeFont">Segoe UI</FontFamily>
+  <!-- The Wintainium name as a title or label: its own font and the gold glow, whatever UiFont is.
+       The font is a renamed Latin subset, see Fonts/OFL-WintainiumName.txt. -->
+  <FontFamily x:Key="NameFont">pack://application:,,,/Fonts/#Wintainium Name, Segoe UI</FontFamily>
+  <SolidColorBrush x:Key="NameGold" Color="#F5C542"/>
+  <DropShadowEffect x:Key="NameGlow" Color="#F5C542" BlurRadius="8" ShadowDepth="0" Opacity="0.55"/>
+  <Style TargetType="TextBlock" x:Key="NameText">
+    <Setter Property="FontFamily" Value="{StaticResource NameFont}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="Foreground" Value="{StaticResource NameGold}"/>
+    <Setter Property="Effect" Value="{StaticResource NameGlow}"/>
+  </Style>
   <!-- menus and tooltips don't take the font from their window -->
   <Style TargetType="ContextMenu">
     <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>

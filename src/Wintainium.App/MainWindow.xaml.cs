@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Title = $"{AppInfo.Name} {AppInfo.Version}";
+        VersionText.Text = $"v{AppInfo.Version}";
         this.dataFolder = dataFolder;
         this.setupFirst = setupFirst;
         log = new WindowLog(Dispatcher, LogScroll, StatusText);

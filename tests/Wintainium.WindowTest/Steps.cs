@@ -36,6 +36,7 @@ internal static class Steps
         Row(app, SampleData.Missing, "exe not found");
         Row(app, SampleData.Manual, "check manually");
         Contains(app.TextOf("Summary"), "1 update available  -  1 needs attention  -  5 apps");
+        True(System.Text.RegularExpressions.Regex.IsMatch(app.TextOf("VersionText"), @"^v\d+\.\d+\.\d+$"), $"no version under the title: \"{app.TextOf("VersionText")}\"");
     }
 
     private static void SearchAndFilter(AppWindow app, SampleData data)

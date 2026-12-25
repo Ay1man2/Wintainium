@@ -216,4 +216,4 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-[GPL-3.0](LICENSE). If you share a modified version, keep it under the GPL and keep the license notice. The Montserrat font in `src/Wintainium.App/Fonts` has its own license, the [SIL Open Font License](src/Wintainium.App/Fonts/OFL.txt).
+[GPL-3.0](LICENSE). If you share a modified version, keep it under the GPL and keep the license notice. The Montserrat font in `src/Wintainium.App/Fonts` has its own license, the [SIL Open Font License](src/Wintainium.App/Fonts/OFL.txt). So does the font of the Wintainium name there, a renamed subset of Orbitron ([license](src/Wintainium.App/Fonts/OFL-WintainiumName.txt)).

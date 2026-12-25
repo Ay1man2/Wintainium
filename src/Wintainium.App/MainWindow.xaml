@@ -15,8 +15,15 @@
     </Grid.RowDefinitions>
 
     <StackPanel Grid.Row="0" Margin="20,16,20,6">
-      <TextBlock Text="Wintainium" FontSize="22" FontWeight="SemiBold"/>
-      <TextBlock x:Name="Summary" Foreground="#A6ADC8" Margin="0,2,0,0" Text="Checking..."/>
+      <TextBlock Style="{StaticResource NameText}" Text="Wintainium" FontSize="28">
+        <!-- a wider glow, for the bigger letters -->
+        <TextBlock.Effect><DropShadowEffect Color="#F5C542" BlurRadius="14" ShadowDepth="0" Opacity="0.5"/></TextBlock.Effect>
+      </TextBlock>
+      <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+        <TextBlock x:Name="VersionText" Foreground="#A6ADC8"/>
+        <TextBlock Foreground="#A6ADC8" Text="  -  "/>
+        <TextBlock x:Name="Summary" Foreground="#A6ADC8" Text="Checking..."/>
+      </StackPanel>
     </StackPanel>
 
     <WrapPanel Grid.Row="1" Margin="20,8,20,4">
@@ -134,14 +141,11 @@
             <Style TargetType="TextBlock">
               <Style.Triggers>
                 <DataTrigger Binding="{Binding Gold}" Value="True">
-                  <Setter Property="Foreground" Value="#F5C542"/>
-                  <Setter Property="FontWeight" Value="SemiBold"/>
+                  <Setter Property="FontFamily" Value="{StaticResource NameFont}"/>
+                  <Setter Property="FontSize" Value="14"/>
+                  <Setter Property="Foreground" Value="{StaticResource NameGold}"/>
+                  <Setter Property="Effect" Value="{StaticResource NameGlow}"/>
                   <Setter Property="ToolTip" Value="Wintainium keeping itself up to date (right-click to turn off the gold)"/>
-                  <Setter Property="Effect">
-                    <Setter.Value>
-                      <DropShadowEffect Color="#F5C542" BlurRadius="8" ShadowDepth="0" Opacity="0.55"/>
-                    </Setter.Value>
-                  </Setter>
                 </DataTrigger>
               </Style.Triggers>
             </Style>
