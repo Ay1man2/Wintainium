@@ -57,7 +57,7 @@ jobs:
           "Wintainium.exe: $mb MB"
           "Wintainium.exe (self-contained, single file): **$mb MB**" | Out-File $env:GITHUB_STEP_SUMMARY -Append
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: Wintainium-exe
           path: publish/Wintainium.exe
@@ -80,7 +80,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: Wintainium-exe
           path: exe
@@ -91,7 +91,7 @@ jobs:
       - name: Click through the window
         run: dotnet run --project tests/Wintainium.WindowTest -c Release --no-build -- exe/Wintainium.exe screenshots
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: window-test-screenshots
