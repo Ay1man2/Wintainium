@@ -11,7 +11,7 @@
 - Setup has a **Font** choice on its first step: Montserrat (the default) or Segoe UI, the font of earlier versions. A click changes the whole app right away, without a restart. It is saved as `font` in `wintainium-settings.json`.
 
 ### Changed
-- A zip update checks again that the app isn't running right before its files are backed up and replaced, so an app started during the download is left alone. If replacing files fails part-way, the log says so and how to put the backup back.
+- A zip update checks again that the app isn't running right before its files are backed up and replaced, so an app started during the download is left alone. If replacing files fails part-way, the app folder is put back as it was.
 - **Add app** is one window instead of up to seven questions. Paste or drop a link (a link you copied is offered as a button), and it shows the name, latest version, file and install folder it will use. **Install** takes them as they are. **Edit** opens every answer as a field, all optional: name, pre-releases, install now or already installed, folders and programs with Browse, which file, asking for the main program, mod or data pack. Progress shows in the window, and Cancel stops the install and removes what it had put in place; if something goes wrong, your answers stay so you can try again.
 - Add app understands links copied from the address bar with something after the project name, such as `?tab=readme-ov-file` or `#readme`. They used to end in "no release".
 - When a download holds several programs, Add app picks the one named like the app, or the only one that isn't a helper such as an uninstaller or crash reporter. It still asks when that isn't clear.
@@ -25,6 +25,11 @@
 - The grey text above a question shows only what belongs to that action, not messages from an earlier check.
 - The app list appears as soon as Wintainium opens, filled in from the last check, instead of staying empty until every release source has answered. Rows still being checked are dimmed with "..." after their status (or say "checking..." when there is no earlier answer) and change in place as answers come in, while the line under the title counts down. The list is sorted once, at the end, and the selected app and scroll position are kept. Refresh and Re-check all work the same way.
 - "Which file?" suggests a file only when it clearly fits your PC better than the others. When several fit equally well, such as one file per screen shape, or an installer and a zip of the same version, nothing is selected and you pick the one you want.
+
+### Fixed
+- A zip update no longer stops half-way when the new release has a file where the app has a folder of the same name, or the other way round (mGBA 0.11 does this with a shader). The old folder or file stays next to the new one with `.old` added to its name, so nothing of yours in it is lost, and it is listed with the other leftover files. An update that would push the app's own program aside this way is refused before anything changes.
+- A zip update that fails while replacing files puts the app folder back as it was. If some files can't be put back, the log lists them and names the backup.
+- An app whose zip update failed keeps showing **UPDATE**. It could say "up to date" because the new program file had already been copied; that file is now replaced last.
 
 ## v0.4.1 - 2026-11-30
 

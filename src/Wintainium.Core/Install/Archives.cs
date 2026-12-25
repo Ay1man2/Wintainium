@@ -53,11 +53,11 @@ public static partial class Archives
 
     /// <summary>
     /// <see cref="ExpandToFolderAsync"/>, also returning the full path of every file it wrote.
-    /// <paramref name="prepare"/> is called with the folder the files will go into, before anything
-    /// is written there (to back it up); when it returns false nothing is written and null is returned.
+    /// <paramref name="install"/> replaces the plain copy: it gets the unpacked folder, the folder the
+    /// files go into and what to call after each file it wrote; null is returned when it returns false.
     /// <paramref name="writing"/> is called with each file's full path just before it is written.
     /// </summary>
-    public static async Task<UnpackResult?> ExpandAsync(string file, string dir, InstallContext ctx, string? exeName = null, Func<string, bool>? prepare = null, Action<string>? writing = null, CancellationToken cancel = default)
+    public static async Task<UnpackResult?> ExpandAsync(string file, string dir, InstallContext ctx, string? exeName = null, Func<string, string, Action<string>, bool>? install = null, Action<string>? writing = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         string tmp = Path.Combine(ctx.TempDir, "wintainium-" + Guid.NewGuid().ToString("N"));
@@ -87,21 +87,28 @@ public static partial class Archives
             }
 
             string target = TargetFolder(src, dir, exeName);
-            if (prepare is not null && !prepare(target))
-            {
-                return null;
-            }
-
             string? host = HostUrl(ctx.Mark.Read(file));
             var written = new List<string>();
-            CopyTree(src, target, f =>
+            void Copied(string f)
             {
                 written.Add(f);
                 if (host is not null)
                 {
                     MarkIfRunnable(f, host, ctx.Mark);
                 }
-            }, writing);
+            }
+
+            if (install is not null)
+            {
+                return install(src, target, Copied) ? new UnpackResult(target, written) : null;
+            }
+
+            if (FolderUpdate.FindClashes(src, target) is [string clash, ..])
+            {
+                throw new IOException($"{Path.Combine(target, clash)} is {(Directory.Exists(Path.Combine(target, clash)) ? "a folder there and a file" : "a file there and a folder")} in the download. Nothing was unpacked. Choose another folder.");
+            }
+
+            CopyTree(src, target, Copied, writing);
             return new UnpackResult(target, written);
         }
         finally

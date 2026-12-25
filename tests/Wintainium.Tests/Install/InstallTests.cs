@@ -646,17 +646,193 @@ public sealed class InstallTests : IDisposable
         Assert.Contains("Skipped because they are running (close them, then update again): Tool", rig.Log.AllText, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task A_copy_that_fails_part_way_says_so_and_names_the_backup()
+    private static readonly DateTime OldDate = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>The row as the next check shows it, for a release from November 2026.</summary>
+    private static AppRow Recheck(AppRow row) => StatusEngine.BuildRow(
+        row.Entry, new LookupResult { Release = new ReleaseInfo { Tag = "v2", Date = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc) } }, new FileExeProbe().Probe(row.Exe), 0, goldSelf: false);
+
+    /// <summary>Every file and folder below the app folder with its text, to compare before and after.</summary>
+    private string[] Snapshot(string name = "Tool")
+    {
+        string dir = rig.Dir.File("apps/" + name);
+        return [.. Directory.GetFileSystemEntries(dir, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+            .Select(p => Path.GetRelativePath(dir, p) + (File.Exists(p) ? "=" + File.ReadAllText(p) + "@" + File.GetLastWriteTimeUtc(p).Ticks : "/"))];
+    }
+
+    /// <summary>Makes the copy of <paramref name="next"/> fail once <paramref name="after"/> is in place: a folder appears there.</summary>
+    private void FailAt(string after, string next, Action? also = null) => rig.Mark.OnMark = f =>
+    {
+        if (f.EndsWith(after, StringComparison.Ordinal) && f.StartsWith(rig.Dir.File("apps"), StringComparison.Ordinal))
+        {
+            File.Delete(rig.Dir.File(next));
+            Directory.CreateDirectory(rig.Dir.File(next));
+            also?.Invoke();
+        }
+    };
+
+    [Fact(DisplayName = "X-33: a folder that became a file is kept as .old, and the update finishes")]
+    public async Task A_folder_that_became_a_file_is_kept_and_the_update_finishes()
     {
         AppRow row = ZipRow("Tool");
-        Directory.CreateDirectory(rig.Dir.File("apps/Tool/b.dll")); // stands in for a locked file
-        zipBytes = MakeZip(("a.dll", "new"), ("b.dll", "new"), ("Tool.exe", "new"));
+        rig.Dir.Write("apps/Tool/shaders/agb001.shader/manifest.ini", "old");
+        rig.Dir.Write("apps/Tool/shaders/agb001.shader/mine.fs", "my own");
+        zipBytes = MakeZip(("shaders/agb001.shader", "new"), ("Tool.exe", "new"));
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.Equal("new", File.ReadAllText(row.Exe));
+        Assert.Equal("new", File.ReadAllText(rig.Dir.File("apps/Tool/shaders/agb001.shader")));
+        Assert.Equal("my own", File.ReadAllText(rig.Dir.File("apps/Tool/shaders/agb001.shader.old/mine.fs")));
+        Assert.Equal("old", File.ReadAllText(rig.Dir.File("apps/Tool/shaders/agb001.shader.old/manifest.ini")));
+        Assert.True(File.Exists(Path.Combine(Assert.Single(Backups), "shaders", "agb001.shader", "mine.fs")));
+        Assert.Contains("was a folder and is a file in the new release. The old one was kept as agb001.shader.old.", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains(Path.Combine("shaders", "agb001.shader.old", "mine.fs"), rig.Prompts.Asked[^1], StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "X-33: a file that became a folder is kept as .old, and the update finishes")]
+    public async Task A_file_that_became_a_folder_is_kept_and_the_update_finishes()
+    {
+        AppRow row = ZipRow("Tool");
+        rig.Dir.Write("apps/Tool/data", "old");
+        rig.Dir.Write("apps/Tool/data.old", "older");
+        zipBytes = MakeZip(("data/a.txt", "new"), ("data.old-2", "in the release"), ("Tool.exe", "new"));
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.Equal("new", File.ReadAllText(row.Exe));
+        Assert.Equal("new", File.ReadAllText(rig.Dir.File("apps/Tool/data/a.txt")));
+        Assert.Equal("older", File.ReadAllText(rig.Dir.File("apps/Tool/data.old")));
+        Assert.Equal("in the release", File.ReadAllText(rig.Dir.File("apps/Tool/data.old-2")));
+        Assert.Equal("old", File.ReadAllText(rig.Dir.File("apps/Tool/data.old-3")));
+        Assert.Contains("was a file and is a folder in the new release", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_empty_folder_that_became_a_file_leaves_nothing_behind()
+    {
+        AppRow row = ZipRow("Tool");
+        Directory.CreateDirectory(rig.Dir.File("apps/Tool/b.dll/sub"));
+        zipBytes = MakeZip(("b.dll", "new"), ("Tool.exe", "new"));
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.Equal("new", File.ReadAllText(rig.Dir.File("apps/Tool/b.dll")));
+        Assert.Empty(Directory.GetDirectories(rig.Dir.File("apps/Tool")));
+        Assert.DoesNotContain("kept as", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "X-33: a release that would push the app's own program aside is refused before anything changes")]
+    [InlineData("bin")]
+    [InlineData("bin/Tool.exe/readme.txt")]
+    public async Task A_clash_with_the_program_itself_changes_nothing(string entry)
+    {
+        string exe = rig.Dir.Write("apps/Tool/bin/Tool.exe", "old");
+        AppEntry app = Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}", "installDir": "{{Esc(rig.Dir.File("apps/Tool"))}}" }""");
+        string[] before = Snapshot();
+        Assert.Equal(UpdateResult.NotDone, await ZipInstaller.InstallAsync(app, ZipFileOf((entry, "new"), ("a.dll", "new")), rig.Ctx, yes: true));
+        Assert.Equal(before, Snapshot());
+        Assert.Empty(Backups);
+        Assert.Contains("Nothing was changed. The download is saved at", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "X-33: a copy that fails part-way is taken back completely, and the app still shows UPDATE")]
+    public async Task A_copy_that_fails_part_way_is_taken_back()
+    {
+        AppRow row = ZipRow("Tool");
+        File.SetLastWriteTimeUtc(row.Exe, OldDate);
+        File.SetLastWriteTimeUtc(rig.Dir.Write("apps/Tool/a.dll", "old"), OldDate);
+        rig.Dir.Write("apps/Tool/shader/mine.fs", "my own");
+        rig.Dir.Write("apps/Tool/save.dat", "s");
+        zipBytes = MakeZip(("a.dll", "new"), ("docs/deep/n.dll", "new"), ("shader", "now a file"), ("Tool.exe", "new"), ("z.dll", "new"));
+        string[] before = Snapshot();
+        FailAt("n.dll", "apps/Tool/z.dll");
         rig.Prompts.Ticks.Enqueue([0]);
         await new Updater(rig.Ctx, null).UpdateAllAsync([row]);
-        Assert.Contains("The update stopped part-way", rig.Log.AllText, StringComparison.Ordinal);
-        Assert.Contains($"rename {Assert.Single(Backups)} back", rig.Log.AllText, StringComparison.Ordinal);
+        Directory.Delete(rig.Dir.File("apps/Tool/z.dll")); // the test's own obstacle
+        Assert.Equal(before, Snapshot());
+        Assert.Equal("old", File.ReadAllText(Path.Combine(Assert.Single(Backups), "a.dll")));
+        Assert.Contains($"The update stopped part-way. {rig.Dir.File("apps/Tool")} was put back as it was. The backup was kept too: {Backups[0]}", rig.Log.AllText, StringComparison.Ordinal);
         Assert.Contains("Not updated (see above): Tool", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("kept as", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Equal(Statuses.Update, Recheck(row).Status);
+    }
+
+    [Fact(DisplayName = "X-33: when putting back fails too, the log names the files and the backup, and the app still shows UPDATE")]
+    public async Task A_copy_that_cannot_be_taken_back_names_the_backup()
+    {
+        AppRow row = ZipRow("Tool");
+        File.SetLastWriteTimeUtc(row.Exe, OldDate);
+        rig.Dir.Write("apps/Tool/a.dll", "old");
+        rig.Dir.Write("apps/Tool/b.dll", "old");
+        zipBytes = MakeZip(("a.dll", "new"), ("b.dll", "new"), ("Tool.exe", "new"), ("z.dll", "new"));
+        FailAt("b.dll", "apps/Tool/z.dll", () => File.Delete(Path.Combine(Backups[0], "a.dll")));
+        rig.Prompts.Ticks.Enqueue([0]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([row]);
+        Assert.Contains("The update stopped part-way, and 1 item(s) in", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("could not be put back:\n    a.dll\n", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains($"rename {Assert.Single(Backups)} back", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Equal("old", File.ReadAllText(rig.Dir.File("apps/Tool/b.dll"))); // the rest is still put back
+        Assert.Equal("old", File.ReadAllText(row.Exe));
+        Assert.Equal(Statuses.Update, Recheck(row).Status);
+    }
+
+    [Fact(DisplayName = "X-33: the app's own program is replaced last, so a stopped copy never says up to date")]
+    public async Task The_program_is_replaced_last()
+    {
+        AppRow row = ZipRow("Tool");
+        zipBytes = MakeZip(("Tool.exe", "new"), ("z/z.dll", "new"), ("a.dll", "new"));
+        var order = new List<string>();
+        rig.Mark.OnMark = f =>
+        {
+            if (f.StartsWith(rig.Dir.File("apps"), StringComparison.Ordinal))
+            {
+                order.Add(Path.GetFileName(f));
+            }
+        };
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.Equal(["a.dll", "z.dll", "Tool.exe"], order);
+        Assert.Equal(["Tool.exe", "a.dll"], Directory.GetFiles(rig.Dir.File("apps/Tool")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_first_install_that_fails_part_way_removes_what_it_unpacked()
+    {
+        string exe = rig.Dir.File("apps/Tool/Tool.exe");
+        AppEntry app = Entry($$"""{ "name": "Tool", "exe": "{{Esc(exe)}}" }""");
+        string zip = ZipFileOf(("a.dll", "new"), ("Tool.exe", "new"), ("z.dll", "new"));
+        rig.Mark.Mark(zip, ZipUrl);
+        FailAt("a.dll", "apps/Tool/z.dll");
+        Assert.Equal(UpdateResult.NotDone, await ZipInstaller.InstallAsync(app, zip, rig.Ctx, yes: true));
+        Assert.Equal(["z.dll/"], Snapshot()); // the test's own obstacle
+        Assert.Contains("The files it had unpacked were removed again.", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [WindowsTheory(DisplayName = "X-33: a file in use stops the update, and everything is put back")]
+    [InlineData("m.dll")]
+    [InlineData("Tool.exe")]
+    [InlineData("shader/open.fs")]
+    public async Task A_file_in_use_stops_the_update_and_everything_is_put_back(string inUse)
+    {
+        AppRow row = ZipRow("Tool");
+        File.SetLastWriteTimeUtc(row.Exe, OldDate);
+        rig.Dir.Write("apps/Tool/a.dll", "old");
+        rig.Dir.Write("apps/Tool/m.dll", "old");
+        rig.Dir.Write("apps/Tool/shader/open.fs", "old");
+        zipBytes = MakeZip(("a.dll", "new"), ("m.dll", "new"), ("n.dll", "new"), ("shader", "now a file"), ("Tool.exe", "new"));
+        string[] before = Snapshot();
+        using (new FileStream(rig.Dir.File("apps/Tool/" + inUse), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        }
+
+        Assert.Equal(before, Snapshot());
+        Assert.Contains("was put back as it was", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Equal(Statuses.Update, Recheck(row).Status);
+    }
+
+    [Fact]
+    public async Task Unpacking_into_a_folder_with_a_clash_writes_nothing()
+    {
+        string dest = rig.Dir.File("apps/Tool");
+        rig.Dir.Write("apps/Tool/b.dll/x.txt", "mine");
+        IOException ex = await Assert.ThrowsAsync<IOException>(() => Archives.ExpandToFolderAsync(ZipFileOf(("a.dll", "new"), ("b.dll", "new")), dest, rig.Ctx));
+        Assert.Contains("is a folder there and a file in the download. Nothing was unpacked.", ex.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(dest, "a.dll")));
     }
 
     [Fact]
