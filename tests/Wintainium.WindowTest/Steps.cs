@@ -243,11 +243,12 @@ internal static class Steps
         IReadOnlyDictionary<string, AutomationElement> menu = app.RightClick(SampleData.UpToDate);
         app.Shot();
         True(app.IsSelected(SampleData.UpToDate), "right-click did not select the app under the mouse");
-        foreach (string item in new[] { "Update", "Undo last update...", "What's new", "Launch", "Open release page", "Open folder", "Edit...", "Change exe path...", "Switch to zip install...", "Remove from list..." })
+        foreach (string item in new[] { "Update", "Undo last update...", "What's new", "Launch", "Open release page", "Open folder", "Edit...", "Remove from list..." })
         {
             True(menu.ContainsKey(item), $"the menu has no \"{item}\"; it has: {string.Join(", ", menu.Keys)}");
         }
 
+        True(!menu.ContainsKey("Change exe path...") && !menu.ContainsKey("Switch to zip install..."), "the menu still has what moved to Edit");
         True(!menu.TryGetValue("Skip this version", out AutomationElement? skip) || skip.Current.IsOffscreen, "an app without an update has \"Skip this version\"");
         True(!menu["Undo last update..."].Current.IsEnabled, "\"Undo last update...\" is on without an update to undo");
 

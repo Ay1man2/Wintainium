@@ -14,6 +14,7 @@
 
 ### Changed
 - The main window is cleaner. The toolbar has **Update all**, **Add app**, **Get apps** and **Refresh**; **Scan**, **Re-check all** and **Setup** are under **More**. What concerns one app (Update, What's new, Launch, Open release page, Open folder) is in its right-click menu, which a new **...** button at the end of each row opens as well.
+- **Change exe path...** and **Switch to zip install...** are gone from the right-click menu: **Edit...** does both, with the same checks.
 - The log is folded away. **Log** at the bottom left opens it, it opens by itself when something goes wrong, and while it is folded its newest line shows next to it.
 - Right-click menus, tooltips and scroll bars are dark like the rest of the window, also the Cut / Copy / Paste menu of text boxes. The menu shows the keys that do the same. "Only show updates" has the app's own tick, and the grey hint next to it no longer runs over it in a small window.
 - **Open release page** and **Open folder** in the right-click menu say so when there is no page or folder, instead of doing nothing.

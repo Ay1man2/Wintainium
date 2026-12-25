@@ -571,12 +571,6 @@ public partial class MainWindow : Window
         GoldSep.Visibility = show;
         GoldItem.Visibility = show;
         GoldItem.IsChecked = session?.Settings.GoldSelf ?? true;
-        string? noExe = r is null ? null : EntryEdits.CannotChangeExe(r);
-        ChangeExeItem.IsEnabled = r is not null && noExe is null;
-        ChangeExeItem.ToolTip = noExe ?? "Point this app at a different .exe";
-        string? noZip = r is null ? null : EntryEdits.CannotSwitchToZip(r);
-        ZipItem.IsEnabled = r is not null && noZip is null;
-        ZipItem.ToolTip = noZip ?? "Update by unpacking the release zip into the app's folder (backed up first)";
         ShowSkipItem(r);
         await ShowUndoItemAsync(r);
     }
@@ -657,50 +651,6 @@ public partial class MainWindow : Window
         {
             await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
         }
-    }
-
-    private async void MenuChangeExe_Click(object sender, RoutedEventArgs e)
-    {
-        if (busy || session is null || RequireSelected() is not AppRow r)
-        {
-            return;
-        }
-
-        if (Pickers.Exe(this, $"Pick the program for {r.App}", r.Exe) is not string picked)
-        {
-            return;
-        }
-
-        AppSession s = session;
-        await RunBusyAsync("Saving...", async () =>
-        {
-            if (EntryEdits.ChangeExe(s, r, picked))
-            {
-                await RefreshGridAsync(force: false);
-            }
-        });
-    }
-
-    private async void MenuZip_Click(object sender, RoutedEventArgs e)
-    {
-        if (busy || session is null || RequireSelected() is not AppRow r)
-        {
-            return;
-        }
-
-        if (Pickers.Folder(this, $"Folder that {r.App}'s release zip unpacks into", EntryEdits.DefaultZipFolder(r)) is not string picked)
-        {
-            return;
-        }
-
-        AppSession s = session;
-        await RunBusyAsync("Saving...", async () =>
-        {
-            if (EntryEdits.SwitchToZip(s, r, picked, prompts))
-            {
-                await RefreshGridAsync(force: false);
-            }
-        });
     }
 
     private void MenuPage_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenPage(r, shell, log));

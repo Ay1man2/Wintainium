@@ -120,10 +120,6 @@
           <MenuItem Header="Open folder" Click="MenuFolder_Click"/>
           <Separator/>
           <MenuItem Header="Edit..." Click="MenuEdit_Click" ToolTip="Name, program, folder, releases, file and how it updates"/>
-          <MenuItem x:Name="ChangeExeItem" Header="Change exe path..." Click="MenuChangeExe_Click"
-                    ToolTipService.ShowOnDisabled="True"/>
-          <MenuItem x:Name="ZipItem" Header="Switch to zip install..." Click="MenuZip_Click"
-                    ToolTipService.ShowOnDisabled="True"/>
           <Separator/>
           <MenuItem Header="Remove from list..." Click="MenuRemove_Click" InputGestureText="Del"/>
           <Separator x:Name="GoldSep"/>
