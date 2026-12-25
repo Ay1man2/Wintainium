@@ -193,7 +193,11 @@ internal static class Steps
         True(app.ValueOf(add, "NameBox") == "tin-whistle", $"the name should be filled in, not \"{app.ValueOf(add, "NameBox")}\"");
         True(app.ValueOf(add, "FolderBox").EndsWith("tin-whistle", StringComparison.Ordinal), $"the folder is \"{app.ValueOf(add, "FolderBox")}\"");
         app.Shot("fields");
+        // ticked the way a screen reader does it; the choice after it shows every answer again
+        const string Pre = "Include pre-releases and nightlies";
+        AppWindow.Tick(add, Pre);
         app.Pick(add, "I already have it");
+        app.WaitFor("pre-releases to stay ticked", () => AppWindow.Ticks(add).Any(t => t.Name == Pre && t.Ticked));
         True(!AppWindow.IsOn(add, "Add"), "Add is on before the program is picked");
         app.Type(add, "HaveBox", data.AnyProgram);
         app.WaitFor("Add to be on", () => AppWindow.IsOn(add, "Add"));

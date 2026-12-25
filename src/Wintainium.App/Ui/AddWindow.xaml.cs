@@ -386,7 +386,7 @@ public partial class AddWindow : BoxWindow
 
     private void HaveBox_TextChanged(object sender, TextChangedEventArgs e) => Changed(p => p.InstalledPath = HaveBox.Text);
 
-    private void Answer_Click(object sender, RoutedEventArgs e) => Changed(p =>
+    private void Answer_Changed(object sender, RoutedEventArgs e) => Changed(p =>
     {
         p.AskMainProgram = AskMain.IsChecked == true;
         p.PackWithoutProgram = PackCheck.IsChecked == true;
@@ -400,9 +400,9 @@ public partial class AddWindow : BoxWindow
     });
 
     /// <summary>With or without pre-releases is another release, so it is looked up again; the other answers stay.</summary>
-    private async void PreCheck_Click(object sender, RoutedEventArgs e)
+    private async void PreCheck_Changed(object sender, RoutedEventArgs e)
     {
-        if (plan is not AddPlan p)
+        if (filling || plan is not AddPlan p)
         {
             return;
         }
