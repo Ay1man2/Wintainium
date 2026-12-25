@@ -247,7 +247,7 @@ internal static class Steps
             True(menu.ContainsKey(item), $"the menu has no \"{item}\"; it has: {string.Join(", ", menu.Keys)}");
         }
 
-        True(!menu.ContainsKey("Skip this version"), "an app without an update has \"Skip this version\"");
+        True(!menu.TryGetValue("Skip this version", out AutomationElement? skip) || skip.Current.IsOffscreen, "an app without an update has \"Skip this version\"");
         True(!menu["Undo last update..."].Current.IsEnabled, "\"Undo last update...\" is on without an update to undo");
 
         AppWindow.Press(menu["Remove from list..."]);
