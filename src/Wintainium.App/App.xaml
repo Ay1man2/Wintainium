@@ -37,6 +37,36 @@
       <Setter Property="Foreground" Value="#1E1E2E"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <!-- The UPDATE label in the list, which is a button. It looks the same while it is switched off. -->
+    <Style TargetType="Button" x:Key="PillButton">
+      <Setter Property="Background" Value="#F9E2AF"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#1E1E2E"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="10" Padding="9,1">
+              <ContentPresenter/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Background" Value="#CBA6F7"/>
+          <Setter Property="BorderBrush" Value="#F5E0FF"/>
+        </Trigger>
+        <Trigger Property="IsPressed" Value="True">
+          <Setter Property="Background" Value="#B48EE6"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
     <!-- Toolbar icons: Segoe MDL2 Assets, the same glyph codes as v0.3.0. -->
     <Style TargetType="TextBlock" x:Key="Icon">
       <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>

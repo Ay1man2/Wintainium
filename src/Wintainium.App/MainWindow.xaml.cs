@@ -10,6 +10,7 @@ using Wintainium.Core;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
+using Wintainium.Core.Releases;
 using Wintainium.Core.Session;
 using Wintainium.Core.Status;
 using Wintainium.Core.Token;
@@ -31,12 +32,15 @@ public partial class MainWindow : Window
     private bool busy;
     private bool closeConfirmed;
     private bool closed;
+    private readonly RowFilter filter = new();
+    private CancellationTokenSource? updating;
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
     public MainWindow(string dataFolder, bool setupFirst = false)
     {
         InitializeComponent();
         Title = $"{AppInfo.Name} {AppInfo.Version}";
+        VersionText.Text = $"v{AppInfo.Version}";
         this.dataFolder = dataFolder;
         this.setupFirst = setupFirst;
         log = new WindowLog(Dispatcher, LogScroll, StatusText);
@@ -177,14 +181,19 @@ public partial class MainWindow : Window
     /// Update-Grid: shows the saved answers at once, then looks everything up and changes the rows
     /// in place. They are sorted once, at the end; the selected app stays selected.
     /// </summary>
-    private async Task RefreshGridAsync(bool force)
+    /// <param name="updatedRow">
+    /// Set after a row's Update button: no row moves or disappears, so no other app's button ends up under the mouse.
+    /// </param>
+    private async Task RefreshGridAsync(bool force, AppRow? updatedRow = null)
     {
         AppSession s = session!;
+        filter.Refreshing(updatedRow?.App);
+        IReadOnlyList<AppRow>? keepOrder = updatedRow is null ? null : [.. Grid.Items.OfType<AppRow>()];
         var display = new GridDisplay(this);
         IReadOnlyList<AppRow> rows;
         try
         {
-            rows = await Task.Run(() => s.RefreshAsync(force, new DirectProgress(log.Progress), display: display));
+            rows = await Task.Run(() => s.RefreshAsync(force, new DirectProgress(log.Progress), display, keepOrder));
         }
         catch
         {
@@ -222,7 +231,7 @@ public partial class MainWindow : Window
         string? keep = Selected?.App;
         Grid.ItemsSource = rows;
         ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
-        view.Filter = o => o is AppRow r && RowViews.IsVisible(r, Search.Text, OnlyUpdates.IsChecked == true);
+        view.Filter = o => o is AppRow r && filter.Shows(r);
         if (keep is not null)
         {
             Grid.SelectedItem = rows.FirstOrDefault(r => r.App == keep);
@@ -264,6 +273,82 @@ public partial class MainWindow : Window
 
     private AppRow? RequireSelected() => RowActions.Require(Selected, log);
 
+    /// <summary>
+    /// Runs updates off the window's thread with the progress bar and Cancel in the status bar, then
+    /// refreshes the list. For use inside <see cref="RunBusyAsync"/>.
+    /// </summary>
+    private async Task RunUpdateAsync(Func<Updater, CancellationToken, Task> update, AppRow? rowButton = null)
+    {
+        Updater updater = session!.Updater(prompts, shell, threats, new ProgressDisplay(this));
+        using var cancel = new CancellationTokenSource();
+        updating = cancel;
+        try
+        {
+            await Task.Run(() => update(updater, cancel.Token));
+        }
+        finally
+        {
+            updating = null;
+            UpdateProgress.IsIndeterminate = false;
+            UpdateProgress.Visibility = BtnCancel.Visibility = Visibility.Collapsed;
+        }
+
+        log.SetStatus("Checking...");
+        await RefreshGridAsync(force: false, rowButton);
+    }
+
+    /// <summary>Not before the first update starts: a question may come first.</summary>
+    private void ShowProgress() => UpdateProgress.Visibility = BtnCancel.Visibility = Visibility.Visible;
+
+    private void ShowWorking(bool canCancel)
+    {
+        ShowProgress();
+        UpdateProgress.IsIndeterminate = true;
+        BtnCancel.IsEnabled = canCancel && updating is { IsCancellationRequested: false };
+        BtnCancel.ToolTip = canCancel ? null : "The app's files are being replaced. This can't be stopped half-way.";
+        if (!canCancel)
+        {
+            log.SetStatus("Installing...");
+        }
+    }
+
+    /// <summary>Shows an update's progress in the status bar, on the window's thread.</summary>
+    private sealed class ProgressDisplay(MainWindow window) : IUpdateProgress
+    {
+        public void Downloading(long received, long? total) => window.Dispatcher.Invoke(() =>
+        {
+            window.ShowProgress();
+            window.UpdateProgress.IsIndeterminate = total is null;
+            window.UpdateProgress.Value = total is long t ? (double)received / t : 0;
+        });
+
+        // Invoke, not BeginInvoke: Cancel must be off before the update goes on
+        public void Working(bool canCancel) => window.Dispatcher.Invoke(() => window.ShowWorking(canCancel));
+    }
+
+    private void BtnCancel_Click(object sender, RoutedEventArgs e)
+    {
+        BtnCancel.IsEnabled = false;
+        log.SetStatus("Cancelling...");
+        updating?.Cancel();
+    }
+
+    /// <summary>The UPDATE status of a row, which is a button: starts at once, with the app's first method.</summary>
+    private async void RowUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || (sender as FrameworkElement)?.DataContext is not AppRow { Status: Statuses.Update } r)
+        {
+            return;
+        }
+
+        DoubleClickGuard.ButtonPressed(); // a box may open under the mouse
+        Grid.SelectedItem = r;
+        await RunBusyAsync($"Updating {r.App}...", () => RunUpdateAsync((u, cancel) => u.UpdateNowAsync(r, cancel), rowButton: r));
+    }
+
+    /// <summary>The second click of a double-click must not start the update again.</summary>
+    private void RowUpdate_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = e.ClickCount > 1;
+
     private async Task UpdateSelectedAsync()
     {
         if (busy)
@@ -281,9 +366,7 @@ public partial class MainWindow : Window
         {
             if (RowActions.ConfirmUpdate(r, prompts))
             {
-                Updater updater = session.Updater(prompts, shell, threats);
-                await Task.Run(() => updater.UpdateAppAsync(r));
-                await RefreshGridAsync(force: false);
+                await RunUpdateAsync((u, cancel) => u.UpdateAppAsync(r, cancel));
             }
         });
     }
@@ -314,15 +397,15 @@ public partial class MainWindow : Window
 
     private async void BtnUpdate_Click(object sender, RoutedEventArgs e) => await UpdateSelectedAsync();
 
-    private async void BtnAll_Click(object sender, RoutedEventArgs e) =>
-        await RunBusyAsync("Updating all outdated apps...", async () =>
+    private async void BtnAll_Click(object sender, RoutedEventArgs e)
+    {
+        DoubleClickGuard.ButtonPressed();
+        await RunBusyAsync("Updating all outdated apps...", () =>
         {
-            AppSession s = session!;
-            Updater updater = s.Updater(prompts, shell, threats);
-            IReadOnlyList<AppRow> rows = s.Rows;
-            await Task.Run(() => updater.UpdateAllAsync(rows));
-            await RefreshGridAsync(force: false);
+            IReadOnlyList<AppRow> rows = session!.Rows;
+            return RunUpdateAsync((u, cancel) => u.UpdateAllAsync(rows, cancel));
         });
+    }
 
     private void BtnNotes_Click(object sender, RoutedEventArgs e) => ShowNotes();
 
@@ -335,9 +418,10 @@ public partial class MainWindow : Window
     private async void BtnAdd_Click(object sender, RoutedEventArgs e) =>
         await RunBusyAsync("Adding an app...", async () =>
         {
-            AddApp add = session!.AddApp(prompts, shell, threats);
-            await Task.Run(() => add.RunAsync());
-            await RefreshGridAsync(force: false);
+            if (AddWindow.Run(this, session!, log, shell, threats) is not null)
+            {
+                await RefreshGridAsync(force: false);
+            }
         });
 
     // M-14: a refresh after Setup; after Scan only when something was added
@@ -388,14 +472,15 @@ public partial class MainWindow : Window
 
     private void Filter_Changed(object sender, RoutedEventArgs e)
     {
+        filter.Change(Search.Text, OnlyUpdates.IsChecked == true);
         SearchHint.Visibility = string.IsNullOrEmpty(Search.Text) ? Visibility.Visible : Visibility.Collapsed;
         RefreshView();
     }
 
     private async void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        // a double-click on a column header or the scroll bar is not an update
-        if (Selected is not null && RowUnder(e.OriginalSource) is not null)
+        // a double-click on a column header, the scroll bar or a row's Update button is not an update
+        if (Selected is not null && Under<DataGridRow>(e.OriginalSource) is not null && Under<Button>(e.OriginalSource) is null)
         {
             await UpdateSelectedAsync();
         }
@@ -404,21 +489,23 @@ public partial class MainWindow : Window
     // K-04: right-click selects the row under the mouse, then the menu opens
     private void Grid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (RowUnder(e.OriginalSource) is DataGridRow row)
+        if (Under<DataGridRow>(e.OriginalSource) is DataGridRow row)
         {
             row.IsSelected = true;
         }
     }
 
-    private static DataGridRow? RowUnder(object source)
+    /// <summary>The nearest <typeparamref name="T"/> that holds what was clicked.</summary>
+    private static T? Under<T>(object source)
+        where T : DependencyObject
     {
         DependencyObject? d = source as DependencyObject;
-        while (d is not null and not DataGridRow)
+        while (d is not null and not T)
         {
             d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : null;
         }
 
-        return d as DataGridRow;
+        return d as T;
     }
 
     private void RowMenu_Opened(object sender, RoutedEventArgs e)
@@ -436,6 +523,19 @@ public partial class MainWindow : Window
         ZipItem.ToolTip = noZip ?? "Update by unpacking the release zip into the app's folder (backed up first)";
     }
 
+    private async void MenuEdit_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || session is null || RequireSelected() is not AppRow r)
+        {
+            return;
+        }
+
+        if (EditWindow.Run(this, session, r))
+        {
+            await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
+        }
+    }
+
     private async void MenuChangeExe_Click(object sender, RoutedEventArgs e)
     {
         if (busy || session is null || RequireSelected() is not AppRow r)
@@ -443,20 +543,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var pick = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = $"Pick the program for {r.App}",
-            Filter = "Programs (*.exe)|*.exe",
-            DereferenceLinks = true,
-            CheckFileExists = true,
-        };
-        string? start = StartFolder(Path.GetDirectoryName(r.Exe));
-        if (start is not null)
-        {
-            pick.InitialDirectory = start;
-        }
-
-        if (pick.ShowDialog(this) != true)
+        if (Pickers.Exe(this, $"Pick the program for {r.App}", r.Exe) is not string picked)
         {
             return;
         }
@@ -464,7 +551,7 @@ public partial class MainWindow : Window
         AppSession s = session;
         await RunBusyAsync("Saving...", async () =>
         {
-            if (EntryEdits.ChangeExe(s, r, pick.FileName))
+            if (EntryEdits.ChangeExe(s, r, picked))
             {
                 await RefreshGridAsync(force: false);
             }
@@ -478,18 +565,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var pick = new Microsoft.Win32.OpenFolderDialog
-        {
-            Title = $"Folder that {r.App}'s release zip unpacks into",
-            Multiselect = false,
-        };
-        string? start = StartFolder(EntryEdits.DefaultZipFolder(r));
-        if (start is not null)
-        {
-            pick.InitialDirectory = start;
-        }
-
-        if (pick.ShowDialog(this) != true)
+        if (Pickers.Folder(this, $"Folder that {r.App}'s release zip unpacks into", EntryEdits.DefaultZipFolder(r)) is not string picked)
         {
             return;
         }
@@ -497,25 +573,11 @@ public partial class MainWindow : Window
         AppSession s = session;
         await RunBusyAsync("Saving...", async () =>
         {
-            if (EntryEdits.SwitchToZip(s, r, pick.FolderName, prompts))
+            if (EntryEdits.SwitchToZip(s, r, picked, prompts))
             {
                 await RefreshGridAsync(force: false);
             }
         });
-    }
-
-    /// <summary>The folder a picker opens in: the given one, or its nearest parent that exists.</summary>
-    private static string? StartFolder(string? folder)
-    {
-        for (string? d = folder; !string.IsNullOrEmpty(d); d = Path.GetDirectoryName(d))
-        {
-            if (Directory.Exists(d))
-            {
-                return d;
-            }
-        }
-
-        return null;
     }
 
     private void MenuPage_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenPage(r, shell, log, quietWhenMissing: true));

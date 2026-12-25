@@ -55,8 +55,9 @@ public static partial class Archives
     /// <see cref="ExpandToFolderAsync"/>, also returning the full path of every file it wrote.
     /// <paramref name="prepare"/> is called with the folder the files will go into, before anything
     /// is written there (to back it up); when it returns false nothing is written and null is returned.
+    /// <paramref name="writing"/> is called with each file's full path just before it is written.
     /// </summary>
-    public static async Task<UnpackResult?> ExpandAsync(string file, string dir, InstallContext ctx, string? exeName = null, Func<string, bool>? prepare = null, CancellationToken cancel = default)
+    public static async Task<UnpackResult?> ExpandAsync(string file, string dir, InstallContext ctx, string? exeName = null, Func<string, bool>? prepare = null, Action<string>? writing = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         string tmp = Path.Combine(ctx.TempDir, "wintainium-" + Guid.NewGuid().ToString("N"));
@@ -75,7 +76,7 @@ public static partial class Archives
             }
             else
             {
-                ExtractZip(file, tmp);
+                ExtractZip(file, tmp, cancel);
             }
 
             string src = tmp;
@@ -100,7 +101,7 @@ public static partial class Archives
                 {
                     MarkIfRunnable(f, host, ctx.Mark);
                 }
-            });
+            }, writing);
             return new UnpackResult(target, written);
         }
         finally
@@ -110,7 +111,7 @@ public static partial class Archives
     }
 
     /// <summary>Copies a folder tree, replacing same-named files.</summary>
-    public static void CopyTree(string from, string to, Action<string>? copied = null)
+    public static void CopyTree(string from, string to, Action<string>? copied = null, Action<string>? copying = null)
     {
         Directory.CreateDirectory(to);
         foreach (string d in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
@@ -121,6 +122,7 @@ public static partial class Archives
         foreach (string f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
         {
             string dest = Path.Combine(to, Path.GetRelativePath(from, f));
+            copying?.Invoke(dest);
             File.Copy(f, dest, overwrite: true);
             copied?.Invoke(dest);
         }
@@ -141,12 +143,13 @@ public static partial class Archives
         }
     }
 
-    private static void ExtractZip(string file, string tmp)
+    private static void ExtractZip(string file, string tmp, CancellationToken cancel)
     {
         string root = Path.GetFullPath(tmp).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         using ZipArchive zip = ZipFile.OpenRead(file);
         foreach (ZipArchiveEntry e in zip.Entries)
         {
+            cancel.ThrowIfCancellationRequested();
             string dest = Path.GetFullPath(Path.Combine(root, e.FullName.Replace('\\', '/')));
             if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase))
             {

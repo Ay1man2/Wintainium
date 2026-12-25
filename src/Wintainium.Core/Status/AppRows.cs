@@ -20,7 +20,8 @@ public sealed class AppRows
     /// <summary>
     /// Builds the rows. With <paramref name="display"/> it shows them from the saved lookups before
     /// asking any source, in the order of <paramref name="before"/> (the rows shown until now) so
-    /// nothing jumps; they are sorted when every answer is in, and the same row objects come back.
+    /// nothing jumps; they are sorted when every answer is in, unless <paramref name="sort"/> is false,
+    /// and the same row objects come back.
     /// </summary>
     public async Task<IReadOnlyList<AppRow>> BuildAsync(
         IReadOnlyList<AppEntry> apps,
@@ -29,6 +30,7 @@ public sealed class AppRows
         IProgress<string>? progress = null,
         IRowsDisplay? display = null,
         IReadOnlyList<AppRow>? before = null,
+        bool sort = true,
         CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(apps);
@@ -41,7 +43,8 @@ public sealed class AppRows
 
         Dictionary<AppEntry, ExeInfo> exes = apps.ToDictionary(a => a, a => probe.Probe(a.ExpandedExe));
         Dictionary<AppEntry, AppRow> shown = apps.ToDictionary(a => a, a => SavedRow(a, force, exes[a], settings));
-        display.Show(KeepOrder(StatusEngine.Order(shown.Values), before ?? []));
+        IReadOnlyList<AppRow> order = KeepOrder(StatusEngine.Order(shown.Values), before ?? []);
+        display.Show(order);
         try
         {
             await lookup.LookupAllAsync(
@@ -59,7 +62,7 @@ public sealed class AppRows
             throw;
         }
 
-        return StatusEngine.Order(shown.Values);
+        return sort ? StatusEngine.Order(shown.Values) : order;
     }
 
     private AppRow Row(AppEntry app, LookupResult? answer, ExeInfo exe, Settings settings) =>

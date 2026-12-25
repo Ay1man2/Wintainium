@@ -130,7 +130,7 @@ public partial class ScanWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var check = new CheckBox { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 12, 0), IsChecked = pick.Checked };
+        var check = new CheckBox { Style = (Style)FindResource("BoxTickOnly"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 12, 0), IsChecked = pick.Checked };
         Grid.SetColumn(check, 0);
         var stack = new StackPanel();
         Grid.SetColumn(stack, 1);
