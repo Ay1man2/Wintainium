@@ -232,7 +232,7 @@ public sealed class InstallTests : IDisposable
         Assert.Equal("old", File.ReadAllText(Path.Combine(backup, "Tool.exe")));
         Assert.Equal("new", File.ReadAllText(exe));
         Assert.Contains($"                 to {backup}", rig.Log.AllText, StringComparison.Ordinal);
-        Assert.Contains("rename the backup back", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("right-click the app and choose Undo last update.", rig.Log.AllText, StringComparison.Ordinal);
         Assert.Contains("  Then: Run it once.", rig.Log.AllText, StringComparison.Ordinal);
     }
 
@@ -504,7 +504,7 @@ public sealed class InstallTests : IDisposable
     public async Task Update_all_shows_one_tick_list_and_runs_the_ticked_apps()
     {
         var u = new Updater(rig.Ctx, null);
-        await u.UpdateAllAsync([PlainRow(Entry("""{ "name": "A" }"""), Statuses.UpToDate)]);
+        await u.UpdateAllAsync([PlainRow(Entry("""{ "name": "A" }"""), Statuses.UpToDate), PlainRow(Entry("""{ "name": "S" }"""), Statuses.Skipped)]);
         Assert.Contains("Nothing to update.", rig.Log.AllText, StringComparison.Ordinal);
         Assert.Empty(rig.Prompts.Asked);
 

@@ -277,7 +277,7 @@ public sealed partial class AddApp
 
         installed = null;
         log.Write(
-            itch ? $"  Added {def.Name}. Updates open its itch.io page." : $"  Added {def.Name}. Edit wintainium-apps.json to change how it updates.",
+            itch ? $"  Added {def.Name}. Updates open its itch.io page." : $"  Added {def.Name}. To change how it updates, right-click it and choose Edit.",
             LogColor.Green);
         return def;
     }

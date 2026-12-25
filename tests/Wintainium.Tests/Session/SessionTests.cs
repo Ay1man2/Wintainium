@@ -165,6 +165,48 @@ public sealed class SessionTests : IDisposable
         Assert.Contains("  Removed A from the list.", log.AllText, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "X-28: a skipped version isn't an update until a newer one is out, and can be taken back")]
+    public void Skip_and_stop_skipping()
+    {
+        string exe = dir.Write("A/a.exe", "x");
+        string before = $$"""[ { "name": "A", "exe": "{{Esc(exe)}}", "source": "github", "mine": 1, "installedTag": "v1" } ]""";
+        dir.Write("wintainium-apps.json", before);
+        using AppSession s = AppSession.Open(dir.Path, log, new FakeProtector(), client);
+        AppRow Check(string tag) => StatusEngine.BuildRow(
+            s.List.Find("A")!, new LookupResult { Release = new ReleaseInfo { Tag = tag, Date = DateTime.UtcNow } }, new FileExeProbe().Probe(exe), 3, goldSelf: false);
+
+        Assert.False(RowActions.StopSkipping(Check("v2"), s));
+        Assert.True(RowActions.Skip(Check("v2"), s));
+        Assert.Contains("  A v2 is skipped.", log.AllText, StringComparison.Ordinal);
+        Assert.Equal("v2", AppList.Load(s.Data.AppsFile, log).Find("A")!.SkipTag);
+        AppRow skipped = Check("V2");
+        Assert.Equal(Statuses.Skipped, skipped.Status);
+        Assert.False(RowViews.IsVisible(skipped, null, onlyUpdates: true));
+        Assert.Equal(Statuses.Update, Check("v3").Status);
+        Assert.Equal(Statuses.UpToDate, Check("v1").Status);
+
+        Assert.True(RowActions.StopSkipping(skipped, s));
+        Assert.Equal(Statuses.Update, Check("v2").Status);
+        Assert.False(File.ReadAllText(s.Data.AppsFile).Contains("skipTag", StringComparison.Ordinal));
+        Assert.True(AppList.Load(s.Data.AppsFile, log).Find("A")!.Json.ContainsKey("mine"));
+    }
+
+    [Theory(DisplayName = "X-28: a rolling tag can't be skipped, since its name never changes")]
+    [InlineData("nightly", "nightly")]
+    [InlineData("build-1", "Build-1")]
+    [InlineData("", "latest")]
+    public void Rolling_tags_cannot_be_skipped(string followed, string latest)
+    {
+        string exe = dir.Write("A/a.exe", "x");
+        dir.Write("wintainium-apps.json", $$"""[ { "name": "A", "exe": "{{Esc(exe)}}", "source": "github", "tag": "{{followed}}", "installedTag": "old" } ]""");
+        using AppSession s = AppSession.Open(dir.Path, log, new FakeProtector(), client);
+        AppRow row = StatusEngine.BuildRow(
+            s.List.Find("A")!, new LookupResult { Release = new ReleaseInfo { Tag = latest, Date = DateTime.UtcNow } }, new FileExeProbe().Probe(exe), 3, goldSelf: false);
+        Assert.False(RowActions.Skip(row, s));
+        Assert.Contains($"Every new build of A is called \"{latest}\"", log.AllText, StringComparison.Ordinal);
+        Assert.Equal("", s.List.Find("A")!.SkipTag);
+    }
+
     // ---- RowViews ----
 
     [Theory]

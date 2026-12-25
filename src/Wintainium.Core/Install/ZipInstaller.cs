@@ -21,8 +21,9 @@ public static partial class ZipInstaller
     /// <summary>
     /// Done when the new files were unpacked. <paramref name="yes"/> skips "Continue?"; the backup is
     /// always made. With <paramref name="offerFolder"/> false, leftover files are only listed in the log. Cancelling works until the backup starts and throws; the app folder is untouched then.
+    /// <paramref name="versions"/> is remembered with the backup, for "Undo last update".
     /// </summary>
-    public static async Task<UpdateResult> InstallAsync(AppEntry app, string file, InstallContext ctx, bool yes = false, bool offerFolder = true, CancellationToken cancel = default)
+    public static async Task<UpdateResult> InstallAsync(AppEntry app, string file, InstallContext ctx, bool yes = false, bool offerFolder = true, UpdateVersions? versions = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(ctx);
@@ -57,6 +58,7 @@ public static partial class ZipInstaller
         string? backup = null;
         bool hadFolder = false;
         bool startedMeanwhile = false;
+        FolderUpdate? done = null;
 
         // the app can be started while its update downloads, unpacks or is backed up; its files are locked then
         bool StartedMeanwhile()
@@ -140,6 +142,14 @@ public static partial class ZipInstaller
                 return false;
             }
 
+            done = update;
+            if (update.MovedAside.Count > MovedAsideListed)
+            {
+                string names = string.Join(", ", update.MovedAside.Take(MovedAsideListed).Select(m => Path.GetFileName(m.KeptAs)));
+                log.Write($"  {update.MovedAside.Count} files and folders were in the way of the new release. They were kept with .old added to their names: {names} and {update.MovedAside.Count - MovedAsideListed} more.", LogColor.Yellow);
+                return true;
+            }
+
             foreach ((string path, string keptAs) in update.MovedAside)
             {
                 bool folder = Directory.Exists(keptAs);
@@ -167,7 +177,19 @@ public static partial class ZipInstaller
             return startedMeanwhile ? UpdateResult.Running : UpdateResult.NotDone;
         }
 
-        log.Write($"  Done. If anything is wrong, delete {target} and rename the backup back.", LogColor.Green);
+        if (backup is not null && done is not null)
+        {
+            bool recorded = SaveRecord(done, target, backup, app, versions ?? new UpdateVersions("", ""));
+            log.Write(
+                recorded ? "  Done. If anything is wrong, right-click the app and choose Undo last update."
+                    : $"  Done. If anything is wrong, delete {target} and rename the backup back.",
+                LogColor.Green);
+        }
+        else
+        {
+            log.Write("  Done.", LogColor.Green);
+        }
+
         if (app.Hint.Length > 0)
         {
             log.Write($"  Then: {app.Hint}");
@@ -180,6 +202,20 @@ public static partial class ZipInstaller
         }
 
         return UpdateResult.Done;
+    }
+
+    /// <summary>False when it can't be written: the update is fine, but can't be undone from the menu.</summary>
+    private static bool SaveRecord(FolderUpdate update, string dir, string backup, AppEntry app, UpdateVersions versions)
+    {
+        try
+        {
+            UpdateRecord.Of(update, dir, backup, app.ExpandedExe, versions, app.HasInstalledTag ? app.InstalledTag : "").Save(backup);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>True when <paramref name="path"/> is the file the app is tracked by, or a folder it is in.</summary>
@@ -228,6 +264,15 @@ public static partial class ZipInstaller
     /// <summary>Most leftover files listed by name; the rest are counted.</summary>
     public const int LeftoversListed = 15;
 
+    /// <summary>Most leftover files named in the box after an update; the log has the rest.</summary>
+    public const int LeftoversInBox = 5;
+
+    /// <summary>Most of them listed in the log after that box, so an app with thousands of saves doesn't flood it.</summary>
+    private const int LeftoversLogged = 500;
+
+    /// <summary>Most renamed files and folders (X-33) that get a line each.</summary>
+    private const int MovedAsideListed = 3;
+
     /// <summary>
     /// Files in the app folder that the new release did not write: files an older release had,
     /// and the user's own saves or settings. They are never deleted (X-12), only reported.
@@ -245,8 +290,23 @@ public static partial class ZipInstaller
         return Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
             .Where(f => !wrote.Contains(Path.GetFullPath(f)))
             .Select(f => Path.GetRelativePath(dir, f))
+            .Where(f => f != UpdateRecord.FileName) // Wintainium's own, when a backup was renamed back by hand
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>Lists file names in the log, at most <paramref name="most"/> of them.</summary>
+    internal static void ListFiles(IReadOnlyList<string> files, int most, ILog log)
+    {
+        foreach (string f in files.Take(most))
+        {
+            log.Write("    " + f, LogColor.DarkGray);
+        }
+
+        if (files.Count > most)
+        {
+            log.Write($"    ...and {files.Count - most} more", LogColor.DarkGray);
+        }
     }
 
     private static void ReportLeftovers(AppEntry app, string dir, IReadOnlyList<string> left, InstallContext ctx, bool offerFolder)
@@ -256,19 +316,15 @@ public static partial class ZipInstaller
             return;
         }
 
-        ctx.Log.Write($"  {left.Count} file(s) in {dir} are not in the new release. They were kept.", LogColor.Yellow);
+        void Log(int most)
+        {
+            ctx.Log.Write($"  {left.Count} file(s) in {dir} are not in the new release. They were kept.", LogColor.Yellow);
+            ListFiles(left, most, ctx.Log);
+        }
+
         if (!offerFolder)
         {
-            foreach (string f in left.Take(LeftoversListed))
-            {
-                ctx.Log.Write("    " + f, LogColor.DarkGray);
-            }
-
-            if (left.Count > LeftoversListed)
-            {
-                ctx.Log.Write($"    ...and {left.Count - LeftoversListed} more", LogColor.DarkGray);
-            }
-
+            Log(LeftoversListed);
             return;
         }
 
@@ -277,19 +333,21 @@ public static partial class ZipInstaller
         text.AppendLine("They may be your own saves or settings, or files an older release had that it no longer needs.");
         text.AppendLine("Nothing was deleted. If you know they are not needed, you can delete them yourself.");
         text.AppendLine();
-        foreach (string f in left.Take(LeftoversListed))
+        foreach (string f in left.Take(LeftoversInBox))
         {
             text.AppendLine("  " + f);
         }
 
-        if (left.Count > LeftoversListed)
+        if (left.Count > LeftoversInBox)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"  ...and {left.Count - LeftoversListed} more");
+            text.AppendLine(CultureInfo.InvariantCulture, $"  ...and {left.Count - LeftoversInBox} more, listed in the log after this");
         }
 
         text.AppendLine();
         text.Append("Open the folder now?");
-        if (ctx.Prompts.Confirm(text.ToString()))
+        bool open = ctx.Prompts.Confirm(text.ToString());
+        Log(LeftoversLogged); // after the question, which shows the log lines written before it
+        if (open)
         {
             ctx.Shell.OpenFolder(dir);
         }
@@ -312,20 +370,8 @@ public static partial class ZipInstaller
     public static IReadOnlyList<string> PruneBackups(string dir, int keep, ILog log)
     {
         ArgumentNullException.ThrowIfNull(log);
-        string trimmed = dir.TrimEnd('\\', '/');
-        string? parent = Path.GetDirectoryName(trimmed);
-        if (parent is null || !Directory.Exists(parent))
-        {
-            return [];
-        }
-
-        string leaf = Path.GetFileName(trimmed);
-        var backups = Directory.GetDirectories(parent, leaf + ".backup-*")
-            .Where(d => BackupSuffix().IsMatch(Path.GetFileName(d)[(leaf.Length + ".backup-".Length)..]))
-            .OrderByDescending(d => BackupOrder(Path.GetFileName(d)[(leaf.Length + ".backup-".Length)..]))
-            .ToList();
         var removed = new List<string>();
-        foreach (string old in backups.Skip(Math.Max(keep, 1)))
+        foreach (string old in Backups(dir).Skip(Math.Max(keep, 1)).Select(b => b.Path))
         {
             Archives.TryDeleteTree(old);
             if (!Directory.Exists(old))
@@ -336,6 +382,23 @@ public static partial class ZipInstaller
         }
 
         return removed;
+    }
+
+    /// <summary>The update backups of a folder, newest first.</summary>
+    internal static IReadOnlyList<(string Path, (long Stamp, int Counter) Order)> Backups(string dir)
+    {
+        string trimmed = dir.TrimEnd('\\', '/');
+        string? parent = Path.GetDirectoryName(trimmed);
+        string prefix = Path.GetFileName(trimmed) + ".backup-";
+        if (parent is null || !Directory.Exists(parent))
+        {
+            return [];
+        }
+
+        return [.. Directory.GetDirectories(parent, prefix + "*")
+            .Where(d => BackupSuffix().IsMatch(Path.GetFileName(d)[prefix.Length..]))
+            .Select(d => (Path: d, Order: BackupOrder(Path.GetFileName(d)[prefix.Length..])))
+            .OrderByDescending(d => d.Order)];
     }
 
     /// <summary>yyyyMMdd-HHmm[-n] as a number that sorts by time, then by counter (so -10 comes after -9).</summary>

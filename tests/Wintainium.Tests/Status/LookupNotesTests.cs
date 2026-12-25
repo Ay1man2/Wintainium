@@ -105,4 +105,12 @@ public class LookupNotesTests
         Assert.Equal("1 needs attention  -  2 apps  -  checked 09:05", text);
         Assert.Equal(StatusSummary.Tone.Problems, tone);
     }
+
+    [Fact]
+    public void Summary_counts_skipped_versions_apart()
+    {
+        (string text, StatusSummary.Tone tone) = StatusSummary.For([Row("""{ "name": "S" }""", Statuses.Skipped), GhOk], new DateTime(2026, 11, 27, 9, 5, 0));
+        Assert.Equal("1 skipped  -  2 apps  -  checked 09:05", text);
+        Assert.Equal(StatusSummary.Tone.Good, tone);
+    }
 }

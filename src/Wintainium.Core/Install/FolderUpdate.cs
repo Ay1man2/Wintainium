@@ -15,8 +15,10 @@ internal sealed class FolderUpdate
     private readonly string? backup;
     private readonly string program;
     private readonly IReadOnlyList<string> clashes;
-    private readonly Stack<(string Path, Action Undo)> changes = new();
+    private readonly ChangeStack changes = new();
     private readonly List<(string Path, string KeptAs)> movedAside = [];
+    private readonly List<(string Path, bool Existed)> written = [];
+    private readonly List<string> newFolders = [];
     private string? copying;
 
     /// <param name="backup">The copy of <paramref name="to"/> that replaced files are restored from; null when the folder is new.</param>
@@ -32,6 +34,12 @@ internal sealed class FolderUpdate
 
     /// <summary>What was in the way of the new release, and the new name it was kept under.</summary>
     public IReadOnlyList<(string Path, string KeptAs)> MovedAside => movedAside;
+
+    /// <summary>Every file the release wrote, and whether the app folder had one of that name before.</summary>
+    public IReadOnlyList<(string Path, bool Existed)> Written => written;
+
+    /// <summary>The folders that were not there before, parents first.</summary>
+    public IReadOnlyList<string> NewFolders => newFolders;
 
     /// <summary>
     /// Relative paths that are a file on one side and a folder on the other, so a copy of
@@ -51,7 +59,7 @@ internal sealed class FolderUpdate
             string path = Path.Combine(to, rel);
             string aside = Path.Combine(to, FreeName(rel));
             Directory.Move(path, aside); // also renames a file
-            changes.Push((path, () => Directory.Move(aside, path)));
+            changes.Push(path, () => Directory.Move(aside, path));
             movedAside.Add((path, aside));
         }
 
@@ -71,16 +79,17 @@ internal sealed class FolderUpdate
             if (isProgram)
             {
                 ReplaceProgram(file, dest, sleep);
-                changes.Push((dest, () => PutBack(dest, existed)));
+                changes.Push(dest, () => PutBack(dest, existed));
             }
             else
             {
                 copying = dest;
-                changes.Push((dest, () => PutBack(dest, existed)));
+                changes.Push(dest, () => PutBack(dest, existed));
                 File.Copy(file, dest, overwrite: true);
                 copying = null;
             }
 
+            written.Add((dest, existed));
             copied(dest);
         }
 
@@ -96,34 +105,10 @@ internal sealed class FolderUpdate
     }
 
     /// <summary>Takes every change back, newest first. Returns what could not be put back.</summary>
-    public IReadOnlyList<string> Undo(Action<TimeSpan>? sleep = null)
-    {
-        var failed = new List<string>();
-        while (changes.TryPop(out (string Path, Action Undo) change))
-        {
-            try
-            {
-                if (failed.Count == 0)
-                {
-                    // antivirus may still be scanning a file that was just written
-                    LockRetry.Run(change.Undo, sleep);
-                }
-                else
-                {
-                    change.Undo(); // waited long enough already
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                failed.Add(change.Path);
-            }
-        }
-
-        return failed;
-    }
+    public IReadOnlyList<string> Undo(Action<TimeSpan>? sleep = null) => changes.Undo(sleep);
 
     /// <summary>Written next to the old program and then renamed over it, so it is never half written.</summary>
-    private static void ReplaceProgram(string file, string dest, Action<TimeSpan>? sleep)
+    internal static void ReplaceProgram(string file, string dest, Action<TimeSpan>? sleep)
     {
         string fresh = $"{dest}.{Guid.NewGuid():N}.new";
         try
@@ -158,13 +143,14 @@ internal sealed class FolderUpdate
         }
 
         Directory.CreateDirectory(dir);
-        changes.Push((dir, () =>
+        changes.Push(dir, () =>
         {
             if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any())
             {
                 Directory.Delete(dir);
             }
-        }));
+        });
+        newFolders.Add(dir);
     }
 
     private void PutBack(string dest, bool existed)
@@ -191,7 +177,7 @@ internal sealed class FolderUpdate
         saved.CopyTo(dest, overwrite: true);
     }
 
-    private static void Delete(string file)
+    internal static void Delete(string file)
     {
         var f = new FileInfo(file);
         if (f.Exists)

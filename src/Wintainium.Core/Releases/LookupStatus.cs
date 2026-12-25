@@ -4,7 +4,7 @@ using Wintainium.Core.Data;
 
 namespace Wintainium.Core.Releases;
 
-/// <summary>Status texts shown in the grid (exactly as v0.3.0 shows them).</summary>
+/// <summary>Status texts shown in the grid (as v0.3.0 shows them, plus the last two).</summary>
 public static class Statuses
 {
     public const string Update = "UPDATE";
@@ -15,6 +15,9 @@ public static class Statuses
     public const string LookupFailed = "lookup failed";
     public const string ExeNotFound = "exe not found";
     public const string CheckManually = "check manually";
+
+    /// <summary>There is an update, but the user skipped that version (X-28).</summary>
+    public const string Skipped = "skipped";
 
     /// <summary>Being looked up now, with no saved answer to show meanwhile.</summary>
     public const string Checking = "checking...";

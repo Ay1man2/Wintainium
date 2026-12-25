@@ -196,7 +196,7 @@ public sealed class AddAppTests : IDisposable
         Assert.Equal(["download", "page"], saved.Update);
         Assert.Equal(exe, saved.Exe);
         Assert.Empty(rig.Prompts.Asked);
-        Assert.Contains("  Added My Tool. Edit wintainium-apps.json to change how it updates.", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains("  Added My Tool. To change how it updates, right-click it and choose Edit.", rig.Log.AllText, StringComparison.Ordinal);
     }
 
     [Fact]

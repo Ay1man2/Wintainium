@@ -517,7 +517,7 @@ public partial class MainWindow : Window
         return d as T;
     }
 
-    private void RowMenu_Opened(object sender, RoutedEventArgs e)
+    private async void RowMenu_Opened(object sender, RoutedEventArgs e)
     {
         AppRow? r = RequireSelected();
         Visibility show = r is not null && r.Self ? Visibility.Visible : Visibility.Collapsed;
@@ -530,6 +530,73 @@ public partial class MainWindow : Window
         string? noZip = r is null ? null : EntryEdits.CannotSwitchToZip(r);
         ZipItem.IsEnabled = r is not null && noZip is null;
         ZipItem.ToolTip = noZip ?? "Update by unpacking the release zip into the app's folder (backed up first)";
+        ShowSkipItem(r);
+        await ShowUndoItemAsync(r);
+    }
+
+    /// <summary>One item: skips the update the row shows, or stops skipping it. Hidden when there is neither.</summary>
+    private void ShowSkipItem(AppRow? r)
+    {
+        bool skipped = r?.Status == Statuses.Skipped;
+        SkipItem.Visibility = skipped || r?.Status == Statuses.Update ? Visibility.Visible : Visibility.Collapsed;
+        if (r is null)
+        {
+            return;
+        }
+
+        string? why = skipped ? null : SkippedVersion.CannotSkip(r.Entry, r.LatestTag);
+        SkipItem.Header = skipped ? "Stop skipping" : "Skip this version";
+        SkipItem.IsEnabled = why is null;
+        SkipItem.ToolTip = why ?? (skipped ? $"Offer {r.LatestTag} as an update again" : $"Don't offer {r.LatestTag}. The next version shows as UPDATE again.");
+    }
+
+    /// <summary>Off until the backups were looked at, which happens away from the window's thread.</summary>
+    private async Task ShowUndoItemAsync(AppRow? r)
+    {
+        UndoItem.IsEnabled = false;
+        UndoItem.ToolTip = null;
+        if (r is null)
+        {
+            return;
+        }
+
+        (UndoUpdate? undo, string whyNot) = await Task.Run(() => (UndoUpdate.Find(r.Entry, out string why), why));
+        if (ReferenceEquals(r, Selected))
+        {
+            UndoItem.IsEnabled = undo is not null;
+            UndoItem.ToolTip = undo is null ? whyNot : $"Go back from {undo.Versions.To} to {undo.Versions.From}, from the backup made before the update";
+        }
+    }
+
+    private async void MenuSkip_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || session is null || RequireSelected() is not AppRow r)
+        {
+            return;
+        }
+
+        AppSession s = session;
+        await RunBusyAsync("Saving...", async () =>
+        {
+            if (r.Status == Statuses.Skipped ? RowActions.StopSkipping(r, s) : RowActions.Skip(r, s))
+            {
+                await RefreshGridAsync(force: false);
+            }
+        });
+    }
+
+    private async void MenuUndo_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || session is null || RequireSelected() is not AppRow r)
+        {
+            return;
+        }
+
+        await RunBusyAsync($"Undoing the update of {r.App}...", () => RunUpdateAsync((u, _) =>
+        {
+            u.Undo(r);
+            return Task.CompletedTask;
+        }));
     }
 
     private async void MenuEdit_Click(object sender, RoutedEventArgs e)

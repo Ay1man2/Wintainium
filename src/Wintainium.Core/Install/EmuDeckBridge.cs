@@ -28,8 +28,7 @@ public static partial class EmuDeckBridge
         log.Write("  Leave \"Reset configuration\" and \"Uninstall\" alone - those change settings or remove the emulator.");
         if (File.Exists(ctx.EmuDeckExe))
         {
-            ctx.Shell.Start(ctx.EmuDeckExe, Path.GetDirectoryName(ctx.EmuDeckExe)!);
-            return true;
+            return ctx.Shell.TryStart(ctx.EmuDeckExe, Path.GetDirectoryName(ctx.EmuDeckExe)!, log);
         }
 
         log.Write($"  EmuDeck not found at {ctx.EmuDeckExe} - open it yourself.", LogColor.Red);

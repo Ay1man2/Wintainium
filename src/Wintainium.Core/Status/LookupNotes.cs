@@ -96,9 +96,10 @@ public static class StatusSummary
     {
         ArgumentNullException.ThrowIfNull(rows);
         int n = rows.Count(r => r.Status == Statuses.Update);
-        int bad = rows.Count(r => r.Status is not (Statuses.Update or Statuses.UpToDate or Statuses.CheckManually));
+        int bad = rows.Count(r => r.Status is not (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.CheckManually));
+        int skipped = rows.Count(r => r.Status == Statuses.Skipped);
         string when = "checked " + localNow.ToString("HH:mm", CultureInfo.InvariantCulture);
-        if (n == 0 && bad == 0)
+        if (n == 0 && bad == 0 && skipped == 0)
         {
             return ($"All {rows.Count} apps are up to date  -  {when}", Tone.Good);
         }
@@ -114,8 +115,13 @@ public static class StatusSummary
             parts.Add($"{bad} need{(bad == 1 ? "s" : "")} attention");
         }
 
+        if (skipped > 0)
+        {
+            parts.Add($"{skipped} skipped");
+        }
+
         parts.Add($"{rows.Count} apps");
         parts.Add(when);
-        return (string.Join("  -  ", parts), n > 0 ? Tone.Updates : Tone.Problems);
+        return (string.Join("  -  ", parts), n > 0 ? Tone.Updates : bad > 0 ? Tone.Problems : Tone.Good);
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Wintainium.Core.Data;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
@@ -144,6 +145,81 @@ public sealed class Updater
         Report("Not started", notStarted, LogColor.Yellow);
     }
 
+    /// <summary>
+    /// "Undo last update" (X-28): asks, then puts the version before the app's last zip update back. The
+    /// version just undone can be skipped in the same step, so it isn't offered again right away.
+    /// True when it was undone.
+    /// </summary>
+    public bool Undo(AppRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ILog log = ctx.Log;
+        AppEntry app = row.Entry;
+        log.Write("");
+        if (UndoUpdate.Find(app, out string whyNot) is not UndoUpdate undo)
+        {
+            log.Write($"  {whyNot}", LogColor.Yellow);
+            return false;
+        }
+
+        (string from, string to) = undo.Versions;
+        if (ZipInstaller.IsRunning(app, ctx.Shell))
+        {
+            log.Write($"  {row.App} is running. Close it and try again.", LogColor.Red);
+            return false;
+        }
+
+        log.Write($"  This puts the files of {row.App} {from} back, from the backup of {undo.BackupTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}.");
+        log.Write($"  App folder: {undo.Folder}");
+        log.Write($"  Backup: {undo.Backup}");
+        log.Write("  Saves, settings and other files that changed after the update stay as they are now.");
+        string question = $"Undo the update of {row.App} from {from} to {to}?";
+        bool latest = row.LatestTag.Length == 0 || string.Equals(row.LatestTag, to, StringComparison.OrdinalIgnoreCase);
+        bool? skip = null;
+        if (latest && SkippedVersion.CannotSkip(app, to) is null)
+        {
+            int? pick = ctx.Prompts.Choose(question, [$"Undo, and skip {to} until a newer version is out", $"Undo, and keep offering {to}"], enterPicks: 0);
+            if (pick is null)
+            {
+                log.Write("  Cancelled.");
+                return false;
+            }
+
+            skip = pick == 0;
+        }
+        else if (!ctx.Prompts.Confirm(question))
+        {
+            log.Write("  Cancelled.");
+            return false;
+        }
+
+        if (!undo.Run(app, ctx))
+        {
+            return false;
+        }
+
+        if (list?.Find(row.App) is AppEntry entry)
+        {
+            if (entry.HasInstalledTag && undo.OldTag.Length > 0)
+            {
+                entry.InstalledTag = undo.OldTag;
+            }
+
+            if (skip is bool s)
+            {
+                entry.SkipTag = s ? to : "";
+            }
+
+            list.Save();
+            if (skip == true)
+            {
+                log.Write($"  {to} is skipped. The next version will show as UPDATE again. To take this back, right-click the app and choose Stop skipping.", LogColor.Green);
+            }
+        }
+
+        return true;
+    }
+
     private void Report(string what, List<string> apps, LogColor color)
     {
         if (apps.Count > 0)
@@ -197,8 +273,7 @@ public sealed class Updater
                     return UpdateResult.NotDone;
                 }
 
-                ctx.Shell.Start(start, Path.GetDirectoryName(start) ?? "");
-                return UpdateResult.Done;
+                return ctx.Shell.TryStart(start, Path.GetDirectoryName(start) ?? "", log) ? UpdateResult.Done : UpdateResult.NotDone;
             }
 
             case "installer":
@@ -215,8 +290,7 @@ public sealed class Updater
                     return UpdateResult.NotDone;
                 }
 
-                ctx.Shell.Start(file, Path.GetDirectoryName(file) ?? "");
-                return UpdateResult.Done;
+                return ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log) ? UpdateResult.Done : UpdateResult.NotDone;
             }
 
             case "zip":
@@ -227,7 +301,7 @@ public sealed class Updater
                     return UpdateResult.NotDone;
                 }
 
-                UpdateResult result = await ZipInstaller.InstallAsync(app, file, ctx, yes, offerFolder, cancel).ConfigureAwait(false);
+                UpdateResult result = await ZipInstaller.InstallAsync(app, file, ctx, yes, offerFolder, new UpdateVersions(row.Installed, row.LatestTag), cancel).ConfigureAwait(false);
                 if (result == UpdateResult.Done && app.HasInstalledTag)
                 {
                     SaveInstalledTag(row);

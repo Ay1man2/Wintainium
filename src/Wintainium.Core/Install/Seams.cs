@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using Wintainium.Core.Logging;
 
 namespace Wintainium.Core.Install;
 
@@ -56,6 +58,29 @@ public interface IShell
     void OpenFolder(string folder);
 
     bool IsRunning(string processName);
+}
+
+public static class ShellStart
+{
+    /// <summary>The user answered No to Windows' own question (unknown publisher, administrator rights).</summary>
+    private const int ErrorCancelled = 1223;
+
+    /// <summary>Starts a program; false when the user said no to Windows' question about it, which is not an error.</summary>
+    public static bool TryStart(this IShell shell, string file, string workingDirectory, ILog log)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(log);
+        try
+        {
+            shell.Start(file, workingDirectory);
+            return true;
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
+        {
+            log.Write("  Cancelled.");
+            return false;
+        }
+    }
 }
 
 /// <summary>Windows' "downloaded from the internet" mark (the Zone.Identifier stream).</summary>

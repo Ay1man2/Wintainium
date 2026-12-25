@@ -61,7 +61,7 @@ public static partial class RowActions
         }
 
         log.Write($"  Starting {row.App}.");
-        shell.Start(start, Path.GetDirectoryName(start) ?? "");
+        shell.TryStart(start, Path.GetDirectoryName(start) ?? "", log);
     }
 
     /// <summary>R-02: the app's folder in Explorer.</summary>
@@ -124,6 +124,49 @@ public static partial class RowActions
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(prompts);
         return row.Status == Statuses.Update || prompts.Confirm($"{row.App} is {row.Status}. Run its update anyway?");
+    }
+
+    /// <summary>X-28: the row's release is not shown as an update until a newer one comes out. True when saved.</summary>
+    public static bool Skip(AppRow row, AppSession session)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(session);
+        if (row.Status != Statuses.Update)
+        {
+            return false;
+        }
+
+        if (SkippedVersion.CannotSkip(row.Entry, row.LatestTag) is string why)
+        {
+            session.Log.Write($"  {why}", LogColor.Yellow);
+            return false;
+        }
+
+        if (EntryEdits.Find(session, row) is not AppEntry entry)
+        {
+            return false;
+        }
+
+        entry.SkipTag = row.LatestTag;
+        session.List.Save();
+        session.Log.Write($"  {row.App} {row.LatestTag} is skipped. The next version will show as UPDATE again. To take this back, right-click it and choose Stop skipping.", LogColor.Green);
+        return true;
+    }
+
+    /// <summary>X-28: the skipped release is offered again. True when saved.</summary>
+    public static bool StopSkipping(AppRow row, AppSession session)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(session);
+        if (EntryEdits.Find(session, row) is not AppEntry { SkipTag.Length: > 0 } entry)
+        {
+            return false;
+        }
+
+        session.Log.Write($"  {row.App} {entry.SkipTag} is no longer skipped.", LogColor.Green);
+        entry.SkipTag = "";
+        session.List.Save();
+        return true;
     }
 
     /// <summary>K-06: turns the gold self row on or off, saves it, and updates the rows at once.</summary>

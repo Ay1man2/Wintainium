@@ -18,9 +18,13 @@ public sealed class FakePrompts : IUserPrompts
     /// <summary>The questions asked with Yes as the Enter answer.</summary>
     public List<string> YesDefaults { get; } = [];
 
+    /// <summary>Called while a yes/no question is open.</summary>
+    public Action? OnConfirm { get; set; }
+
     public bool Confirm(string question, bool yesIsDefault = false)
     {
         Asked.Add(question);
+        OnConfirm?.Invoke();
         if (yesIsDefault)
         {
             YesDefaults.Add(question);
@@ -68,7 +72,18 @@ public sealed class FakeShell : IShell
 
     public void OpenUrl(Uri link) => Opened.Add(link.AbsoluteUri);
 
-    public void Start(string file, string workingDirectory) => Started.Add(file);
+    /// <summary>What Windows answers instead of starting a program.</summary>
+    public Exception? StartFails { get; set; }
+
+    public void Start(string file, string workingDirectory)
+    {
+        if (StartFails is not null)
+        {
+            throw StartFails;
+        }
+
+        Started.Add(file);
+    }
 
     public void ShowInExplorer(string file) => Shown.Add(file);
 

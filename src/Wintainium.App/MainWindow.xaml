@@ -123,6 +123,8 @@
       <DataGrid.ContextMenu>
         <ContextMenu x:Name="RowMenu" Opened="RowMenu_Opened">
           <MenuItem Header="Update" Click="BtnUpdate_Click"/>
+          <MenuItem x:Name="SkipItem" Header="Skip this version" Click="MenuSkip_Click" ToolTipService.ShowOnDisabled="True"/>
+          <MenuItem x:Name="UndoItem" Header="Undo last update..." Click="MenuUndo_Click" ToolTipService.ShowOnDisabled="True"/>
           <MenuItem Header="What's new" Click="BtnNotes_Click"/>
           <MenuItem Header="Launch" Click="BtnLaunch_Click"/>
           <Separator/>

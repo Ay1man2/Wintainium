@@ -7,6 +7,8 @@
 - The **UPDATE** label in the Status column is now a button. One click on it updates the app by its first method ("Update via"); the other methods are still in the right-click menu. A zip update starts without the "Continue?" question, and the app folder is still backed up first. Installers and EmuDeck updates still ask before anything runs.
 - A progress bar with the download's size, and a **Cancel** button, at the bottom of the window while an update runs. Cancelling leaves the app as it was. Once the backup starts, Cancel is off until the new files are in place, so Cancel never leaves an app half updated.
 - **Edit...** in the right-click menu opens one window with everything about an app: its name, program, folder, which releases to follow (stable, pre-releases, or one rolling tag picked from a list), which file to get (picked from the files of the real release), and the way it updates. **More options** adds other ways to offer and the grace period. Everything but the name is changed by clicking. Nothing is written until **Save**, and only what you changed is written. Renaming an app keeps its last check, and an app or mod you moved is found again when you pick its new folder.
+- **Skip this version** in the right-click menu of an app with an update: it shows "skipped" instead of **UPDATE**, and Update all leaves it alone, until a newer version is out. **Stop skipping** takes it back. Builds that always have the same name, such as "nightly", can't be skipped one by one.
+- **Undo last update...** in the right-click menu puts the version before the last zip update back from its backup, and can skip the undone version in the same step. Saves, settings and other files that changed after the update stay as they are. If anything goes wrong on the way, the app folder is put back as it was. It works for zip updates made with this version or newer.
 - Integrity check for more downloads: when a GitHub release has no checksum file, the download is now checked against the SHA-256 GitHub itself lists for the file, and deleted when it doesn't match. If the file may have been replaced since the last check (nightly builds), GitHub is asked again before a download is refused. A checksum file the project publishes is still used first. Files GitHub lists no SHA-256 for, and other sites, work as before. This catches damaged or altered downloads, not a bad release.
 - Setup has a **Font** choice on its first step: Montserrat (the default) or Segoe UI, the font of earlier versions. A click changes the whole app right away, without a restart. It is saved as `font` in `wintainium-settings.json`.
 
@@ -23,6 +25,8 @@
 - The Wintainium name has its own look now: gold, with a soft glow, in the Orbitron font. It is used for the title of the main window, Wintainium's row in the list and the welcome page of Setup. **Show Wintainium in gold** still turns it off for the row.
 - The line under the main title starts with Wintainium's version.
 - The grey text above a question shows only what belongs to that action, not messages from an earlier check.
+- The box after a zip update that left older files behind is much shorter: it names five of them, and the log lists the others. Files and folders renamed to `.old` get one line together when there are more than three.
+- After adding an app, the log points to right-click > Edit for changing how it updates, instead of to the list file.
 - The app list appears as soon as Wintainium opens, filled in from the last check, instead of staying empty until every release source has answered. Rows still being checked are dimmed with "..." after their status (or say "checking..." when there is no earlier answer) and change in place as answers come in, while the line under the title counts down. The list is sorted once, at the end, and the selected app and scroll position are kept. Refresh and Re-check all work the same way.
 - "Which file?" suggests a file only when it clearly fits your PC better than the others. When several fit equally well, such as one file per screen shape, or an installer and a zip of the same version, nothing is selected and you pick the one you want.
 
@@ -30,6 +34,7 @@
 - A zip update no longer stops half-way when the new release has a file where the app has a folder of the same name, or the other way round (mGBA 0.11 does this with a shader). The old folder or file stays next to the new one with `.old` added to its name, so nothing of yours in it is lost, and it is listed with the other leftover files. An update that would push the app's own program aside this way is refused before anything changes.
 - A zip update that fails while replacing files puts the app folder back as it was. If some files can't be put back, the log lists them and names the backup.
 - An app whose zip update failed keeps showing **UPDATE**. It could say "up to date" because the new program file had already been copied; that file is now replaced last.
+- Answering No to Windows' own question about starting a program (unknown publisher, administrator rights) is logged as "Cancelled" instead of a red error.
 
 ## v0.4.1 - 2026-11-30
 

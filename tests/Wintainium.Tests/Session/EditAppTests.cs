@@ -149,11 +149,12 @@ public sealed class EditAppTests : IDisposable
     [Fact]
     public void Rolling_tag_is_saved_and_cleared()
     {
-        EditApp edit = OpenA(""", "prerelease": true""");
+        EditApp edit = OpenA(""", "prerelease": true, "skipTag": "v2" """);
         Assert.Equal(Follow.Prereleases, edit.Start.Follow);
         Assert.Equal("Pick the rolling tag to follow, or another kind of release.", edit.Check(edit.Start with { Follow = Follow.Tag }));
         Assert.True(edit.Save(edit.Start with { Follow = Follow.Tag, Tag = "nightly" }));
         Assert.Equal("nightly", Saved()["tag"]!.GetValue<string>());
+        Assert.False(Saved().ContainsKey("skipTag")); // it was one of the pre-releases
 
         EditApp again = OpenA(""", "prerelease": true, "tag": "nightly" """);
         Assert.Equal(Follow.Tag, again.Start.Follow);

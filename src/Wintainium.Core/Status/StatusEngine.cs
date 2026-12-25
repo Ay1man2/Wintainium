@@ -30,6 +30,7 @@ public static class StatusEngine
         [Statuses.ExeNotFound] = 2,
         [Statuses.CheckManually] = 3,
         [Statuses.UpToDate] = 4,
+        [Statuses.Skipped] = 4,
         [Statuses.Checking] = 4,
     };
 
@@ -109,6 +110,11 @@ public static class StatusEngine
             {
                 status = Statuses.UpToDate;
             }
+        }
+
+        if (status == Statuses.Update && SkippedVersion.IsSkipped(app, latest!.Tag))
+        {
+            status = Statuses.Skipped;
         }
 
         IReadOnlyList<string> methods = app.Update;
