@@ -48,6 +48,10 @@
       <Button x:Name="BtnAdd" Style="{StaticResource Btn}" Click="BtnAdd_Click">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/><TextBlock Text="Add app"/></StackPanel>
       </Button>
+      <Button x:Name="BtnGet" Style="{StaticResource Btn}" Click="BtnGet_Click"
+              ToolTip="Pick from a list of known apps and install them">
+        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE719;"/><TextBlock Text="Get apps"/></StackPanel>
+      </Button>
       <Button x:Name="BtnRefresh" Style="{StaticResource Btn}" Click="BtnRefresh_Click">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;"/><TextBlock Text="Refresh"/></StackPanel>
       </Button>

@@ -1,0 +1,104 @@
+<ui:BoxWindow x:Class="Wintainium.App.Ui.GetAppsWindow"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:ui="clr-namespace:Wintainium.App.Ui"
+              Title="Get apps" Question="Tick the apps you want to install" Width="700">
+  <ui:BoxWindow.Resources>
+    <!-- name, description and state, in the same columns in every row -->
+    <DataTemplate x:Key="RowText">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" SharedSizeGroup="Name"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,18,0" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="1" Text="{Binding About}" Foreground="#BAC2DE" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="2" Text="{Binding State}" Foreground="{Binding StateBrush}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Style.Triggers>
+                <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="TickRow">
+      <CheckBox Style="{StaticResource BoxTick}" IsChecked="{Binding Ticked}" Content="{Binding}" ContentTemplate="{StaticResource RowText}"
+                HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}" Checked="Tick_Changed" Unchecked="Tick_Changed"/>
+    </DataTemplate>
+    <!-- nothing to tick: the texts stay in line with the rows above -->
+    <DataTemplate x:Key="PlainRow">
+      <Border Background="#262637" CornerRadius="6" Margin="2,2,2,10" Padding="44,10,14,10" MinHeight="38">
+        <DockPanel>
+          <Button x:Name="open" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Open page" MinWidth="0" Padding="12,4" Margin="12,-4,-6,-4" VerticalAlignment="Center"
+                  AutomationProperties.Name="{Binding Name, StringFormat='Open the page of {0}'}" ToolTip="{Binding Page}" Click="Open_Click"/>
+          <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource RowText}" VerticalAlignment="Center"/>
+        </DockPanel>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding OpensPage}" Value="False"><Setter TargetName="open" Property="Visibility" Value="Collapsed"/></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </ui:BoxWindow.Resources>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <Grid Margin="2,0,2,10">
+      <TextBox x:Name="SearchBox" Style="{StaticResource BoxInput}" TextChanged="Search_TextChanged" AutomationProperties.Name="Search"/>
+      <TextBlock x:Name="SearchHint" Text="Search, such as PlayStation" Foreground="#6C7086" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+    </Grid>
+    <!-- the last row brings its own gap -->
+    <ScrollViewer x:Name="Scroll" Grid.Row="1" MaxHeight="432" Margin="0,0,0,-8" VerticalAlignment="Top" Focusable="False" VerticalScrollBarVisibility="Auto">
+      <StackPanel Grid.IsSharedSizeScope="True">
+        <StackPanel.Style>
+          <Style TargetType="StackPanel">
+            <Style.Triggers>
+              <!-- keep the rows clear of the scroll bar -->
+              <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=Scroll}" Value="Visible"><Setter Property="Margin" Value="0,0,8,0"/></DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </StackPanel.Style>
+        <ItemsControl x:Name="Apps" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <ContentControl x:Name="row" Content="{Binding}" ContentTemplate="{StaticResource PlainRow}" Focusable="False"/>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding CanTick}" Value="True"><Setter TargetName="row" Property="ContentTemplate" Value="{StaticResource TickRow}"/></DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="Nothing" Text="No app here matches. Add app can follow any GitHub, GitLab, Codeberg or itch.io link." Foreground="#A6ADC8"
+                   TextWrapping="Wrap" Margin="2,4,2,8" Visibility="Collapsed"/>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="2" Margin="2,8,2,0">
+      <TextBlock x:Name="FolderNote" Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,4,0,0"/>
+      <ItemsControl x:Name="Steps" Focusable="False">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12" Margin="0,1"/>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock x:Name="ProgressText" Foreground="#A6ADC8" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+    </StackPanel>
+  </Grid>
+  <ui:BoxWindow.Buttons>
+    <StackPanel Orientation="Horizontal">
+      <Button x:Name="GoButton" Style="{StaticResource BoxPrimary}" Content="Install" IsEnabled="False" Click="Go_Click"/>
+      <Button x:Name="CancelButton" Style="{StaticResource BoxButton}" Content="Cancel" IsCancel="True"/>
+    </StackPanel>
+  </ui:BoxWindow.Buttons>
+</ui:BoxWindow>

@@ -19,6 +19,7 @@ internal static class Steps
         ("files alike", FilesAlike),
         ("whats new", WhatsNew),
         ("add app", AddApp),
+        ("get apps", GetApps),
         ("right-click menu", RightClickMenu),
         ("font choice", FontChoice),
         ("edit app", EditApp),
@@ -206,6 +207,32 @@ internal static class Steps
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
         True(data.ListUnchanged, "cancelling Add app changed wintainium-apps.json");
+    }
+
+    /// <summary>Search, tick, and an install that fails without a network: the row says so and nothing is added.</summary>
+    private static void GetApps(AppWindow app, SampleData data)
+    {
+        const string wanted = "melonDS";
+        app.Click("BtnGet");
+        AutomationElement get = app.Dialog("Tick the apps you want to install");
+        app.Shot("open");
+        True(AppWindow.Ticks(get).Count > 3 && AppWindow.Ticks(get).All(t => !t.Ticked), "apps should be offered, none ticked");
+        True(!AppWindow.IsOn(get, "Install"), "Install is on with nothing ticked");
+        app.Type(get, "SearchBox", "no such app");
+        app.WaitFor("the search to leave nothing", () => AppWindow.Ticks(get).Count == 0);
+        app.Type(get, "SearchBox", "MELON");
+        app.WaitFor("the search to leave one app", () => AppWindow.Ticks(get).Select(t => t.Name).SequenceEqual([wanted]));
+        AppWindow.Tick(get, wanted);
+        app.WaitFor("Install to be on", () => AppWindow.IsOn(get, "Install"));
+        app.Shot("ticked");
+        app.Press(get, "Install");
+        app.WaitForText(get, "Not installed");
+        app.WaitForText(get, "Could not read the releases");
+        app.WaitFor("Install to be back", () => AppWindow.IsOn(get, "Install"));
+        app.Shot("no-network");
+        app.Answer(get, "Cancel");
+        app.WaitUntilReady();
+        True(data.ListUnchanged, "a failed install changed wintainium-apps.json");
     }
 
     private static void RightClickMenu(AppWindow app, SampleData data)

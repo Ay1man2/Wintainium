@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
+using Wintainium.Core.Json;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
 using Wintainium.Core.Status;
@@ -8,7 +9,19 @@ using Wintainium.Core.Status;
 namespace Wintainium.Core.Session;
 
 /// <summary>Where a pasted link points: the fields a new entry starts with (A-01).</summary>
-public sealed record AddSource(string Source, string Repo, string Url, string Api, string ShortName);
+public sealed record AddSource(string Source, string Repo, string Url, string Api, string ShortName)
+{
+    /// <summary>A rolling release to follow; "" for the newest. Only known apps (Get apps) set this and the rest.</summary>
+    public string Tag { get; init; } = "";
+
+    public int? GraceDays { get; init; }
+
+    /// <summary>Where the file is when the release doesn't hold it, with {version}.</summary>
+    public string DownloadUrl { get; init; } = "";
+
+    /// <summary>From the built-in list, so there is no Edit to point to when its lookup fails.</summary>
+    public bool Known { get; init; }
+}
 
 /// <summary>
 /// Add app: track an app from a release link, installing it first when asked (Add-App of v0.3.0).
@@ -124,6 +137,10 @@ public sealed partial class AddApp
         return new AddPlan(source, installRoot, await LookUpAsync(source, prerelease, cancel).ConfigureAwait(false));
     }
 
+    /// <summary>A plan for a known app, with what is known about its file and program.</summary>
+    internal AddPlan Plan(AddSource source, AddRelease release, string asset, IReadOnlyList<string> programs) =>
+        new(source, installRoot, release) { Asset = asset, Programs = programs };
+
     /// <summary>Looks the release up. A failure is logged and explained in the result; only a cancel throws.</summary>
     public async Task<AddRelease> LookUpAsync(AddSource source, bool prerelease, CancellationToken cancel = default)
     {
@@ -139,6 +156,11 @@ public sealed partial class AddApp
             ReleaseInfo? r = await latestRelease(NewEntry(source, source.ShortName, prerelease), cancel).ConfigureAwait(false);
             if (r is not null)
             {
+                if (source.DownloadUrl.Length > 0 && r.Tag.Length > 0)
+                {
+                    r = r with { Assets = [.. r.Assets, AssetPicker.FromTemplate(source.DownloadUrl, r.Tag)] };
+                }
+
                 return new AddRelease(prerelease, r, "");
             }
 
@@ -147,7 +169,7 @@ public sealed partial class AddApp
         catch (Exception ex) when (ex is LookupException or HttpRequestException or IOException or System.Text.Json.JsonException or InvalidOperationException
                                    || (ex is OperationCanceledException && !cancel.IsCancellationRequested))
         {
-            why = Explain(ex, NewEntry(source, source.ShortName, prerelease));
+            why = Explain(ex, NewEntry(source, source.ShortName, prerelease), source.Known);
         }
 
         cancel.ThrowIfCancellationRequested();
@@ -155,18 +177,18 @@ public sealed partial class AddApp
         return new AddRelease(prerelease, null, $"Could not read the releases: {why}");
     }
 
-    private static string Explain(Exception ex, AppEntry app)
+    private static string Explain(Exception ex, AppEntry app, bool known)
     {
         if (ex is LookupException { Status: System.Net.HttpStatusCode.NotFound })
         {
-            return app.Source == "github" && !app.Prerelease
+            return app.Source == "github" && !app.Prerelease && !known
                 ? "there is no release at that link (404). If the project only has pre-releases, choose Edit and tick pre-releases."
                 : "there is no release at that link (404).";
         }
 
         if (ex is LookupException { Unreachable: true })
         {
-            return $"{ReleaseSources.SiteName(app)} can't be reached. Check your internet connection, then press Look up again.";
+            return $"{ReleaseSources.SiteName(app)} can't be reached. Check your internet connection, then try again.";
         }
 
         return LookupStatus.For(ex, app) switch
@@ -181,8 +203,12 @@ public sealed partial class AddApp
     public string? AlreadyListed(AddPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        AddSource s = plan.Source;
-        return (list.Find(plan.AppName) ?? list.Entries.FirstOrDefault(e =>
+        return AlreadyListed(plan.Source, plan.AppName);
+    }
+
+    internal string? AlreadyListed(AddSource s, string name)
+    {
+        return (list.Find(name) ?? list.Entries.FirstOrDefault(e =>
             (s.Repo.Length > 0 && s.Repo.Equals(e.Repo, StringComparison.OrdinalIgnoreCase))
             || (s.Url.Length > 0 && s.Url.Equals(e.Url, StringComparison.OrdinalIgnoreCase))
             || (s.Api.Length > 0 && s.Api.Equals(e.Api, StringComparison.OrdinalIgnoreCase))))?.Name;
@@ -275,9 +301,24 @@ public sealed partial class AddApp
             def.Api = src.Api;
         }
 
+        if (src.Tag.Length > 0)
+        {
+            def.Tag = src.Tag;
+        }
+
         if (prerelease)
         {
             def.Prerelease = true;
+        }
+
+        if (src.GraceDays is int days)
+        {
+            def.Json.SetField("graceDays", days);
+        }
+
+        if (src.DownloadUrl.Length > 0)
+        {
+            def.DownloadUrl = src.DownloadUrl;
         }
 
         return def;
@@ -324,6 +365,10 @@ public sealed partial class AddApp
             pickEntry.Source = def.Source;
             pickEntry.Repo = def.Repo;
             pickEntry.Prerelease = def.Prerelease;
+            if (def.Tag.Length > 0)
+            {
+                pickEntry.Tag = def.Tag;
+            }
         }
 
         var pick = new AppRow
@@ -433,7 +478,7 @@ public sealed partial class AddApp
         string main = cands[0];
         if (cands.Count > 1)
         {
-            string? guess = plan.AskMainProgram ? null : MainProgram.Guess(cands, plan.AppName, plan.Source.ShortName);
+            string? guess = plan.AskMainProgram ? null : MainProgram.Named(cands, plan.Programs) ?? MainProgram.Guess(cands, plan.AppName, plan.Source.ShortName);
             if (guess is null)
             {
                 int? n = ask.Choose("Which file is the main program?", [.. cands.Select(c => Path.GetRelativePath(dir, c))], enterPicks: 0);
@@ -469,7 +514,7 @@ public sealed partial class AddApp
             return false;
         }
 
-        def.Asset = AssetPattern(Path.GetFileName(file), latest.Tag);
+        def.Asset = plan.Asset.Length > 0 ? plan.Asset : AssetPattern(Path.GetFileName(file), latest.Tag);
         def.Update = [method, "page"];
         if (isData)
         {
