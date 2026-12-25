@@ -324,8 +324,26 @@ internal sealed class AppWindow : IDisposable
     private AutomationElement Row(string appName) =>
         Rows().FirstOrDefault(r => NameIn(r) == appName) ?? throw new StepFailedException($"{appName} is not in the list");
 
-    /// <summary>The middle of the app's name on screen.</summary>
-    private System.Windows.Point NameOf(string appName) => Middle(All(Row(appName), ControlType.Text).First());
+    /// <summary>
+    /// The middle of the app's name on screen, scrolled into view first. Right after the list changed it has no
+    /// place on screen yet, and a click there would land in the corner of the window instead.
+    /// </summary>
+    private System.Windows.Point NameOf(string appName)
+    {
+        AutomationElement? name = null;
+        WaitFor($"{appName} to be on screen", () =>
+        {
+            AutomationElement row = Row(appName);
+            if (row.TryGetCurrentPattern(ScrollItemPattern.Pattern, out object scroll))
+            {
+                ((ScrollItemPattern)scroll).ScrollIntoView();
+            }
+
+            name = All(row, ControlType.Text).First();
+            return !name.Current.IsOffscreen && !name.Current.BoundingRectangle.IsEmpty;
+        });
+        return Middle(name!);
+    }
 
     private static System.Windows.Point Middle(AutomationElement e)
     {
