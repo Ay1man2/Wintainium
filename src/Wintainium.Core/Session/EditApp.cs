@@ -67,7 +67,7 @@ public sealed record EntryForm
 }
 
 /// <summary>One way to update, as the Edit window lists it.</summary>
-public sealed record MethodChoice(string Method, string Label, string About, bool On);
+public sealed record MethodChoice(string Method, string Label, string About, bool First);
 
 /// <summary>One answer to "which file": its text, and the pattern it saves.</summary>
 public sealed record FileChoice(string Label, string Asset);
@@ -138,19 +138,30 @@ public sealed partial class EditApp
     /// <summary>The methods in use, in order, then the others this app could use.</summary>
     public IReadOnlyList<MethodChoice> Methods()
     {
-        var list = Start.Methods.Select(m => Choice(m, on: true)).ToList();
+        var list = Start.Methods.Select((m, i) => Choice(m, first: i == 0)).ToList();
         list.AddRange(KnownMethods
             .Where(k => !Start.Methods.Contains(k.Method, StringComparer.OrdinalIgnoreCase) && Offers(k.Method))
-            .Select(k => Choice(k.Method, on: false)));
+            .Select(k => Choice(k.Method, first: false)));
         return list;
 
-        static MethodChoice Choice(string method, bool on)
+        static MethodChoice Choice(string method, bool first)
         {
             string label = StatusEngine.MethodLabel(method);
             string about = KnownMethods.FirstOrDefault(k => k.Method.Equals(method, StringComparison.OrdinalIgnoreCase)).About ?? "";
-            return new MethodChoice(method, label.Length > 0 ? label : method, about, on);
+            return new MethodChoice(method, label.Length > 0 ? label : method, about, first);
         }
     }
+
+    /// <summary>
+    /// The methods when another one is picked to update by. One that was offered already moves to the front
+    /// and the rest stay behind it; a new one takes the place of the first.
+    /// </summary>
+    public static IReadOnlyList<string> PutFirst(IReadOnlyList<string> offered, string method) =>
+        [method, .. offered.Contains(method) ? offered.Where(m => m != method) : offered.Skip(1)];
+
+    /// <summary>The methods with these offered behind the first one; the ones offered before keep their order.</summary>
+    public static IReadOnlyList<string> Offer(IReadOnlyList<string> methods, IReadOnlyList<string> others) =>
+        [methods[0], .. methods.Skip(1).Where(others.Contains), .. others.Where(m => !methods.Contains(m))];
 
     private bool Offers(string method) => method switch
     {
@@ -358,7 +369,7 @@ public sealed partial class EditApp
 
         if (form.Methods.Count == 0)
         {
-            return "Tick at least one way to update.";
+            return "Pick a way to update.";
         }
 
         // zip updates write into the folder, so it is checked whenever that is new

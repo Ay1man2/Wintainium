@@ -38,6 +38,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **Safe links:** Release page, What's new and the other links only open when they are `https://` web addresses, so a release server can't make Windows open a network path or a program.
 - **Honest about antivirus:** if Windows Security removes a download, Wintainium shows the detection name and the published hash, and offers a VirusTotal lookup and Microsoft's false-positive form. It never restores files, allows threats or adds exclusions on its own.
 - **Window:** search, an "only show updates" filter, release notes ("What's new"), Launch, Open folder, a right-click menu, an UPDATE label you can click on each outdated app, Update all with a tick list, and F5 to refresh.
+- **Get apps:** tick apps in a searchable list of known emulators and tools and press **Install**. Apps with their own installer open their download page.
 - **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have.
 - **Mods and data packs too:** a release with no program inside (a widescreen patch, a texture pack) is tracked by the release you installed, and flagged when a newer one is published.
 - **Easy start:** download one file, `Wintainium.exe`, and double-click it. It installs itself for your user (no admin rights), and a short setup wizard asks where new apps should go, walks you through an optional no-permission GitHub token, finds the apps you already have, and adds shortcuts.
@@ -181,7 +182,7 @@ It only reads files. You tick what to add, can rename entries, and **Scan anothe
 - itch.io has no public release API, so the version is read from the game's page and updates open that page. itch.io sometimes refuses automated page requests for a few minutes.
 - **site busy** means a release site (anything other than GitHub) didn't answer; try Refresh later. If Wintainium checked that app before, it shows the last known version marked **(cached)** instead, with a note saying when it was fetched. **token rejected** and **rate limited** only ever refer to GitHub.
 - The `emudeck` method calls EmuDeck's own scripts from `%APPDATA%\EmuDeck\backend`. Where EmuDeck pins an old build (ScummVM at the time of writing), use `zip` with the project's own releases.
-- `zip` updates replace the files a release contains. Your settings normally live outside those files, and the folder is backed up first.
+- `zip` updates replace the files a release contains. Your settings normally live outside those files, and the folder is backed up first. If an update fails part-way, the folder is put back as it was.
 - To track a mod, add its repo and either let Wintainium install it, or give the mod's folder when asked for the .exe. If the mod is loaded from another program's folder (an emulator's mod folder, say), set `installDir` to that folder so updates land where they are used.
 
 ## Tests

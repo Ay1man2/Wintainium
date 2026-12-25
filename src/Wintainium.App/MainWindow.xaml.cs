@@ -47,7 +47,7 @@ public partial class MainWindow : Window
         Log.ItemsSource = log.Lines;
         prompts = new WindowPrompts(this, log);
         shell = new UiShell(new WindowsShell(), Dispatcher);
-        buttons = [BtnUpdate, BtnAll, BtnNotes, BtnLaunch, BtnPage, BtnFolder, BtnAdd, BtnRefresh, BtnForce, BtnSetup, BtnScan];
+        buttons = [BtnUpdate, BtnAll, BtnNotes, BtnLaunch, BtnPage, BtnFolder, BtnAdd, BtnGet, BtnRefresh, BtnForce, BtnSetup, BtnScan];
         PreviewKeyDown += Window_PreviewKeyDown;
         ContentRendered += Window_ContentRendered;
         Closing += Window_Closing;
@@ -419,6 +419,15 @@ public partial class MainWindow : Window
         await RunBusyAsync("Adding an app...", async () =>
         {
             if (AddWindow.Run(this, session!, log, shell, threats) is not null)
+            {
+                await RefreshGridAsync(force: false);
+            }
+        });
+
+    private async void BtnGet_Click(object sender, RoutedEventArgs e) =>
+        await RunBusyAsync("Getting apps...", async () =>
+        {
+            if (GetAppsWindow.Run(this, session!, log, shell, threats) > 0)
             {
                 await RefreshGridAsync(force: false);
             }

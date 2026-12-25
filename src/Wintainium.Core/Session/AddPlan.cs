@@ -80,6 +80,12 @@ public sealed class AddPlan
     /// <summary>Ask which program is the main one even when it seems clear.</summary>
     public bool AskMainProgram { get; set; }
 
+    /// <summary>The "asset" pattern to save; "" makes one from the file's name (A-09).</summary>
+    public string Asset { get; init; } = "";
+
+    /// <summary>File names the main program is known to have.</summary>
+    public IReadOnlyList<string> Programs { get; init; } = [];
+
     /// <summary>With no program in the download, track it by release as a mod or data pack (A-07).</summary>
     public bool PackWithoutProgram { get; set; } = true;
 

@@ -211,6 +211,7 @@ public sealed partial class PcScanner
             bool isTracked = trackedExes.Contains(Key(fullPath)) || IsTrackedRepo(repoKey)
                 || o.Tracked.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
             var def = k.DeepClone().AsObject();
+            def.RemoveField("get"); // only for Get apps
             def.SetField("exe", rawPath);
             var methods = k.GetStringList("update").Where(m => !m.Equals("emudeck", StringComparison.OrdinalIgnoreCase) || o.EmuDeckBackend).ToList();
             if (methods.Count == 0)

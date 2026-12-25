@@ -19,6 +19,7 @@ internal static class Steps
         ("files alike", FilesAlike),
         ("whats new", WhatsNew),
         ("add app", AddApp),
+        ("get apps", GetApps),
         ("right-click menu", RightClickMenu),
         ("font choice", FontChoice),
         ("edit app", EditApp),
@@ -208,6 +209,32 @@ internal static class Steps
         True(data.ListUnchanged, "cancelling Add app changed wintainium-apps.json");
     }
 
+    /// <summary>Search, tick, and an install that fails without a network: the row says so and nothing is added.</summary>
+    private static void GetApps(AppWindow app, SampleData data)
+    {
+        const string wanted = "melonDS";
+        app.Click("BtnGet");
+        AutomationElement get = app.Dialog("Tick the apps you want to install");
+        app.Shot("open");
+        True(AppWindow.Ticks(get).Count > 3 && AppWindow.Ticks(get).All(t => !t.Ticked), "apps should be offered, none ticked");
+        True(!AppWindow.IsOn(get, "Install"), "Install is on with nothing ticked");
+        app.Type(get, "SearchBox", "no such app");
+        app.WaitFor("the search to leave nothing", () => AppWindow.Ticks(get).Count == 0);
+        app.Type(get, "SearchBox", "MELON");
+        app.WaitFor("the search to leave one app", () => AppWindow.Ticks(get).Select(t => t.Name).SequenceEqual([wanted]));
+        AppWindow.Tick(get, wanted);
+        app.WaitFor("Install to be on", () => AppWindow.IsOn(get, "Install"));
+        app.Shot("ticked");
+        app.Press(get, "Install");
+        app.WaitForText(get, "Not installed");
+        app.WaitForText(get, "Could not read the releases");
+        app.WaitFor("Install to be back", () => AppWindow.IsOn(get, "Install"));
+        app.Shot("no-network");
+        app.Answer(get, "Cancel");
+        app.WaitUntilReady();
+        True(data.ListUnchanged, "a failed install changed wintainium-apps.json");
+    }
+
     private static void RightClickMenu(AppWindow app, SampleData data)
     {
         app.Select(SampleData.Updatable);
@@ -269,8 +296,18 @@ internal static class Steps
         AppWindow.PickRow(which, SampleData.WindowsFile);
         app.Press(which, "Confirm");
         app.WaitFor("the picked file to show", () => app.ValueOf(edit, "FileBox") == SampleData.WindowsFile);
-        AppWindow.Tick(edit, "download");
-        app.Press(edit, "Move download up");
+        True(!AppWindow.IsShown(edit, "Choose what else to offer"), "the extra options should start hidden");
+        app.Press(edit, "More options");
+        app.WaitFor("the extra options", () => AppWindow.IsShown(edit, "Choose what else to offer"));
+        app.Press(edit, "Choose what else to offer");
+        AutomationElement also = app.Dialog("Which other ways should be offered?");
+        AppWindow.Tick(also, "download");
+        app.Shot("also-offer");
+        app.Press(also, "Confirm");
+        app.WaitFor("the other ways to show", () => app.ValueOf(edit, "AlsoBox") == "release page, download");
+        app.Pick(edit, "release page");
+        app.WaitFor("the first way to move behind", () => app.ValueOf(edit, "AlsoBox") == "zip install, download");
+        app.Pick(edit, "zip install");
         app.Shot("changed");
         app.Answer(edit, "Save");
         app.WaitForApps([renamed, .. SampleData.InListOrder.Skip(1)]);

@@ -119,6 +119,7 @@ body:
       label: Definition of done
       options:
         - label: Entry added to known-apps.json, consistent with existing entries
+        - label: "`get` block says how Get apps installs it (zip, 7z, installer or page)"
         - label: Scan test covers the new path(s) and the `asset` regex matches the real asset names
         - label: README / CHANGELOG mention it under "Recognized apps added"
         - label: Not a Switch emulator or Switch-related (keep the repo free of those)

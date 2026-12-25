@@ -593,7 +593,7 @@ public sealed class AddAppTests : IDisposable
     {
         AddApp flow = Failing(new LookupException("raw text", null, "", unreachable: true));
         AddPlan plan = await flow.PlanAsync(AddApp.ParseSource("https://codeberg.org/o/tool")!);
-        Assert.Equal("Could not read the releases: codeberg.org can't be reached. Check your internet connection, then press Look up again.", plan.Missing());
+        Assert.Equal("Could not read the releases: codeberg.org can't be reached. Check your internet connection, then try again.", plan.Missing());
     }
 
     [Fact]
