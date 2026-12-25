@@ -10,13 +10,14 @@ using Wintainium.Core;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
+using Wintainium.Core.Releases;
 using Wintainium.Core.Session;
 using Wintainium.Core.Status;
 using Wintainium.Core.Token;
 
 namespace Wintainium.App;
 
-/// <summary>The main window: toolbar, app grid, log pane and status bar (Show-Gui of v0.3.0).</summary>
+/// <summary>The main window: toolbar, app grid, a log pane that folds away and status bar (Show-Gui of v0.3.0).</summary>
 public partial class MainWindow : Window
 {
     private readonly string dataFolder;
@@ -26,27 +27,40 @@ public partial class MainWindow : Window
     private readonly WindowPrompts prompts;
     private readonly UiShell shell;
     private readonly DefenderThreatInfo threats = new();
+    private readonly MenuOpener rowMenu;
+    private readonly MenuOpener moreMenu;
     private Button[] buttons = [];
     private AppSession? session;
     private bool busy;
     private bool closeConfirmed;
+    private bool closed;
+    private readonly RowFilter filter = new();
+    private CancellationTokenSource? updating;
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
     public MainWindow(string dataFolder, bool setupFirst = false)
     {
         InitializeComponent();
         Title = $"{AppInfo.Name} {AppInfo.Version}";
+        VersionText.Text = $"v{AppInfo.Version}";
         this.dataFolder = dataFolder;
         this.setupFirst = setupFirst;
         log = new WindowLog(Dispatcher, LogScroll, StatusText);
         Log.ItemsSource = log.Lines;
+        log.Written += Log_Written;
         prompts = new WindowPrompts(this, log);
         shell = new UiShell(new WindowsShell(), Dispatcher);
-        buttons = [BtnUpdate, BtnAll, BtnNotes, BtnLaunch, BtnPage, BtnFolder, BtnAdd, BtnRefresh, BtnForce, BtnSetup, BtnScan];
+        rowMenu = new MenuOpener(RowMenu);
+        moreMenu = new MenuOpener(MoreMenu);
+        buttons = [BtnAll, BtnAdd, BtnGet, BtnRefresh, BtnMore];
         PreviewKeyDown += Window_PreviewKeyDown;
         ContentRendered += Window_ContentRendered;
         Closing += Window_Closing;
-        Closed += (_, _) => session?.Dispose();
+        Closed += (_, _) =>
+        {
+            closed = true;
+            session?.Dispose();
+        };
     }
 
     /// <summary>The log pane, for errors nothing else caught (App.DispatcherUnhandledException).</summary>
@@ -79,6 +93,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        LastLine.Text = "";
+        ShowLastLine();
         try
         {
             action(r);
@@ -97,10 +113,23 @@ public partial class MainWindow : Window
     {
         try
         {
-            session = AppSession.Open(dataFolder, log, SecretProtector.ForCurrentUser(), self: new StatusEngine.SelfInfo(AppContext.BaseDirectory, AppInfo.Version));
+            AppSession opened = await Task.Run(() => AppSession.Open(
+                dataFolder, log, SecretProtector.ForCurrentUser(), self: new StatusEngine.SelfInfo(AppContext.BaseDirectory, AppInfo.Version)));
+            if (closed)
+            {
+                opened.Dispose();
+                return;
+            }
+
+            session = opened;
         }
         catch (Exception ex) when (ex is AppListLoadException or IOException or UnauthorizedAccessException)
         {
+            if (closed)
+            {
+                return;
+            }
+
             MessageBox.Show(this, ex.Message, AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
             Close();
             return;
@@ -123,6 +152,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        log.StartPromptContext();
         SetBusy(true, label);
         try
         {
@@ -152,20 +182,75 @@ public partial class MainWindow : Window
         RowMenu.IsEnabled = !on;
 
         log.SetStatus(on ? label : "Ready");
+        if (on)
+        {
+            LastLine.Text = ""; // it belongs to the action before
+        }
+
+        ShowLastLine();
     }
 
-    /// <summary>Update-Grid: looks everything up again and keeps the selected app selected.</summary>
-    private async Task RefreshGridAsync(bool force)
+    /// <summary>The log opens by itself when something goes wrong.</summary>
+    private void Log_Written(LogLine line, LogColor color)
+    {
+        LastLine.Text = line.Text.Trim();
+        LastLine.Foreground = line.Brush;
+        if (color == LogColor.Red)
+        {
+            BtnLog.IsChecked = true;
+        }
+
+        ShowLastLine();
+    }
+
+    /// <summary>Only with the log folded away, and not next to the progress of a running action.</summary>
+    private void ShowLastLine() =>
+        LastLine.Visibility = busy || BtnLog.IsChecked == true || LastLine.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+    private void BtnLog_Changed(object sender, RoutedEventArgs e)
+    {
+        LogPane.Visibility = BtnLog.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        LogScroll.ScrollToEnd();
+        ShowLastLine();
+    }
+
+    private void LastLine_Click(object sender, MouseButtonEventArgs e) => BtnLog.IsChecked = true;
+
+    /// <summary>
+    /// Update-Grid: shows the saved answers at once, then looks everything up and changes the rows
+    /// in place. They are sorted once, at the end; the selected app stays selected.
+    /// </summary>
+    /// <param name="updatedRow">
+    /// Set after a row's Update button: no row moves or disappears, so no other app's button ends up under the mouse.
+    /// </param>
+    private async Task RefreshGridAsync(bool force, AppRow? updatedRow = null)
     {
         AppSession s = session!;
-        string? keep = Selected?.App;
-        IReadOnlyList<AppRow> rows = await Task.Run(() => s.RefreshAsync(force, new DirectProgress(log.Progress)));
-        Grid.ItemsSource = rows;
-        ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
-        view.Filter = o => o is AppRow r && RowViews.IsVisible(r, Search.Text, OnlyUpdates.IsChecked == true);
-        if (keep is not null)
+        filter.Refreshing(updatedRow?.App);
+        IReadOnlyList<AppRow>? keepOrder = updatedRow is null ? null : [.. Grid.Items.OfType<AppRow>()];
+        var display = new GridDisplay(this);
+        IReadOnlyList<AppRow> rows;
+        try
         {
-            Grid.SelectedItem = rows.FirstOrDefault(r => r.App == keep);
+            rows = await Task.Run(() => s.RefreshAsync(force, new DirectProgress(log.Progress), display, keepOrder));
+        }
+        catch
+        {
+            // the caller logs the error; the list keeps what it shows
+            Summary.Text = StatusSummary.Stopped(s.Rows);
+            Summary.Foreground = Palette.Red;
+            RefreshView();
+            throw;
+        }
+
+        if (Grid.ItemsSource is IReadOnlyList<AppRow> shown && shown.SequenceEqual(rows))
+        {
+            // same order: only the filter may have something to add or hide
+            RefreshView();
+        }
+        else
+        {
+            SetRows(rows);
         }
 
         (string text, StatusSummary.Tone tone) = StatusSummary.For(rows, DateTime.Now);
@@ -179,6 +264,44 @@ public partial class MainWindow : Window
         s.WriteLookupNotes();
     }
 
+    /// <summary>Puts rows in the grid; the selected app stays selected and the list stays scrolled where it was.</summary>
+    private void SetRows(IReadOnlyList<AppRow> rows)
+    {
+        string? keep = Selected?.App;
+        Grid.ItemsSource = rows;
+        ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
+        view.Filter = o => o is AppRow r && filter.Shows(r);
+        if (keep is not null)
+        {
+            Grid.SelectedItem = rows.FirstOrDefault(r => r.App == keep);
+        }
+    }
+
+    private void ShowChecking(IReadOnlyList<AppRow> rows)
+    {
+        Summary.Text = StatusSummary.Checking(rows);
+        Summary.Foreground = Palette.Muted;
+    }
+
+    /// <summary>Shows a refresh in the grid while it runs, on the window's thread.</summary>
+    private sealed class GridDisplay(MainWindow window) : IRowsDisplay
+    {
+        private IReadOnlyList<AppRow> rows = [];
+
+        public void Show(IReadOnlyList<AppRow> rows) => window.Dispatcher.Invoke(() =>
+        {
+            this.rows = rows;
+            window.SetRows(rows);
+            window.ShowChecking(rows);
+        });
+
+        public void Update(AppRow shown, AppRow fresh) => window.Dispatcher.Invoke(() =>
+        {
+            shown.Take(fresh);
+            window.ShowChecking(rows);
+        });
+    }
+
     private void RefreshView()
     {
         if (Grid.ItemsSource is not null)
@@ -188,6 +311,82 @@ public partial class MainWindow : Window
     }
 
     private AppRow? RequireSelected() => RowActions.Require(Selected, log);
+
+    /// <summary>
+    /// Runs updates off the window's thread with the progress bar and Cancel in the status bar, then
+    /// refreshes the list. For use inside <see cref="RunBusyAsync"/>.
+    /// </summary>
+    private async Task RunUpdateAsync(Func<Updater, CancellationToken, Task> update, AppRow? rowButton = null)
+    {
+        Updater updater = session!.Updater(prompts, shell, threats, new ProgressDisplay(this));
+        using var cancel = new CancellationTokenSource();
+        updating = cancel;
+        try
+        {
+            await Task.Run(() => update(updater, cancel.Token));
+        }
+        finally
+        {
+            updating = null;
+            UpdateProgress.IsIndeterminate = false;
+            UpdateProgress.Visibility = BtnCancel.Visibility = Visibility.Collapsed;
+        }
+
+        log.SetStatus("Checking...");
+        await RefreshGridAsync(force: false, rowButton);
+    }
+
+    /// <summary>Not before the first update starts: a question may come first.</summary>
+    private void ShowProgress() => UpdateProgress.Visibility = BtnCancel.Visibility = Visibility.Visible;
+
+    private void ShowWorking(bool canCancel)
+    {
+        ShowProgress();
+        UpdateProgress.IsIndeterminate = true;
+        BtnCancel.IsEnabled = canCancel && updating is { IsCancellationRequested: false };
+        BtnCancel.ToolTip = canCancel ? null : "The app's files are being replaced. This can't be stopped half-way.";
+        if (!canCancel)
+        {
+            log.SetStatus("Installing...");
+        }
+    }
+
+    /// <summary>Shows an update's progress in the status bar, on the window's thread.</summary>
+    private sealed class ProgressDisplay(MainWindow window) : IUpdateProgress
+    {
+        public void Downloading(long received, long? total) => window.Dispatcher.Invoke(() =>
+        {
+            window.ShowProgress();
+            window.UpdateProgress.IsIndeterminate = total is null;
+            window.UpdateProgress.Value = total is long t ? (double)received / t : 0;
+        });
+
+        // Invoke, not BeginInvoke: Cancel must be off before the update goes on
+        public void Working(bool canCancel) => window.Dispatcher.Invoke(() => window.ShowWorking(canCancel));
+    }
+
+    private void BtnCancel_Click(object sender, RoutedEventArgs e)
+    {
+        BtnCancel.IsEnabled = false;
+        log.SetStatus("Cancelling...");
+        updating?.Cancel();
+    }
+
+    /// <summary>The UPDATE status of a row, which is a button: starts at once, with the app's first method.</summary>
+    private async void RowUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || (sender as FrameworkElement)?.DataContext is not AppRow { Status: Statuses.Update } r)
+        {
+            return;
+        }
+
+        DoubleClickGuard.ButtonPressed(); // a box may open under the mouse
+        Grid.SelectedItem = r;
+        await RunBusyAsync($"Updating {r.App}...", () => RunUpdateAsync((u, cancel) => u.UpdateNowAsync(r, cancel), rowButton: r));
+    }
+
+    /// <summary>The second click of a double-click must not start the update again.</summary>
+    private void RowUpdate_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = e.ClickCount > 1;
 
     private async Task UpdateSelectedAsync()
     {
@@ -206,9 +405,7 @@ public partial class MainWindow : Window
         {
             if (RowActions.ConfirmUpdate(r, prompts))
             {
-                Updater updater = session.Updater(prompts, shell, threats);
-                await Task.Run(() => updater.UpdateAppAsync(r));
-                await RefreshGridAsync(force: false);
+                await RunUpdateAsync((u, cancel) => u.UpdateAppAsync(r, cancel));
             }
         });
     }
@@ -235,38 +432,44 @@ public partial class MainWindow : Window
         });
     }
 
-    private void ShowNotes() => Quick(r => new NotesWindow(this, RowViews.Notes(r), shell, log).ShowDialog());
+    private async void MenuUpdate_Click(object sender, RoutedEventArgs e) => await UpdateSelectedAsync();
 
-    private async void BtnUpdate_Click(object sender, RoutedEventArgs e) => await UpdateSelectedAsync();
-
-    private async void BtnAll_Click(object sender, RoutedEventArgs e) =>
-        await RunBusyAsync("Updating all outdated apps...", async () =>
+    private async void BtnAll_Click(object sender, RoutedEventArgs e)
+    {
+        DoubleClickGuard.ButtonPressed();
+        await RunBusyAsync("Updating all outdated apps...", () =>
         {
-            AppSession s = session!;
-            Updater updater = s.Updater(prompts, shell, threats);
-            IReadOnlyList<AppRow> rows = s.Rows;
-            await Task.Run(() => updater.UpdateAllAsync(rows));
-            await RefreshGridAsync(force: false);
+            IReadOnlyList<AppRow> rows = session!.Rows;
+            return RunUpdateAsync((u, cancel) => u.UpdateAllAsync(rows, cancel));
         });
+    }
 
-    private void BtnNotes_Click(object sender, RoutedEventArgs e) => ShowNotes();
+    private void MenuNotes_Click(object sender, RoutedEventArgs e) => Quick(r => new NotesWindow(this, RowViews.Notes(r), shell, log).ShowDialog());
 
-    private void BtnLaunch_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.Launch(r, shell, log));
-
-    private void BtnPage_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenPage(r, shell, log));
-
-    private void BtnFolder_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenFolder(r, shell, log));
+    private void MenuLaunch_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.Launch(r, shell, log));
 
     private async void BtnAdd_Click(object sender, RoutedEventArgs e) =>
         await RunBusyAsync("Adding an app...", async () =>
         {
-            AddApp add = session!.AddApp(prompts, shell, threats);
-            await Task.Run(() => add.RunAsync());
-            await RefreshGridAsync(force: false);
+            if (AddWindow.Run(this, session!, log, shell, threats) is not null)
+            {
+                await RefreshGridAsync(force: false);
+            }
         });
 
+    private async void BtnGet_Click(object sender, RoutedEventArgs e) =>
+        await RunBusyAsync("Getting apps...", async () =>
+        {
+            if (GetAppsWindow.Run(this, session!, log, shell, threats) > 0)
+            {
+                await RefreshGridAsync(force: false);
+            }
+        });
+
+    private void BtnMore_Click(object sender, RoutedEventArgs e) => moreMenu.Open(BtnMore);
+
     // M-14: a refresh after Setup; after Scan only when something was added
-    private async void BtnScan_Click(object sender, RoutedEventArgs e)
+    private async void MenuScan_Click(object sender, RoutedEventArgs e)
     {
         if (busy || session is null)
         {
@@ -279,7 +482,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void BtnSetup_Click(object sender, RoutedEventArgs e)
+    private async void MenuSetup_Click(object sender, RoutedEventArgs e)
     {
         if (busy || session is null)
         {
@@ -308,19 +511,20 @@ public partial class MainWindow : Window
     private async void BtnRefresh_Click(object sender, RoutedEventArgs e) =>
         await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
 
-    private async void BtnForce_Click(object sender, RoutedEventArgs e) =>
+    private async void MenuForce_Click(object sender, RoutedEventArgs e) =>
         await RunBusyAsync("Re-checking every release source...", () => RefreshGridAsync(force: true));
 
     private void Filter_Changed(object sender, RoutedEventArgs e)
     {
+        filter.Change(Search.Text, OnlyUpdates.IsChecked == true);
         SearchHint.Visibility = string.IsNullOrEmpty(Search.Text) ? Visibility.Visible : Visibility.Collapsed;
         RefreshView();
     }
 
     private async void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        // a double-click on a column header or the scroll bar is not an update
-        if (Selected is not null && RowUnder(e.OriginalSource) is not null)
+        // a double-click on a column header, the scroll bar or a row's Update button is not an update
+        if (Selected is not null && Under<DataGridRow>(e.OriginalSource) is not null && Under<Button>(e.OriginalSource) is null)
         {
             await UpdateSelectedAsync();
         }
@@ -329,59 +533,85 @@ public partial class MainWindow : Window
     // K-04: right-click selects the row under the mouse, then the menu opens
     private void Grid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (RowUnder(e.OriginalSource) is DataGridRow row)
+        if (Under<DataGridRow>(e.OriginalSource) is DataGridRow row)
         {
             row.IsSelected = true;
         }
     }
 
-    private static DataGridRow? RowUnder(object source)
+    /// <summary>The nearest <typeparamref name="T"/> that holds what was clicked.</summary>
+    private static T? Under<T>(object source)
+        where T : DependencyObject
     {
         DependencyObject? d = source as DependencyObject;
-        while (d is not null and not DataGridRow)
+        while (d is not null and not T)
         {
             d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : null;
         }
 
-        return d as DataGridRow;
+        return d as T;
     }
 
-    private void RowMenu_Opened(object sender, RoutedEventArgs e)
+    /// <summary>The button at the end of a row: opens the right-click menu below it.</summary>
+    private void RowMore_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || sender is not Button { DataContext: AppRow r } button)
+        {
+            return;
+        }
+
+        Grid.SelectedItem = r;
+        rowMenu.Open(button);
+    }
+
+    private async void RowMenu_Opened(object sender, RoutedEventArgs e)
     {
         AppRow? r = RequireSelected();
         Visibility show = r is not null && r.Self ? Visibility.Visible : Visibility.Collapsed;
         GoldSep.Visibility = show;
         GoldItem.Visibility = show;
         GoldItem.IsChecked = session?.Settings.GoldSelf ?? true;
-        string? noExe = r is null ? null : EntryEdits.CannotChangeExe(r);
-        ChangeExeItem.IsEnabled = r is not null && noExe is null;
-        ChangeExeItem.ToolTip = noExe ?? "Point this app at a different .exe";
-        string? noZip = r is null ? null : EntryEdits.CannotSwitchToZip(r);
-        ZipItem.IsEnabled = r is not null && noZip is null;
-        ZipItem.ToolTip = noZip ?? "Update by unpacking the release zip into the app's folder (backed up first)";
+        ShowSkipItem(r);
+        await ShowUndoItemAsync(r);
     }
 
-    private async void MenuChangeExe_Click(object sender, RoutedEventArgs e)
+    /// <summary>One item: skips the update the row shows, or stops skipping it. Hidden when there is neither.</summary>
+    private void ShowSkipItem(AppRow? r)
     {
-        if (busy || session is null || RequireSelected() is not AppRow r)
+        bool skipped = r?.Status == Statuses.Skipped;
+        SkipItem.Visibility = skipped || r?.Status == Statuses.Update ? Visibility.Visible : Visibility.Collapsed;
+        if (r is null)
         {
             return;
         }
 
-        var pick = new Microsoft.Win32.OpenFileDialog
+        string? why = skipped ? null : SkippedVersion.CannotSkip(r.Entry, r.LatestTag);
+        SkipItem.Header = skipped ? "Stop skipping" : "Skip this version";
+        SkipItem.IsEnabled = why is null;
+        SkipItem.ToolTip = why ?? (skipped ? $"Offer {r.LatestTag} as an update again" : $"Don't offer {r.LatestTag}. The next version shows as UPDATE again.");
+    }
+
+    /// <summary>Off until the backups were looked at, which happens away from the window's thread.</summary>
+    private async Task ShowUndoItemAsync(AppRow? r)
+    {
+        UndoItem.IsEnabled = false;
+        UndoItem.ToolTip = null;
+        if (r is null)
         {
-            Title = $"Pick the program for {r.App}",
-            Filter = "Programs (*.exe)|*.exe",
-            DereferenceLinks = true,
-            CheckFileExists = true,
-        };
-        string? start = StartFolder(Path.GetDirectoryName(r.Exe));
-        if (start is not null)
-        {
-            pick.InitialDirectory = start;
+            return;
         }
 
-        if (pick.ShowDialog(this) != true)
+        (UndoUpdate? undo, string whyNot) = await Task.Run(() => (UndoUpdate.Find(r.Entry, out string why), why));
+        if (ReferenceEquals(r, Selected))
+        {
+            UndoItem.IsEnabled = undo is not null;
+            UndoItem.ToolTip = undo is null ? whyNot : $"Go back from {undo.Versions.To} to {undo.Versions.From}, from the backup made before the update";
+        }
+    }
+
+    private async void MenuSkip_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || session is null || RequireSelected() is not AppRow r)
         {
             return;
         }
@@ -389,63 +619,43 @@ public partial class MainWindow : Window
         AppSession s = session;
         await RunBusyAsync("Saving...", async () =>
         {
-            if (EntryEdits.ChangeExe(s, r, pick.FileName))
+            if (r.Status == Statuses.Skipped ? RowActions.StopSkipping(r, s) : RowActions.Skip(r, s))
             {
                 await RefreshGridAsync(force: false);
             }
         });
     }
 
-    private async void MenuZip_Click(object sender, RoutedEventArgs e)
+    private async void MenuUndo_Click(object sender, RoutedEventArgs e)
     {
         if (busy || session is null || RequireSelected() is not AppRow r)
         {
             return;
         }
 
-        var pick = new Microsoft.Win32.OpenFolderDialog
+        await RunBusyAsync($"Undoing the update of {r.App}...", () => RunUpdateAsync((u, _) =>
         {
-            Title = $"Folder that {r.App}'s release zip unpacks into",
-            Multiselect = false,
-        };
-        string? start = StartFolder(EntryEdits.DefaultZipFolder(r));
-        if (start is not null)
-        {
-            pick.InitialDirectory = start;
-        }
+            u.Undo(r);
+            return Task.CompletedTask;
+        }));
+    }
 
-        if (pick.ShowDialog(this) != true)
+    private async void MenuEdit_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || session is null || RequireSelected() is not AppRow r)
         {
             return;
         }
 
-        AppSession s = session;
-        await RunBusyAsync("Saving...", async () =>
+        if (EditWindow.Run(this, session, r))
         {
-            if (EntryEdits.SwitchToZip(s, r, pick.FolderName, prompts))
-            {
-                await RefreshGridAsync(force: false);
-            }
-        });
-    }
-
-    /// <summary>The folder a picker opens in: the given one, or its nearest parent that exists.</summary>
-    private static string? StartFolder(string? folder)
-    {
-        for (string? d = folder; !string.IsNullOrEmpty(d); d = Path.GetDirectoryName(d))
-        {
-            if (Directory.Exists(d))
-            {
-                return d;
-            }
+            await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
         }
-
-        return null;
     }
 
-    private void MenuPage_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenPage(r, shell, log, quietWhenMissing: true));
+    private void MenuPage_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenPage(r, shell, log));
 
-    private void MenuFolder_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenFolder(r, shell, log, quietWhenMissing: true));
+    private void MenuFolder_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenFolder(r, shell, log));
 
     private async void MenuRemove_Click(object sender, RoutedEventArgs e) => await RemoveSelectedAsync();
 

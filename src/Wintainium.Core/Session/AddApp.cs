@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
+using Wintainium.Core.Json;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
 using Wintainium.Core.Status;
@@ -8,13 +9,26 @@ using Wintainium.Core.Status;
 namespace Wintainium.Core.Session;
 
 /// <summary>Where a pasted link points: the fields a new entry starts with (A-01).</summary>
-public sealed record AddSource(string Source, string Repo, string Url, string Api, string ShortName);
+public sealed record AddSource(string Source, string Repo, string Url, string Api, string ShortName)
+{
+    /// <summary>A rolling release to follow; "" for the newest. Only known apps (Get apps) set this and the rest.</summary>
+    public string Tag { get; init; } = "";
 
-/// <summary>Add app: track an app from a release link, installing it first when asked (Add-App of v0.3.0).</summary>
+    public int? GraceDays { get; init; }
+
+    /// <summary>Where the file is when the release doesn't hold it, with {version}.</summary>
+    public string DownloadUrl { get; init; } = "";
+
+    /// <summary>From the built-in list, so there is no Edit to point to when its lookup fails.</summary>
+    public bool Known { get; init; }
+}
+
+/// <summary>
+/// Add app: track an app from a release link, installing it first when asked (Add-App of v0.3.0).
+/// First <see cref="PlanAsync"/> works out the defaults, then <see cref="CarryOutAsync"/> does what the plan says.
+/// </summary>
 public sealed partial class AddApp
 {
-    public const string UrlQuestion = "Repo or release URL (GitHub, GitLab, Gitea/Forgejo, or an itch.io game page)";
-
     /// <summary>Only files that could be a Windows build are offered when installing (A-06).</summary>
     public const string WindowsFiles = @"(?i)^(?!.*(linux|appimage|macos|darwin|android|\.sha256|\.zsync)).*\.(zip|7z|exe|msi)$";
 
@@ -41,11 +55,18 @@ public sealed partial class AddApp
     /// <summary>
     /// GitHub (a link or owner/repo), an itch.io game page, a gitlab.com project, or any other host as
     /// Gitea/Forgejo. Null when the text isn't a link to a repository. User names and passwords in the
-    /// link are dropped (X-05).
+    /// link are dropped (X-05), and so is anything from a ? or # on.
     /// </summary>
     public static AddSource? ParseSource(string? text)
     {
         string src = Links.StripUserInfo((text ?? "").Trim());
+        // a link from the address bar can end in ?tab=... or #readme
+        int extra = src.IndexOfAny(['?', '#']);
+        if (extra >= 0)
+        {
+            src = src[..extra];
+        }
+
         Match m = GitHubLink().Match(src);
         if (!m.Success)
         {
@@ -90,26 +111,180 @@ public sealed partial class AddApp
         return ver.Length > 0 ? pattern.Replace(Regex.Escape(ver), ".+", StringComparison.Ordinal) : pattern;
     }
 
-    /// <summary>Asks for the link and the rest, then saves the new entry. Returns the entry, or null when nothing was added.</summary>
-    public async Task<AppEntry?> RunAsync(CancellationToken cancel = default)
+    /// <summary>
+    /// The link worth offering from the clipboard or a drop: the first line, when it is a web address
+    /// Add app can track. Null for anything else. Nothing is looked up.
+    /// </summary>
+    public static string? LinkIn(string? text)
     {
-        ILog log = ctx.Log;
-        IUserPrompts ask = ctx.Prompts;
-        log.Write("");
-        string? url = ask.Ask("  " + UrlQuestion);
-        if (url is null)
+        string line = (text ?? "").Trim().Split('\n', 2)[0].Trim();
+        if (line.Length > 500 || !line.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            || !Uri.TryCreate(line, UriKind.Absolute, out Uri? u) || (u.Scheme != Uri.UriSchemeHttps && u.Scheme != Uri.UriSchemeHttp))
         {
-            return Cancelled();
-        }
-
-        AddSource? src = ParseSource(url);
-        if (src is null)
-        {
-            log.Write("  Cancelled: that does not look like a repo or release URL.", LogColor.Yellow);
             return null;
         }
 
-        var def = new AppEntry { Name = "" };
+        return ParseSource(line) is null ? null : Links.StripUserInfo(line);
+    }
+
+    /// <summary>
+    /// Works out the defaults for a link: looks its release up and fills every answer in. Nothing is
+    /// downloaded or saved. An itch.io page isn't looked up: it always needs the program you installed.
+    /// </summary>
+    public async Task<AddPlan> PlanAsync(AddSource source, bool prerelease = false, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new AddPlan(source, installRoot, await LookUpAsync(source, prerelease, cancel).ConfigureAwait(false));
+    }
+
+    /// <summary>A plan for a known app, with what is known about its file and program.</summary>
+    internal AddPlan Plan(AddSource source, AddRelease release, string asset, IReadOnlyList<string> programs) =>
+        new(source, installRoot, release) { Asset = asset, Programs = programs };
+
+    /// <summary>Looks the release up. A failure is logged and explained in the result; only a cancel throws.</summary>
+    public async Task<AddRelease> LookUpAsync(AddSource source, bool prerelease, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.Source == "itch")
+        {
+            return new AddRelease(false, null, "");
+        }
+
+        string why;
+        try
+        {
+            ReleaseInfo? r = await latestRelease(NewEntry(source, source.ShortName, prerelease), cancel).ConfigureAwait(false);
+            if (r is not null)
+            {
+                if (source.DownloadUrl.Length > 0 && r.Tag.Length > 0)
+                {
+                    r = r with { Assets = [.. r.Assets, AssetPicker.FromTemplate(source.DownloadUrl, r.Tag)] };
+                }
+
+                return new AddRelease(prerelease, r, "");
+            }
+
+            why = "no release was found.";
+        }
+        catch (Exception ex) when (ex is LookupException or HttpRequestException or IOException or System.Text.Json.JsonException or InvalidOperationException
+                                   || (ex is OperationCanceledException && !cancel.IsCancellationRequested))
+        {
+            why = Explain(ex, NewEntry(source, source.ShortName, prerelease), source.Known);
+        }
+
+        cancel.ThrowIfCancellationRequested();
+        ctx.Log.Write($"  Could not read the releases: {why}", LogColor.Red);
+        return new AddRelease(prerelease, null, $"Could not read the releases: {why}");
+    }
+
+    private static string Explain(Exception ex, AppEntry app, bool known)
+    {
+        if (ex is LookupException { Status: System.Net.HttpStatusCode.NotFound })
+        {
+            return app.Source == "github" && !app.Prerelease && !known
+                ? "there is no release at that link (404). If the project only has pre-releases, choose Edit and tick pre-releases."
+                : "there is no release at that link (404).";
+        }
+
+        if (ex is LookupException { Unreachable: true })
+        {
+            return $"{ReleaseSources.SiteName(app)} can't be reached. Check your internet connection, then try again.";
+        }
+
+        return LookupStatus.For(ex, app) switch
+        {
+            Statuses.TokenRejected => $"GitHub rejected the saved token (expired or deleted). {LookupNotes.TokenHint}",
+            Statuses.RateLimited => $"GitHub's hourly lookup limit was reached. It resets within the hour. {LookupNotes.LimitHint}",
+            _ => ex.Message,
+        };
+    }
+
+    /// <summary>What the list already has for this plan (same name or same project), or null.</summary>
+    public string? AlreadyListed(AddPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return AlreadyListed(plan.Source, plan.AppName);
+    }
+
+    internal string? AlreadyListed(AddSource s, string name)
+    {
+        return (list.Find(name) ?? list.Entries.FirstOrDefault(e =>
+            (s.Repo.Length > 0 && s.Repo.Equals(e.Repo, StringComparison.OrdinalIgnoreCase))
+            || (s.Url.Length > 0 && s.Url.Equals(e.Url, StringComparison.OrdinalIgnoreCase))
+            || (s.Api.Length > 0 && s.Api.Equals(e.Api, StringComparison.OrdinalIgnoreCase))))?.Name;
+    }
+
+    /// <summary>
+    /// Does what the plan says, then saves the new entry. Returns the entry, or null when nothing was
+    /// added; whatever it had installed is then taken away again (X-16).
+    /// </summary>
+    public async Task<AppEntry?> CarryOutAsync(AddPlan plan, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ILog log = ctx.Log;
+        log.Write("");
+        if (plan.Missing() is string missing)
+        {
+            log.Write($"  {missing}", LogColor.Yellow);
+            return null;
+        }
+
+        installed = null;
+        AppEntry def = NewEntry(plan.Source, plan.AppName, plan.Prerelease);
+        bool itch = plan.Source.Source == "itch";
+        try
+        {
+            bool ok = true;
+            if (itch)
+            {
+                def.Exe = plan.InstalledAt;
+                def.Update = ["page"];
+            }
+            else if (!plan.AlreadyInstalled)
+            {
+                ok = await InstallNowAsync(def, plan, cancel).ConfigureAwait(false);
+            }
+            else if (plan.IsFolder)
+            {
+                ok = TrackFolder(def, plan);
+            }
+            else
+            {
+                def.Exe = plan.InstalledAt;
+                def.Update = ["download", "page"];
+            }
+
+            if (!ok)
+            {
+                RemoveInstalled();
+                return null;
+            }
+
+            cancel.ThrowIfCancellationRequested();
+            Save(def);
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            log.Write("  Cancelled.");
+            RemoveInstalled();
+            return null;
+        }
+        catch
+        {
+            RemoveInstalled();
+            throw;
+        }
+
+        installed = null;
+        log.Write(
+            itch ? $"  Added {def.Name}. Updates open its itch.io page." : $"  Added {def.Name}. To change how it updates, right-click it and choose Edit.",
+            LogColor.Green);
+        return def;
+    }
+
+    private static AppEntry NewEntry(AddSource src, string name, bool prerelease)
+    {
+        var def = new AppEntry { Name = name };
         def.Source = src.Source;
         if (src.Repo.Length > 0)
         {
@@ -126,110 +301,33 @@ public sealed partial class AddApp
             def.Api = src.Api;
         }
 
-        string? typedName = ask.Ask($"  App name (Enter = {src.ShortName})");
-        if (typedName is null)
+        if (src.Tag.Length > 0)
         {
-            return Cancelled();
+            def.Tag = src.Tag;
         }
 
-        string name = typedName.Trim();
-        if (name.Length == 0)
-        {
-            name = src.ShortName;
-        }
-
-        def.Name = name;
-        if (src.Source == "github" && ask.Confirm("Track pre-releases / nightlies too?"))
+        if (prerelease)
         {
             def.Prerelease = true;
         }
 
-        if (src.Source == "itch")
+        if (src.GraceDays is int days)
         {
-            log.Write("  itch.io downloads go through its website, so this tracks a copy you already installed.");
-            string? typedExe = ask.Ask("  Path to its .exe");
-            if (typedExe is null)
-            {
-                return Cancelled();
-            }
-
-            string itchExe = Unquote(typedExe);
-            if (itchExe.Length == 0)
-            {
-                log.Write("  Cancelled: an itch.io app needs the path to its .exe.", LogColor.Yellow);
-                return null;
-            }
-
-            def.Exe = itchExe;
-            def.Update = ["page"];
-            Save(def);
-            log.Write($"  Added {name}. Updates open its itch.io page.", LogColor.Green);
-            return def;
+            def.Json.SetField("graceDays", days);
         }
 
-        string? typed = ask.Ask("  Path to its .exe (or a mod's folder) if it is already installed (Enter = install it now)");
-        if (typed is null)
+        if (src.DownloadUrl.Length > 0)
         {
-            return Cancelled();
+            def.DownloadUrl = src.DownloadUrl;
         }
 
-        string exe = Unquote(typed);
-        if (exe.Length > 0 && Directory.Exists(exe))
-        {
-            if (!await TrackFolderAsync(def, exe, cancel).ConfigureAwait(false))
-            {
-                return null;
-            }
-        }
-        else if (exe.Length > 0)
-        {
-            def.Exe = exe;
-            def.Update = ["download", "page"];
-        }
-        else
-        {
-            bool ok;
-            try
-            {
-                ok = await InstallNowAsync(def, cancel).ConfigureAwait(false);
-            }
-            catch
-            {
-                RemoveInstalled();
-                throw;
-            }
-
-            if (!ok)
-            {
-                RemoveInstalled();
-                return null;
-            }
-        }
-
-        try
-        {
-            Save(def);
-        }
-        catch
-        {
-            RemoveInstalled();
-            throw;
-        }
-
-        installed = null;
-        log.Write($"  Added {name}. Edit wintainium-apps.json to change how it updates.", LogColor.Green);
         return def;
     }
 
     /// <summary>A-05: an installed mod or data pack, tracked by release.</summary>
-    private async Task<bool> TrackFolderAsync(AppEntry def, string folder, CancellationToken cancel)
+    private bool TrackFolder(AppEntry def, AddPlan plan)
     {
-        ReleaseInfo? latest = await LatestAsync(def, cancel).ConfigureAwait(false);
-        if (latest is null)
-        {
-            return false;
-        }
-
+        string folder = AppEntry.Expand(plan.InstalledAt);
         List<string> all = AllFiles(folder);
         if (all.Count == 0)
         {
@@ -238,45 +336,21 @@ public sealed partial class AddApp
         }
 
         def.Exe = FirstIps(all) ?? all[0];
-        def.InstallDir = folder;
-        bool same = ctx.Prompts.Confirm($"Is the latest release ({latest.Tag}) the one in that folder?", yesIsDefault: true);
-        def.InstalledTag = same ? latest.Tag : "unknown";
+        def.InstallDir = plan.InstalledAt;
+        def.InstalledTag = plan.FolderIsLatest ? plan.Release.Latest!.Tag : "unknown";
         def.Update = ["zip", "page"];
         return true;
     }
 
     /// <summary>A-06 to A-09: downloads the latest release into a folder and works out what to track.</summary>
-    private async Task<bool> InstallNowAsync(AppEntry def, CancellationToken cancel)
+    private async Task<bool> InstallNowAsync(AppEntry def, AddPlan plan, CancellationToken cancel)
     {
         ILog log = ctx.Log;
         IUserPrompts ask = ctx.Prompts;
-        ReleaseInfo? latest = await LatestAsync(def, cancel).ConfigureAwait(false);
-        if (latest is null)
-        {
-            return false;
-        }
-
+        ReleaseInfo latest = plan.Release.Latest!;
+        ReleaseAsset chosen = plan.File!;
         log.Write($"  Latest release: {latest.Tag}", LogColor.Cyan);
-        string fallback = Path.Combine(installRoot, def.Name);
-        string? typedDir = ask.Ask($"  Install folder (Enter = {fallback})");
-        if (typedDir is null)
-        {
-            log.Write("  Cancelled.");
-            return false;
-        }
-
-        string dir = Unquote(typedDir);
-        if (dir.Length == 0)
-        {
-            dir = fallback;
-        }
-
-        if (File.Exists(dir))
-        {
-            log.Write($"  {dir} is a file, not a folder. Not adding {def.Name}.", LogColor.Red);
-            return false;
-        }
-
+        string dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppEntry.Expand(plan.Folder)));
         if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any()
             && !ask.Confirm($"{dir} already has files in it. Install into it anyway?"))
         {
@@ -284,7 +358,19 @@ public sealed partial class AddApp
             return false;
         }
 
-        var pickEntry = new AppEntry { Name = def.Name, Asset = WindowsFiles };
+        var pickEntry = new AppEntry { Name = def.Name, Asset = "^" + Regex.Escape(chosen.Name) + "$" };
+        if (def.Source == "github")
+        {
+            // so the release can be looked up again when a file was replaced meanwhile (X-29)
+            pickEntry.Source = def.Source;
+            pickEntry.Repo = def.Repo;
+            pickEntry.Prerelease = def.Prerelease;
+            if (def.Tag.Length > 0)
+            {
+                pickEntry.Tag = def.Tag;
+            }
+        }
+
         var pick = new AppRow
         {
             Entry = pickEntry,
@@ -296,9 +382,25 @@ public sealed partial class AddApp
             Methods = ["zip"],
             Page = latest.Page,
             Exe = "",
-            Assets = latest.Assets,
+            // the chosen file, and the others for its checksum
+            Assets = [chosen, .. latest.Assets.Where(a => !a.Name.Equals(chosen.Name, StringComparison.OrdinalIgnoreCase))],
         };
-        string? file = await updater.GetAssetFileAsync(pick, cancel).ConfigureAwait(false);
+        string? file;
+        try
+        {
+            file = await updater.GetAssetFileAsync(pick, cancel).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            // cancelled between saving and checking the file
+            if (DownloadPaths.GetSafe(ctx.DownloadDir, chosen.Name) is string partial)
+            {
+                Downloader.TryDelete(partial);
+            }
+
+            throw;
+        }
+
         if (file is null)
         {
             return false;
@@ -315,25 +417,31 @@ public sealed partial class AddApp
             topCreated = d;
         }
 
-        installed = new Installed(dir, topCreated, [], file, foldersBefore);
+        // noted before each file is written, so an install that fails part-way is taken away too
+        var added = new List<string>();
+        installed = new Installed(dir, topCreated, added, file, foldersBefore);
+        void Writing(string f)
+        {
+            if (!before.Contains(f))
+            {
+                added.Add(f);
+            }
+        }
+
         string method;
-        IReadOnlyList<string> written;
         if (Archives.CanUnpack(file, ctx.SevenZip))
         {
-            UnpackResult? r = await Archives.ExpandAsync(file, dir, ctx, cancel: cancel).ConfigureAwait(false);
-            written = r?.Files ?? [];
+            await Archives.ExpandAsync(file, dir, ctx, writing: Writing, cancel: cancel).ConfigureAwait(false);
             method = "zip";
         }
         else
         {
             Directory.CreateDirectory(dir);
             string copy = Path.Combine(dir, Path.GetFileName(file));
+            Writing(copy);
             File.Copy(file, copy, overwrite: true);
-            written = [copy];
             method = "download";
         }
-
-        installed = installed with { Files = [.. written.Where(f => !before.Contains(f))] };
 
         log.Write($"  Installed into {dir}", LogColor.Green);
 
@@ -349,7 +457,7 @@ public sealed partial class AddApp
                 return false;
             }
 
-            if (ask.Confirm("There is no .exe in it. Is it a mod or data pack, to track by release?", yesIsDefault: true))
+            if (plan.PackWithoutProgram)
             {
                 // nothing to read a version from: remember the release instead, and one of its
                 // files so a missing install still shows up
@@ -370,26 +478,43 @@ public sealed partial class AddApp
         string main = cands[0];
         if (cands.Count > 1)
         {
-            int? n = ask.Choose("Which file is the main program?", [.. cands.Select(c => Path.GetRelativePath(dir, c))], "number (Enter = 1)");
-            if (n is null)
+            string? guess = plan.AskMainProgram ? null : MainProgram.Named(cands, plan.Programs) ?? MainProgram.Guess(cands, plan.AppName, plan.Source.ShortName);
+            if (guess is null)
             {
-                log.Write("  Cancelled.");
-                return false;
+                int? n = ask.Choose("Which file is the main program?", [.. cands.Select(c => Path.GetRelativePath(dir, c))], enterPicks: 0);
+                if (n is null)
+                {
+                    log.Write("  Cancelled.");
+                    return false;
+                }
+
+                guess = cands[n.Value];
             }
 
-            main = cands[n.Value];
+            main = guess;
+            log.Write($"  Main program: {Path.GetRelativePath(dir, main)}");
         }
 
         def.Exe = main;
         await ctx.Delay(TimeSpan.FromSeconds(2), cancel).ConfigureAwait(false);
         if (!File.Exists(main))
         {
-            await QuarantineHelp.ShowAsync(latest.Assets, Path.GetFileName(main), ctx, updater.Downloader, cancel).ConfigureAwait(false);
+            // GitHub's SHA-256 is of the downloaded file, so it only fits when that file is the program itself
+            string name = Path.GetFileName(main);
+            ReleaseAsset? asset = name == Path.GetFileName(file) ? latest.Assets.FirstOrDefault(a => a.Name == name) : null;
+            await QuarantineHelp.ShowAsync(
+                latest.Assets,
+                name,
+                ctx,
+                updater.Downloader,
+                asset?.Digest ?? "",
+                asset is null ? null : c => updater.CurrentDigestAsync(pickEntry, asset, c),
+                cancel).ConfigureAwait(false);
             log.Write($"  Not adding {def.Name}.", LogColor.Red);
             return false;
         }
 
-        def.Asset = AssetPattern(Path.GetFileName(file), latest.Tag);
+        def.Asset = plan.Asset.Length > 0 ? plan.Asset : AssetPattern(Path.GetFileName(file), latest.Tag);
         def.Update = [method, "page"];
         if (isData)
         {
@@ -399,29 +524,6 @@ public sealed partial class AddApp
         }
 
         return true;
-    }
-
-    private async Task<ReleaseInfo?> LatestAsync(AppEntry def, CancellationToken cancel)
-    {
-        string why;
-        try
-        {
-            ReleaseInfo? r = await latestRelease(def, cancel).ConfigureAwait(false);
-            if (r is not null)
-            {
-                return r;
-            }
-
-            why = "no release was found.";
-        }
-        catch (Exception ex) when (ex is LookupException or HttpRequestException or IOException or System.Text.Json.JsonException or InvalidOperationException
-                                   || (ex is OperationCanceledException && !cancel.IsCancellationRequested))
-        {
-            why = ex.Message;
-        }
-
-        ctx.Log.Write($"  Could not read the releases: {why}", LogColor.Red);
-        return null;
     }
 
     /// <summary>Adds and saves; when saving fails the entry is taken out again, so a retry doesn't add it twice.</summary>
@@ -437,12 +539,6 @@ public sealed partial class AddApp
             list.RemoveEntry(def);
             throw;
         }
-    }
-
-    private AppEntry? Cancelled()
-    {
-        ctx.Log.Write("  Cancelled.");
-        return null;
     }
 
     /// <summary>
@@ -509,8 +605,6 @@ public sealed partial class AddApp
             ctx.Log.Write($"  Removed the {removed} file(s) it had installed.", LogColor.DarkGray);
         }
     }
-
-    private static string Unquote(string answer) => (answer ?? "").Trim().Trim('"');
 
     private static string? FirstIps(List<string> files) =>
         files.FirstOrDefault(f => Path.GetExtension(f).Equals(".ips", StringComparison.OrdinalIgnoreCase));

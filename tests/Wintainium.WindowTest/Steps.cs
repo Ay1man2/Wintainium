@@ -1,0 +1,423 @@
+using System.Windows.Automation;
+
+namespace Wintainium.WindowTest;
+
+/// <summary>
+/// The click-through, in order. Each step starts and ends with the full list and no dialog open.
+/// A new feature adds its step before "close".
+/// </summary>
+internal static class Steps
+{
+    public static readonly (string Name, Action<AppWindow, SampleData> Run)[] All =
+    [
+        ("list", List),
+        ("search and filter", SearchAndFilter),
+        ("update questions", UpdateQuestions),
+        ("double-click confirm", DoubleClickConfirm),
+        ("row update button", RowUpdateButton),
+        ("update all", UpdateAll),
+        ("files alike", FilesAlike),
+        ("whats new", WhatsNew),
+        ("add app", AddApp),
+        ("get apps", GetApps),
+        ("right-click menu", RightClickMenu),
+        ("skip a version", SkipVersion),
+        ("font choice", FontChoice),
+        ("edit app", EditApp),
+        ("menus and log", MenusAndLog),
+        ("close", Close),
+    ];
+
+    private static void List(AppWindow app, SampleData data)
+    {
+        app.WaitForMainWindow();
+        app.WaitForApps(SampleData.InListOrder);
+        Console.WriteLine($"      list shown {app.SinceStart.TotalSeconds:0.0} s after start");
+        app.WaitUntilReady();
+        app.Shot();
+        Row(app, SampleData.Updatable, "UPDATE", "v1.0.0", "v1.2.0", "2026-01-15", "zip install");
+        Row(app, SampleData.UpToDate, "up to date", "v3.1.0", "zip install");
+        Row(app, SampleData.Missing, "exe not found");
+        Row(app, SampleData.Manual, "check manually");
+        Contains(app.TextOf("Summary"), "1 update available  -  1 needs attention  -  5 apps");
+        True(System.Text.RegularExpressions.Regex.IsMatch(app.TextOf("VersionText"), @"^v\d+\.\d+\.\d+$"), $"no version under the title: \"{app.TextOf("VersionText")}\"");
+        True(!app.Has("LogScroll"), "the log should start folded away");
+        app.Toggle("BtnLog"); // the other steps read it
+        app.WaitFor("the log to open", () => app.Has("LogScroll"));
+    }
+
+    private static void SearchAndFilter(AppWindow app, SampleData data)
+    {
+        app.Type("Search", "LANTERN");
+        app.WaitForApps(SampleData.UpToDate);
+        app.Shot("search");
+        app.Type("Search", "");
+        app.WaitForApps(SampleData.InListOrder);
+
+        app.Toggle("OnlyUpdates");
+        app.WaitForApps(SampleData.Updatable, SampleData.Missing, SampleData.Manual);
+        app.Shot("only-updates");
+        app.Toggle("OnlyUpdates");
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    private static void UpdateQuestions(AppWindow app, SampleData data)
+    {
+        app.PickFromMenu(SampleData.UpToDate, "Update");
+        AutomationElement anyway = app.Dialog($"{SampleData.UpToDate} is up to date. Run its update anyway?");
+        app.Shot("anyway");
+        app.Answer(anyway, "No");
+        app.WaitUntilReady();
+
+        // two update methods: double-click asks which
+        app.DoubleClick(SampleData.Updatable);
+        AutomationElement how = app.Dialog($"How do you want to update {SampleData.Updatable}?");
+        app.Shot("how");
+        app.Answer(how, "Cancel");
+        app.WaitUntilReady();
+
+        // a click on a row only selects it; Confirm leads to the file, best one first and selected
+        app.DoubleClick(SampleData.Updatable);
+        how = app.Dialog($"How do you want to update {SampleData.Updatable}?");
+        True(AppWindow.Selected(how) == "zip install", $"the first method should start selected, not \"{AppWindow.Selected(how)}\"");
+        AppWindow.DoubleClickRow(how, "release page");
+        app.WaitFor("release page to be selected", () => AppWindow.Selected(how) == "release page");
+        AppWindow.DoubleClickRow(how, "zip install");
+        app.WaitFor("zip install to be selected", () => AppWindow.Selected(how) == "zip install");
+        app.Press(how, "Confirm");
+        AutomationElement which = app.Dialog("Which file?");
+        app.Shot("which-file");
+        IReadOnlyList<string> files = AppWindow.Choices(which);
+        True(files.SequenceEqual([SampleData.WindowsFile + "  (suggested)", SampleData.OtherFile]), $"\"Which file?\" lists {string.Join(" | ", files)}");
+        True(AppWindow.Selected(which) == files[0], "the suggested file is not selected");
+        app.Answer(which, "Cancel");
+        app.WaitUntilReady();
+        True(app.Log.Any(l => l.Contains("Cancelled.", StringComparison.Ordinal)), "the log doesn't say Cancelled.");
+        Row(app, SampleData.Updatable, "UPDATE");
+    }
+
+    /// <summary>The second click lands on the Confirm of "Which file?"; it must not start the download.</summary>
+    private static void DoubleClickConfirm(AppWindow app, SampleData data)
+    {
+        app.DoubleClick(SampleData.Updatable);
+        app.DoubleClick(app.Dialog($"How do you want to update {SampleData.Updatable}?"), "Confirm");
+        Thread.Sleep(1000); // time for a wrong second click to be handled
+        AutomationElement which = app.Dialog("Which file?");
+        app.Shot();
+        True(!app.Log.Any(l => l.Contains("Downloading", StringComparison.Ordinal)), "the double-click also confirmed the file");
+        app.Answer(which, "Cancel");
+        app.WaitUntilReady();
+    }
+
+    /// <summary>Only the outdated app has the button; it skips the method question, and a double-click starts once.</summary>
+    private static void RowUpdateButton(AppWindow app, SampleData data)
+    {
+        IReadOnlyList<string> buttons = [.. app.RowButtons().Where(b => b.StartsWith("Update ", StringComparison.Ordinal))];
+        True(buttons.SequenceEqual([$"Update {SampleData.Updatable}"]), $"the list has these buttons: {string.Join(" | ", buttons)}");
+        app.Select(SampleData.UpToDate);
+        app.DoubleClickRowButton($"Update {SampleData.Updatable}");
+        AutomationElement which = app.Dialog("Which file?");
+        Thread.Sleep(1000); // time for a wrong second click to be handled
+        app.Shot();
+        True(app.IsSelected(SampleData.Updatable), "the button did not select its row");
+        app.Answer(which, "Cancel");
+        app.WaitUntilReady();
+        True(!app.Has("BtnCancel"), "Cancel is still shown after the update ended");
+        Row(app, SampleData.Updatable, "UPDATE");
+    }
+
+    private static void UpdateAll(AppWindow app, SampleData data)
+    {
+        app.Click("BtnAll");
+        AutomationElement list = app.Dialog("Which apps do you want to update?");
+        app.Shot("ticked");
+        IReadOnlyList<(string Name, bool Ticked)> rows = AppWindow.Ticks(list);
+        True(rows.SequenceEqual([($"{SampleData.Updatable}  (v1.0.0 to v1.2.0, zip install)", true)]), $"the tick list shows {string.Join(" | ", rows)}");
+        app.Press(list, "Untick all");
+        app.WaitFor("the app to be unticked", () => !AppWindow.Ticks(list)[0].Ticked);
+        True(!AppWindow.IsEnabled(list, "Confirm"), "Confirm should be off with nothing ticked");
+        app.Shot("unticked");
+        app.Press(list, "Tick all");
+        app.WaitFor("Confirm to be on", () => AppWindow.IsEnabled(list, "Confirm"));
+        app.Press(list, "Confirm");
+        app.Answer(app.Dialog("Which file?"), "Cancel");
+        app.WaitUntilReady();
+        True(app.Log.Any(l => l.Contains($"Not updated (see above): {SampleData.Updatable}", StringComparison.Ordinal)), "the log has no summary");
+
+        app.Click("BtnAll");
+        app.Answer(app.Dialog("Which apps do you want to update?"), "Cancel");
+        app.WaitUntilReady();
+    }
+
+    /// <summary>Files that fit equally well: none is suggested, and Confirm waits for a pick.</summary>
+    private static void FilesAlike(AppWindow app, SampleData data)
+    {
+        app.PickFromMenu(SampleData.UpToDate, "Update");
+        app.Press(app.Dialog($"{SampleData.UpToDate} is up to date. Run its update anyway?"), "Yes");
+        AutomationElement which = app.Dialog("Which file?");
+        app.Shot();
+        IReadOnlyList<string> files = AppWindow.Choices(which);
+        True(files.SequenceEqual(SampleData.AlikeFiles), $"\"Which file?\" lists {string.Join(" | ", files)}");
+        True(AppWindow.Selected(which) is null, $"\"{AppWindow.Selected(which)}\" is selected although the files are alike");
+        True(!AppWindow.IsEnabled(which, "Confirm"), "Confirm is on before a file is picked");
+        AppWindow.DoubleClickRow(which, files[1]);
+        app.WaitFor("Confirm to turn on", () => AppWindow.Selected(which) == files[1] && AppWindow.IsEnabled(which, "Confirm"));
+        app.Shot("picked");
+        app.Answer(which, "Cancel");
+        app.WaitUntilReady();
+    }
+
+    private static void WhatsNew(AppWindow app, SampleData data)
+    {
+        app.PickFromMenu(SampleData.Updatable, "What's new");
+        app.Dialog("you have v1.0.0");
+        app.Shot();
+        Native.PressEscape();
+        app.WaitForNoDialog();
+    }
+
+    /// <summary>Without a network the lookup fails, so this goes through the fields up to Add, then cancels.</summary>
+    private static void AddApp(AppWindow app, SampleData data)
+    {
+        app.Click("BtnAdd");
+        AutomationElement add = app.Dialog("Paste or drop a link to an app");
+        app.Shot("empty");
+        True(!AppWindow.IsOn(add, "Install"), "Install is on before there is a link");
+        app.Type(add, "LinkBox", "just words");
+        app.Press(add, "Look up");
+        app.WaitForText(add, "That doesn't look like a link");
+
+        app.Type(add, "LinkBox", "https://github.com/example/tin-whistle");
+        app.Press(add, "Look up");
+        app.WaitForText(add, "Could not read the releases");
+        True(!AppWindow.IsOn(add, "Install"), "Install is on without a release");
+        app.Shot("no-release");
+        app.Press(add, "Edit");
+        True(app.ValueOf(add, "NameBox") == "tin-whistle", $"the name should be filled in, not \"{app.ValueOf(add, "NameBox")}\"");
+        True(app.ValueOf(add, "FolderBox").EndsWith("tin-whistle", StringComparison.Ordinal), $"the folder is \"{app.ValueOf(add, "FolderBox")}\"");
+        app.Shot("fields");
+        // ticked the way a screen reader does it; the choice after it shows every answer again
+        const string Pre = "Include pre-releases and nightlies";
+        AppWindow.Tick(add, Pre);
+        app.Pick(add, "I already have it");
+        app.WaitFor("pre-releases to stay ticked", () => AppWindow.Ticks(add).Any(t => t.Name == Pre && t.Ticked));
+        True(!AppWindow.IsOn(add, "Add"), "Add is on before the program is picked");
+        app.Type(add, "HaveBox", data.AnyProgram);
+        app.WaitFor("Add to be on", () => AppWindow.IsOn(add, "Add"));
+        app.Shot("have-it");
+        app.Answer(add, "Cancel");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+        True(data.ListUnchanged, "cancelling Add app changed wintainium-apps.json");
+    }
+
+    /// <summary>Search, tick, and an install that fails without a network: the row says so and nothing is added.</summary>
+    private static void GetApps(AppWindow app, SampleData data)
+    {
+        const string wanted = "melonDS";
+        app.Click("BtnGet");
+        AutomationElement get = app.Dialog("Tick the apps you want to install");
+        app.Shot("open");
+        True(AppWindow.Ticks(get).Count > 3 && AppWindow.Ticks(get).All(t => !t.Ticked), "apps should be offered, none ticked");
+        True(!AppWindow.IsOn(get, "Install"), "Install is on with nothing ticked");
+        app.Type(get, "SearchBox", "no such app");
+        app.WaitFor("the search to leave nothing", () => AppWindow.Ticks(get).Count == 0);
+        app.Type(get, "SearchBox", "MELON");
+        app.WaitFor("the search to leave one app", () => AppWindow.Ticks(get).Select(t => t.Name).SequenceEqual([wanted]));
+        AppWindow.Tick(get, wanted);
+        app.WaitFor("Install to be on", () => AppWindow.IsOn(get, "Install"));
+        app.Shot("ticked");
+        app.Press(get, "Install");
+        app.WaitForText(get, "Not installed");
+        app.WaitForText(get, "Could not read the releases");
+        app.WaitFor("Install to be back", () => AppWindow.IsOn(get, "Install"));
+        app.Shot("no-network");
+        app.Answer(get, "Cancel");
+        app.WaitUntilReady();
+        True(data.ListUnchanged, "a failed install changed wintainium-apps.json");
+    }
+
+    private static void RightClickMenu(AppWindow app, SampleData data)
+    {
+        app.Select(SampleData.Updatable);
+        IReadOnlyDictionary<string, AutomationElement> menu = app.RightClick(SampleData.UpToDate);
+        app.Shot();
+        True(app.IsSelected(SampleData.UpToDate), "right-click did not select the app under the mouse");
+        foreach (string item in new[] { "Update", "Undo last update...", "What's new", "Launch", "Open release page", "Open folder", "Edit...", "Remove from list..." })
+        {
+            True(menu.ContainsKey(item), $"the menu has no \"{item}\"; it has: {string.Join(", ", menu.Keys)}");
+        }
+
+        True(!menu.ContainsKey("Change exe path...") && !menu.ContainsKey("Switch to zip install..."), "the menu still has what moved to Edit");
+        True(!menu.TryGetValue("Skip this version", out AutomationElement? skip) || skip.Current.IsOffscreen, "an app without an update has \"Skip this version\"");
+        True(!menu["Undo last update..."].Current.IsEnabled, "\"Undo last update...\" is on without an update to undo");
+
+        AppWindow.Press(menu["Remove from list..."]);
+        AutomationElement remove = app.Dialog($"Remove {SampleData.UpToDate} from the list?");
+        app.Shot("remove");
+        app.Answer(remove, "No");
+        app.WaitForNoMenu();
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>A skipped version is no update any more; Stop skipping brings it back.</summary>
+    private static void SkipVersion(AppWindow app, SampleData data)
+    {
+        AppWindow.Press(app.RightClick(SampleData.Updatable)["Skip this version"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the row to say skipped", () => app.RowTexts(SampleData.Updatable).Contains("skipped"));
+        app.WaitUntilReady();
+        app.Shot("skipped");
+        True((string?)data.Saved(SampleData.Updatable)!["skipTag"] == "v1.2.0", "the skipped version is not saved");
+        Contains(app.TextOf("Summary"), "1 skipped");
+
+        AppWindow.Press(app.RightClick(SampleData.Updatable)["Stop skipping"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the row to say UPDATE again", () => app.RowTexts(SampleData.Updatable).Contains("UPDATE"));
+        app.WaitUntilReady();
+        True(!data.Saved(SampleData.Updatable)!.ContainsKey("skipTag"), "the skipped version is still saved");
+        data.RestoreList();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>Setup's first step: a click on a font saves it, without Finish.</summary>
+    private static void FontChoice(AppWindow app, SampleData data)
+    {
+        AppWindow.Press(app.MoreMenu()["Setup"]);
+        AutomationElement setup = app.Dialog("Welcome to Wintainium");
+        True(app.IsPicked(setup, "Montserrat"), "Montserrat should be picked at first");
+        app.Pick(setup, "Segoe UI");
+        app.WaitFor("Segoe UI to be saved", () => data.SavedFont == "Segoe UI");
+        app.Shot("segoe");
+        app.Pick(setup, "Montserrat");
+        app.WaitFor("Montserrat to be saved", () => data.SavedFont == "Montserrat");
+        app.Shot("montserrat");
+        app.Answer(setup, "Cancel");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>Cancel changes nothing; Save writes the name, file and methods, and keeps the saved lookup.</summary>
+    private static void EditApp(AppWindow app, SampleData data)
+    {
+        const string renamed = "Paper Plane";
+        AutomationElement edit = OpenEdit(app, SampleData.Updatable);
+        app.Shot("open");
+        app.Type(edit, "NameBox", renamed);
+        app.Answer(edit, "Cancel");
+        app.WaitUntilReady();
+        True(data.ListUnchanged, "cancelling Edit changed wintainium-apps.json");
+
+        edit = OpenEdit(app, SampleData.Updatable);
+        app.Type(edit, "NameBox", SampleData.UpToDate);
+        app.Press(edit, "Save");
+        app.Dialog($"Another app is already called {SampleData.UpToDate}.");
+        app.Shot("name-taken");
+
+        app.Type(edit, "NameBox", renamed);
+        app.Press(edit, "Choose the file");
+        AutomationElement which = app.Dialog("Which file should updates get?");
+        app.Shot("which-file");
+        AppWindow.PickRow(which, SampleData.WindowsFile);
+        app.Press(which, "Confirm");
+        app.WaitFor("the picked file to show", () => app.ValueOf(edit, "FileBox") == SampleData.WindowsFile);
+        True(!AppWindow.IsShown(edit, "Choose what else to offer"), "the extra options should start hidden");
+        app.Press(edit, "More options");
+        app.WaitFor("the extra options", () => AppWindow.IsShown(edit, "Choose what else to offer"));
+        app.Press(edit, "Choose what else to offer");
+        AutomationElement also = app.Dialog("Which other ways should be offered?");
+        AppWindow.Tick(also, "download");
+        app.Shot("also-offer");
+        app.Press(also, "Confirm");
+        app.WaitFor("the other ways to show", () => app.ValueOf(edit, "AlsoBox") == "release page, download");
+        app.Pick(edit, "release page");
+        app.WaitFor("the first way to move behind", () => app.ValueOf(edit, "AlsoBox") == "zip install, download");
+        app.Pick(edit, "zip install");
+        app.Shot("changed");
+        app.Answer(edit, "Save");
+        app.WaitForApps([renamed, .. SampleData.InListOrder.Skip(1)]);
+        app.WaitUntilReady();
+        app.Shot("saved");
+
+        // the row still knows its latest release, so nothing had to be looked up again
+        Row(app, renamed, "UPDATE", "v1.2.0", "zip install");
+        True(data.Saved(renamed)?["asset"]?.GetValue<string>() == @"^app-win-x64\.zip$", "the file was not saved as a pattern");
+        string methods = data.Saved(renamed)!["update"]!.ToJsonString();
+        True(methods == """["zip","page","download"]""", $"the update methods were saved as {methods}");
+
+        edit = OpenEdit(app, renamed);
+        app.Type(edit, "NameBox", SampleData.Updatable);
+        app.Answer(edit, "Save");
+        app.WaitForApps(SampleData.InListOrder);
+        app.WaitUntilReady();
+        data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    private static AutomationElement OpenEdit(AppWindow app, string name)
+    {
+        AppWindow.Press(app.RightClick(name)["Edit..."]);
+        return app.Dialog($"Edit {name}");
+    }
+
+    /// <summary>The menus of a row's button and of the toolbar, and a log that opens by itself on an error.</summary>
+    private static void MenusAndLog(AppWindow app, SampleData data)
+    {
+        app.Toggle("BtnLog");
+        app.WaitFor("the log to fold away", () => !app.Has("LogScroll"));
+        app.Shot("folded");
+
+        IReadOnlyDictionary<string, AutomationElement> more = app.MoreMenu();
+        app.Shot("more");
+        True(more.Keys.SequenceEqual(["Scan", "Re-check all", "Setup"]), $"More has: {string.Join(", ", more.Keys)}");
+        Native.PressEscape();
+        app.WaitForNoMenu();
+
+        app.Select(SampleData.Updatable);
+        IReadOnlyDictionary<string, AutomationElement> row = app.RowMenu(SampleData.Missing);
+        app.Shot("row-button");
+        True(app.IsSelected(SampleData.Missing), "the button did not select its row");
+        AppWindow.Press(row["Launch"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the log to open by itself", () => app.Has("LogScroll"));
+        True(app.Log.Any(l => l.Contains("Not found:", StringComparison.Ordinal)), "the log doesn't say what is missing");
+        app.Shot("opened");
+
+        app.Toggle("BtnLog");
+        app.WaitFor("the newest log line to show below the list", () => app.Has("LastLine") && app.TextOf("LastLine").StartsWith("Not found:", StringComparison.Ordinal));
+        app.Toggle("BtnLog");
+        app.WaitFor("the log to open again", () => app.Has("LogScroll"));
+    }
+
+    private static void Close(AppWindow app, SampleData data)
+    {
+        app.Shot();
+        IReadOnlyList<string> errors = [.. app.Log.Where(l => l.StartsWith("Error", StringComparison.Ordinal))];
+        True(errors.Count == 0, $"the log shows: {string.Join(" / ", errors)}");
+        int code = app.Close();
+        True(code == 0, $"Wintainium exited with code {code}");
+        True(data.ListUnchanged, "wintainium-apps.json changed although nothing was");
+    }
+
+    private static void Row(AppWindow app, string name, params string[] expected)
+    {
+        IReadOnlyList<string> texts = app.RowTexts(name);
+        foreach (string e in expected)
+        {
+            True(texts.Contains(e), $"{name}'s row should show \"{e}\"; it shows: {string.Join(" | ", texts)}");
+        }
+    }
+
+    private static void Contains(string text, string part) => True(text.Contains(part, StringComparison.Ordinal), $"expected \"{part}\" in \"{text}\"");
+
+    private static void True(bool ok, string otherwise)
+    {
+        if (!ok)
+        {
+            throw new StepFailedException(otherwise);
+        }
+    }
+}

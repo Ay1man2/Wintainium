@@ -1,0 +1,125 @@
+using System.Globalization;
+using System.IO;
+using System.Text.Json.Nodes;
+
+namespace Wintainium.WindowTest;
+
+/// <summary>
+/// A temporary data folder with made-up apps. Every lookup is already in the cache and stays
+/// fresh, so the window has a full list without the network.
+/// </summary>
+internal sealed class SampleData : IDisposable
+{
+    public const string Updatable = "Paper Kite";
+    public const string UpToDate = "Copper Lantern";
+    public const string Missing = "Velvet Compass";
+    public const string Manual = "Quiet Harbor";
+    public const string AlsoUpToDate = "Amber Notebook";
+
+    public const string WindowsFile = "app-win-x64.zip";
+    public const string OtherFile = "app-linux-x64.tar.gz";
+
+    /// <summary>Two files that fit a PC equally well, so neither is suggested.</summary>
+    public static readonly string[] AlikeFiles = ["app-16x10.zip", "app-21x9.zip"];
+
+    /// <summary>The order the list shows them in: updates, problems, manual checks, up to date.</summary>
+    public static readonly string[] InListOrder = [Updatable, Missing, Manual, AlsoUpToDate, UpToDate];
+
+    private readonly JsonArray apps = [];
+    private readonly JsonObject cache = [];
+    private readonly byte[] listAtStart;
+
+    public SampleData()
+    {
+        Folder = Directory.CreateTempSubdirectory("wintainium-window-test-").FullName;
+        Add(Updatable, installed: "v1.0.0", latest: "v1.2.0", update: ["zip", "page"], files: [OtherFile, WindowsFile]);
+        Add(UpToDate, installed: "v3.1.0", latest: "v3.1.0", update: ["zip"], files: AlikeFiles);
+        Add(AlsoUpToDate, installed: "v2.0.0", latest: "v2.0.0", update: ["page"]);
+        Add(Missing, installed: "v0.9.0", latest: "v0.9.0", update: ["page"], programExists: false);
+        apps.Add(new JsonObject { ["name"] = Manual, ["exe"] = Program(Manual, create: true), ["source"] = "manual" });
+
+        File.WriteAllText(ListFile, apps.ToJsonString());
+        File.WriteAllText(Path.Combine(Folder, "wintainium-cache.json"), cache.ToJsonString());
+        File.WriteAllText(SettingsFile, new JsonObject
+        {
+            ["setupDone"] = true,
+            ["cacheMinutes"] = 600000,
+            ["installRoot"] = Path.Combine(Folder, "installs"),
+            ["downloadDir"] = Path.Combine(Folder, "downloads"),
+        }.ToJsonString());
+        listAtStart = File.ReadAllBytes(ListFile);
+    }
+
+    public string Folder { get; }
+
+    /// <summary>A program file that exists.</summary>
+    public string AnyProgram => Program(UpToDate, create: false);
+
+    /// <summary>True while wintainium-apps.json is byte for byte what the test wrote.</summary>
+    public bool ListUnchanged => File.ReadAllBytes(ListFile).AsSpan().SequenceEqual(listAtStart);
+
+    /// <summary>The font in wintainium-settings.json, or null.</summary>
+    public string? SavedFont => (string?)JsonNode.Parse(File.ReadAllText(SettingsFile))!["font"];
+
+    private string SettingsFile => Path.Combine(Folder, "wintainium-settings.json");
+
+    /// <summary>What wintainium-apps.json says about an app now, or null when it isn't in it.</summary>
+    public JsonObject? Saved(string appName) => JsonNode.Parse(File.ReadAllText(ListFile))!.AsArray()
+        .Select(a => a!.AsObject()).FirstOrDefault(a => a["name"]!.GetValue<string>() == appName);
+
+    /// <summary>Puts the list back as the test wrote it.</summary>
+    public void RestoreList() => File.WriteAllBytes(ListFile, listAtStart);
+
+    private string ListFile => Path.Combine(Folder, "wintainium-apps.json");
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(Folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"Could not delete {Folder}: {ex.Message}");
+        }
+    }
+
+    private void Add(string name, string installed, string latest, string[] update, bool programExists = true, string[]? files = null)
+    {
+        string repo = "example/" + name.Replace(' ', '-');
+        apps.Add(new JsonObject
+        {
+            ["name"] = name,
+            ["exe"] = Program(name, programExists),
+            ["source"] = "github",
+            ["repo"] = repo,
+            ["update"] = new JsonArray([.. update.Select(u => (JsonNode)u)]),
+            ["installedTag"] = installed,
+        });
+        cache[name] = new JsonObject
+        {
+            ["Tag"] = latest,
+            ["Date"] = "2026-01-15T12:00:00Z",
+            ["Page"] = $"https://github.com/{repo}/releases/tag/{latest}",
+            ["Assets"] = new JsonArray([.. (files ?? [WindowsFile]).Select(f => (JsonNode)new JsonObject
+            {
+                ["name"] = f,
+                ["browser_download_url"] = $"https://github.com/{repo}/releases/download/{latest}/{f}",
+            })]),
+            ["Notes"] = $"What changed in {name}",
+            ["Fetched"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+        };
+    }
+
+    private string Program(string name, bool create)
+    {
+        string exe = Path.Combine(Folder, "apps", name, name + ".exe");
+        if (create)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+            File.WriteAllText(exe, "made-up program, never started");
+        }
+
+        return exe;
+    }
+}

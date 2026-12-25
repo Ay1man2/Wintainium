@@ -1,3 +1,4 @@
+using System.Globalization;
 using Wintainium.Core.Data;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
@@ -5,16 +6,32 @@ using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Install;
 
+/// <summary>How an update ended.</summary>
+public enum UpdateResult
+{
+    /// <summary>Failed, declined or cancelled; the log says why.</summary>
+    NotDone,
+
+    /// <summary>The app was updated, or handed over to an installer, page or folder.</summary>
+    Done,
+
+    /// <summary>Not started, because the app is running.</summary>
+    Running,
+}
+
 /// <summary>Updating apps by their update methods (Update-App, Invoke-Method, Get-AssetFile, Update-All).</summary>
 public sealed class Updater
 {
     private readonly InstallContext ctx;
     private readonly AppList? list;
     private readonly Downloader downloader;
+    private readonly Func<AppEntry, CancellationToken, Task<ReleaseInfo?>>? latestRelease;
 
     /// <param name="list">The app list, so mods can record the release now installed.</param>
-    public Updater(InstallContext ctx, AppList? list)
+    /// <param name="latestRelease">Looks an app's release up without the cache; null when the rows are always fresh.</param>
+    public Updater(InstallContext ctx, AppList? list, Func<AppEntry, CancellationToken, Task<ReleaseInfo?>>? latestRelease = null)
     {
+        this.latestRelease = latestRelease;
         this.ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
         this.list = list;
         downloader = new Downloader(ctx);
@@ -31,7 +48,7 @@ public sealed class Updater
         string method = row.Methods[0];
         if (row.Methods.Count > 1)
         {
-            int? pick = ctx.Prompts.Choose($"How do you want to update {row.App}?", [.. row.Methods.Select(StatusEngine.MethodLabel)], "how? (Enter = 1, x = cancel)");
+            int? pick = ctx.Prompts.Choose($"How do you want to update {row.App}?", [.. row.Methods.Select(StatusEngine.MethodLabel)], enterPicks: 0);
             if (pick is not int i || i < 0 || i >= row.Methods.Count)
             {
                 return;
@@ -40,10 +57,32 @@ public sealed class Updater
             method = row.Methods[i];
         }
 
-        await InvokeMethodAsync(row, method, yes: false, cancel).ConfigureAwait(false);
+        await TryMethodAsync(row, method, yes: false, cancel).ConfigureAwait(false);
     }
 
-    /// <summary>Every outdated app: Yes / No / Stop each, using its first method and skipping the confirmations inside.</summary>
+    /// <summary>
+    /// The Update button of a row: the first method, at once. The click stands in for the zip "Continue?"
+    /// (the backup is still made). Installers and EmuDeck, which makes no backup, still ask.
+    /// </summary>
+    public async Task UpdateNowAsync(AppRow row, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ctx.Log.Write("");
+        ctx.Log.Write($"{row.App}: installed {row.Installed}, latest {row.Latest} ({row.Released})", LogColor.Cyan);
+        string method = row.Methods[0];
+        if (ChangesFiles(method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell))
+        {
+            ctx.Log.Write($"  {row.App} is running. Close it and try again.", LogColor.Red);
+            return;
+        }
+
+        await TryMethodAsync(row, method, yes: method.Equals("zip", StringComparison.OrdinalIgnoreCase), cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// One tick list of every outdated app, then each ticked one in turn by its first method, without the
+    /// confirmations inside; leftover files are only logged. Running apps are skipped; one that fails doesn't stop the others. Cancel ends the run.
+    /// </summary>
     public async Task UpdateAllAsync(IReadOnlyList<AppRow> rows, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(rows);
@@ -54,24 +93,162 @@ public sealed class Updater
             return;
         }
 
-        foreach (AppRow row in todo)
+        IReadOnlyList<int>? ticked = ctx.Prompts.ChooseSeveral(
+            "Which apps do you want to update?", [.. todo.Select(r => $"{r.App}  ({r.Installed} to {r.Latest}, {r.Via})")]);
+        if (ticked is null)
         {
-            string method = row.Methods[0];
-            ctx.Log.Write("");
-            YesNoStop ans = ctx.Prompts.AskYesNoStop($"Update {row.App} via {StatusEngine.MethodLabel(method)}?");
-            if (ans == YesNoStop.Stop)
+            ctx.Log.Write("  Cancelled.");
+            return;
+        }
+
+        var done = new List<string>();
+        var running = new List<string>();
+        var failed = new List<string>();
+        var notStarted = new List<string>();
+        foreach (AppRow row in ticked.Select(i => todo[i]))
+        {
+            if (cancel.IsCancellationRequested)
             {
-                break;
+                notStarted.Add(row.App);
+                continue;
             }
 
-            if (ans == YesNoStop.Yes)
+            string method = row.Methods[0];
+            ctx.Log.Write("");
+            ctx.Log.Write($"{row.App}: {row.Installed} to {row.Latest}, {StatusEngine.MethodLabel(method)}", LogColor.Cyan);
+            if (ChangesFiles(method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell))
             {
-                await InvokeMethodAsync(row, method, yes: true, cancel).ConfigureAwait(false);
+                ctx.Log.Write($"  {row.App} is running. Skipped.", LogColor.Yellow);
+                running.Add(row.App);
+                continue;
             }
+
+            UpdateResult result = UpdateResult.NotDone;
+            try
+            {
+                result = await TryMethodAsync(row, method, yes: true, cancel, offerFolder: false).ConfigureAwait(false);
+            }
+#pragma warning disable CA1031 // one app's error is logged and the others go on
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                ctx.Log.Write($"  Error: {ex.Message}", LogColor.Red);
+            }
+
+            (result switch { UpdateResult.Done => done, UpdateResult.Running => running, _ => failed }).Add(row.App);
+        }
+
+        ctx.Log.Write("");
+        Report("Finished", done, LogColor.Green);
+        Report("Skipped because they are running (close them, then update again)", running, LogColor.Yellow);
+        Report("Not updated (see above)", failed, LogColor.Yellow);
+        Report("Not started", notStarted, LogColor.Yellow);
+    }
+
+    /// <summary>
+    /// "Undo last update" (X-28): asks, then puts the version before the app's last zip update back. The
+    /// version just undone can be skipped in the same step, so it isn't offered again right away.
+    /// True when it was undone.
+    /// </summary>
+    public bool Undo(AppRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ILog log = ctx.Log;
+        AppEntry app = row.Entry;
+        log.Write("");
+        if (UndoUpdate.Find(app, out string whyNot) is not UndoUpdate undo)
+        {
+            log.Write($"  {whyNot}", LogColor.Yellow);
+            return false;
+        }
+
+        (string from, string to) = undo.Versions;
+        if (ZipInstaller.IsRunning(app, ctx.Shell))
+        {
+            log.Write($"  {row.App} is running. Close it and try again.", LogColor.Red);
+            return false;
+        }
+
+        log.Write($"  This puts the files of {row.App} {from} back, from the backup of {undo.BackupTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}.");
+        log.Write($"  App folder: {undo.Folder}");
+        log.Write($"  Backup: {undo.Backup}");
+        log.Write("  Saves, settings and other files that changed after the update stay as they are now.");
+        string question = $"Undo the update of {row.App} from {from} to {to}?";
+        bool latest = row.LatestTag.Length == 0 || string.Equals(row.LatestTag, to, StringComparison.OrdinalIgnoreCase);
+        bool? skip = null;
+        if (latest && SkippedVersion.CannotSkip(app, to) is null)
+        {
+            int? pick = ctx.Prompts.Choose(question, [$"Undo, and skip {to} until a newer version is out", $"Undo, and keep offering {to}"], enterPicks: 0);
+            if (pick is null)
+            {
+                log.Write("  Cancelled.");
+                return false;
+            }
+
+            skip = pick == 0;
+        }
+        else if (!ctx.Prompts.Confirm(question))
+        {
+            log.Write("  Cancelled.");
+            return false;
+        }
+
+        if (!undo.Run(app, ctx))
+        {
+            return false;
+        }
+
+        if (list?.Find(row.App) is AppEntry entry)
+        {
+            if (entry.HasInstalledTag && undo.OldTag.Length > 0)
+            {
+                entry.InstalledTag = undo.OldTag;
+            }
+
+            if (skip is bool s)
+            {
+                entry.SkipTag = s ? to : "";
+            }
+
+            list.Save();
+            if (skip == true)
+            {
+                log.Write($"  {to} is skipped. The next version will show as UPDATE again. To take this back, right-click the app and choose Stop skipping.", LogColor.Green);
+            }
+        }
+
+        return true;
+    }
+
+    private void Report(string what, List<string> apps, LogColor color)
+    {
+        if (apps.Count > 0)
+        {
+            ctx.Log.Write($"{what}: {string.Join(", ", apps)}", color);
         }
     }
 
-    public async Task InvokeMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel = default)
+    /// <summary>Methods that write into the app's folder, which can't work while the app runs.</summary>
+    private static bool ChangesFiles(string method) =>
+        method.Equals("zip", StringComparison.OrdinalIgnoreCase) || method.Equals("emudeck", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary><see cref="InvokeMethodAsync"/>, where Cancel is an answer and not an error.</summary>
+    private async Task<UpdateResult> TryMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel, bool offerFolder = true)
+    {
+        ctx.Progress?.Working(canCancel: true);
+        try
+        {
+            return await InvokeMethodAsync(row, method, yes, offerFolder, cancel).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            ctx.Log.Write($"  Cancelled. {row.App} was not changed.", LogColor.Yellow);
+            return UpdateResult.NotDone;
+        }
+    }
+
+    /// <summary>Runs one method.</summary>
+    public async Task<UpdateResult> InvokeMethodAsync(AppRow row, string method, bool yes, bool offerFolder = true, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(row);
         ILog log = ctx.Log;
@@ -79,8 +256,7 @@ public sealed class Updater
         switch (method?.ToLowerInvariant())
         {
             case "emudeck":
-                await EmuDeckBridge.InstallAsync(app, ctx, yes, cancel).ConfigureAwait(false);
-                break;
+                return await EmuDeckBridge.InstallAsync(app, ctx, yes, cancel).ConfigureAwait(false);
             case "inapp":
             {
                 log.Write($"  Starting {row.App}.", LogColor.Cyan);
@@ -91,67 +267,70 @@ public sealed class Updater
 
                 // "launch" overrides the exe when the updater lives in a launcher or script
                 string start = app.Launch.Length > 0 ? app.ExpandedLaunch : row.Exe;
-                if (File.Exists(start))
-                {
-                    ctx.Shell.Start(start, Path.GetDirectoryName(start) ?? "");
-                }
-                else
+                if (!File.Exists(start))
                 {
                     log.Write($"  Not found: {start}", LogColor.Red);
+                    return UpdateResult.NotDone;
                 }
 
-                break;
+                return ctx.Shell.TryStart(start, Path.GetDirectoryName(start) ?? "", log) ? UpdateResult.Done : UpdateResult.NotDone;
             }
 
             case "installer":
             {
                 string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
-                if (file is not null)
+                if (file is null)
                 {
-                    log.Write($"  Saved to {file}");
-                    if (ctx.Prompts.Confirm("Run the installer now?"))
-                    {
-                        ctx.Shell.Start(file, Path.GetDirectoryName(file) ?? "");
-                    }
+                    return UpdateResult.NotDone;
                 }
 
-                break;
+                log.Write($"  Saved to {file}");
+                if (!ctx.Prompts.Confirm("Run the installer now?"))
+                {
+                    return UpdateResult.NotDone;
+                }
+
+                return ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log) ? UpdateResult.Done : UpdateResult.NotDone;
             }
 
             case "zip":
             {
                 string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
-                if (file is not null && await ZipInstaller.InstallAsync(app, file, ctx, cancel).ConfigureAwait(false) && app.HasInstalledTag)
+                if (file is null)
+                {
+                    return UpdateResult.NotDone;
+                }
+
+                UpdateResult result = await ZipInstaller.InstallAsync(app, file, ctx, yes, offerFolder, new UpdateVersions(row.Installed, row.LatestTag), cancel).ConfigureAwait(false);
+                if (result == UpdateResult.Done && app.HasInstalledTag)
                 {
                     SaveInstalledTag(row);
                 }
 
-                break;
+                return result;
             }
 
             case "download":
             {
                 string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
-                if (file is not null)
+                if (file is null)
                 {
-                    log.Write($"  Saved to {file}");
-                    ctx.Shell.ShowInExplorer(file);
+                    return UpdateResult.NotDone;
                 }
 
-                break;
+                log.Write($"  Saved to {file}");
+                ctx.Shell.ShowInExplorer(file);
+                return UpdateResult.Done;
             }
 
             default:
-                if (row.Page.Length > 0)
-                {
-                    WebPage.Open(row.Page, ctx.Shell, log);
-                }
-                else
+                if (row.Page.Length == 0)
                 {
                     log.Write("  No release page is set for this app. Add its repo or url to wintainium-apps.json.", LogColor.Yellow);
+                    return UpdateResult.NotDone;
                 }
 
-                break;
+                return WebPage.Open(row.Page, ctx.Shell, log) ? UpdateResult.Done : UpdateResult.NotDone;
         }
     }
 
@@ -190,7 +369,7 @@ public sealed class Updater
         DownloadOutcome got = await downloader.SaveAsync(asset.Url, file, Path.GetFileName(file), cancel).ConfigureAwait(false);
         if (got == DownloadOutcome.Removed)
         {
-            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, cancel).ConfigureAwait(false);
+            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
             return null;
         }
 
@@ -199,10 +378,21 @@ public sealed class Updater
             return null;
         }
 
-        ChecksumOutcome check = await Checksums.VerifyAsync(row.Assets, asset.Name, file, ctx, downloader, cancel).ConfigureAwait(false);
+        ChecksumOutcome check;
+        try
+        {
+            check = await Checksums.VerifyAsync(row.Assets, asset.Name, file, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
+            cancel.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException)
+        {
+            Downloader.TryDelete(file);
+            throw;
+        }
+
         if (check == ChecksumOutcome.Removed)
         {
-            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, cancel).ConfigureAwait(false);
+            await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
             return null;
         }
 
@@ -213,6 +403,26 @@ public sealed class Updater
         }
 
         return file;
+    }
+
+    /// <summary>GitHub's SHA-256 of the file as it is now, or "" when it can't be asked.</summary>
+    internal async Task<string> CurrentDigestAsync(AppEntry app, ReleaseAsset asset, CancellationToken cancel)
+    {
+        if (latestRelease is null)
+        {
+            return asset.Digest;
+        }
+
+        try
+        {
+            ReleaseInfo? now = await latestRelease(app, cancel).ConfigureAwait(false);
+            return now?.Assets.FirstOrDefault(a => a.Url == asset.Url)?.Digest ?? "";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancel.IsCancellationRequested)
+        {
+            // as in ReleaseLookup, any failure only means no newer answer: the mismatch stands
+            return "";
+        }
     }
 
     /// <summary>Records the release now installed, for apps tracked by release tag (mods, data packs).</summary>

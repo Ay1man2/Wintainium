@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Wintainium.Tests", "tests\W
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Wintainium.App", "src\Wintainium.App\Wintainium.App.csproj", "{1B42F538-28F5-4327-9697-2E0EDCF68CBB}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Wintainium.WindowTest", "tests\Wintainium.WindowTest\Wintainium.WindowTest.csproj", "{32168D66-E4AD-4055-B636-323446F9535B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -59,6 +61,18 @@ Global
 		{1B42F538-28F5-4327-9697-2E0EDCF68CBB}.Release|x64.Build.0 = Release|Any CPU
 		{1B42F538-28F5-4327-9697-2E0EDCF68CBB}.Release|x86.ActiveCfg = Release|Any CPU
 		{1B42F538-28F5-4327-9697-2E0EDCF68CBB}.Release|x86.Build.0 = Release|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Debug|x64.Build.0 = Debug|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Debug|x86.Build.0 = Debug|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Release|x64.ActiveCfg = Release|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Release|x64.Build.0 = Release|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Release|x86.ActiveCfg = Release|Any CPU
+		{32168D66-E4AD-4055-B636-323446F9535B}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -67,5 +81,6 @@ Global
 		{4D390F19-28FC-4ED8-851A-5571498C455F} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{48388D17-63DA-4D84-9A42-0491C4435C57} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{1B42F538-28F5-4327-9697-2E0EDCF68CBB} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{32168D66-E4AD-4055-B636-323446F9535B} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

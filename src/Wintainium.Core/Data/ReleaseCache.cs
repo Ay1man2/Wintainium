@@ -76,6 +76,17 @@ public sealed class ReleaseCache
 
     public bool Remove(string appName) => items.Remove(appName);
 
+    /// <summary>Moves a saved answer to the app's new name, replacing what was saved under that name.</summary>
+    public void Rename(string oldName, string newName)
+    {
+        items.Remove(oldName, out CachedRelease? saved);
+        items.Remove(newName);
+        if (saved is not null)
+        {
+            items[newName] = saved;
+        }
+    }
+
     /// <summary>Writes the cache. Failures are ignored, as in v0.3.0: the cache is only a convenience.</summary>
     public void Save()
     {
@@ -104,14 +115,14 @@ public sealed class ReleaseCache
             {
                 if (a is JsonObject ao)
                 {
-                    assets.Add(new ReleaseAsset(ao.GetString("name"), ao.GetString("browser_download_url")));
+                    assets.Add(ReadAsset(ao));
                 }
             }
         }
         else if (o.GetField("Assets") is JsonObject single)
         {
             // Windows PowerShell 5.1 writes a one-item list as a plain object
-            assets.Add(new ReleaseAsset(single.GetString("name"), single.GetString("browser_download_url")));
+            assets.Add(ReadAsset(single));
         }
 
         var release = new ReleaseInfo
@@ -125,16 +136,26 @@ public sealed class ReleaseCache
         return new CachedRelease(release, JsonFiles.ReadUtcDate(o.GetField("Fetched")));
     }
 
+    private static ReleaseAsset ReadAsset(JsonObject o) =>
+        new(o.GetString("name"), o.GetString("browser_download_url"), o.GetString("digest"));
+
+    private static JsonObject WriteAsset(ReleaseAsset a)
+    {
+        var o = new JsonObject { ["name"] = a.Name, ["browser_download_url"] = a.Url };
+        if (a.Digest.Length > 0)
+        {
+            o["digest"] = a.Digest;
+        }
+
+        return o;
+    }
+
     private static JsonObject ToJson(CachedRelease c) => new()
     {
         ["Tag"] = c.Release.Tag,
         ["Date"] = JsonFiles.FormatUtcDate(c.Release.Date),
         ["Page"] = c.Release.Page,
-        ["Assets"] = new JsonArray([.. c.Release.Assets.Select(a => (JsonNode)new JsonObject
-        {
-            ["name"] = a.Name,
-            ["browser_download_url"] = a.Url,
-        })]),
+        ["Assets"] = new JsonArray([.. c.Release.Assets.Select(a => (JsonNode)WriteAsset(a))]),
         ["Notes"] = c.Release.Notes,
         ["Fetched"] = JsonFiles.FormatUtcDate(c.FetchedUtc),
     };

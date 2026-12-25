@@ -7,8 +7,8 @@ namespace Wintainium.Core.Status;
 /// <summary>Explains failed or fallback lookups in the log pane (Show-LookupNotes).</summary>
 public static class LookupNotes
 {
-    public const string TokenHint = "Click Setup to save a new one.";
-    public const string LimitHint = "Click Setup to add a free GitHub token (5,000 lookups an hour).";
+    public const string TokenHint = "Click More > Setup to save a new one.";
+    public const string LimitHint = "Click More > Setup to add a free GitHub token (5,000 lookups an hour).";
 
     public static void Write(IReadOnlyList<AppRow> rows, ILog log, DateTime? tokenExpires, DateTime now)
     {
@@ -77,13 +77,29 @@ public static class StatusSummary
         Problems,
     }
 
+    /// <summary>The line while a refresh is running and some rows still show their saved answer.</summary>
+    public static string Checking(IReadOnlyList<AppRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        int left = rows.Count(r => r.Checking);
+        return left == 0 ? "Checking..." : $"{rows.Count} app{(rows.Count != 1 ? "s" : "")}  -  checking {left} for updates...";
+    }
+
+    /// <summary>The line after a refresh that stopped on an error; the error itself is in the log.</summary>
+    public static string Stopped(IReadOnlyList<AppRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return $"{rows.Count} app{(rows.Count != 1 ? "s" : "")}  -  the check didn't finish, see the log below";
+    }
+
     public static (string Text, Tone Tone) For(IReadOnlyList<AppRow> rows, DateTime localNow)
     {
         ArgumentNullException.ThrowIfNull(rows);
         int n = rows.Count(r => r.Status == Statuses.Update);
-        int bad = rows.Count(r => r.Status is not (Statuses.Update or Statuses.UpToDate or Statuses.CheckManually));
+        int bad = rows.Count(r => r.Status is not (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.CheckManually));
+        int skipped = rows.Count(r => r.Status == Statuses.Skipped);
         string when = "checked " + localNow.ToString("HH:mm", CultureInfo.InvariantCulture);
-        if (n == 0 && bad == 0)
+        if (n == 0 && bad == 0 && skipped == 0)
         {
             return ($"All {rows.Count} apps are up to date  -  {when}", Tone.Good);
         }
@@ -99,8 +115,13 @@ public static class StatusSummary
             parts.Add($"{bad} need{(bad == 1 ? "s" : "")} attention");
         }
 
+        if (skipped > 0)
+        {
+            parts.Add($"{skipped} skipped");
+        }
+
         parts.Add($"{rows.Count} apps");
         parts.Add(when);
-        return (string.Join("  -  ", parts), n > 0 ? Tone.Updates : Tone.Problems);
+        return (string.Join("  -  ", parts), n > 0 ? Tone.Updates : bad > 0 ? Tone.Problems : Tone.Good);
     }
 }

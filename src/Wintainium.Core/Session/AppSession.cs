@@ -46,7 +46,7 @@ public sealed class AppSession : IDisposable
 
     public TokenStore Token { get; }
 
-    /// <summary>The rows of the last refresh, in grid order.</summary>
+    /// <summary>The rows of the last refresh, in grid order. While one runs with a display, the rows it shows.</summary>
     public IReadOnlyList<AppRow> Rows { get; private set; } = [];
 
     /// <summary>
@@ -114,45 +114,76 @@ public sealed class AppSession : IDisposable
     /// <summary>
     /// Looks every app up again (Get-AppRows). Settings and the app list are read again first, so
     /// changes made by Setup, Scan or by hand show up. The lookup notes come after the table or
-    /// grid is shown: call <see cref="WriteLookupNotes"/>.
+    /// grid is shown: call <see cref="WriteLookupNotes"/>. With <paramref name="display"/>, rows made
+    /// from the saved lookups are shown before anything is asked, and change as answers come in. They end up sorted, or in the
+    /// order of <paramref name="keepOrder"/> when that is given.
     /// </summary>
-    public async Task<IReadOnlyList<AppRow>> RefreshAsync(bool force, IProgress<string>? progress = null, CancellationToken cancel = default)
+    public async Task<IReadOnlyList<AppRow>> RefreshAsync(
+        bool force, IProgress<string>? progress = null, IRowsDisplay? display = null, IReadOnlyList<AppRow>? keepOrder = null, CancellationToken cancel = default)
     {
         Settings = Settings.Load(Data.SettingsFile);
         List = AppList.Load(Data.AppsFile, Log);
-        string? token = await Token.GetLookupTokenAsync(Http, Log, cancel).ConfigureAwait(false);
-        var lookup = new ReleaseLookup(new ReleaseSources(Http, token), Cache, Settings.CacheMinutes);
-        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, cancel).ConfigureAwait(false);
+        var lookup = new ReleaseLookup(
+            async c => new ReleaseSources(Http, await Token.GetLookupTokenAsync(Http, Log, c).ConfigureAwait(false)), Cache, Settings.CacheMinutes);
+        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), keepOrder ?? Rows, sort: keepOrder is null, cancel).ConfigureAwait(false);
         return Rows;
+    }
+
+    /// <summary>Keeps <see cref="Rows"/> the same as what is on screen, also when a check stops part-way.</summary>
+    private sealed class ShownRows(AppSession session, IRowsDisplay display) : IRowsDisplay
+    {
+        public void Show(IReadOnlyList<AppRow> rows)
+        {
+            session.Rows = rows;
+            display.Show(rows);
+        }
+
+        public void Update(AppRow shown, AppRow fresh) => display.Update(shown, fresh);
     }
 
     /// <summary>Explains failed or fallback lookups of the last refresh (Show-LookupNotes).</summary>
     public void WriteLookupNotes() => LookupNotes.Write(Rows, Log, Token.Expires, DateTime.Now);
 
     /// <summary>What updates need: the HTTP client, log, dialogs and Windows, with this session's folders.</summary>
-    public InstallContext InstallContext(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null) => new()
+    public InstallContext InstallContext(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null, ILog? log = null) => new()
     {
         Http = Http,
-        Log = Log,
+        Log = log ?? Log,
         Prompts = prompts,
         Shell = shell,
         Threats = threats,
+        Progress = progress,
         DownloadDir = DownloadDir,
         EmuDeckExe = EmuDeckExe,
     };
 
-    public Updater Updater(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null) =>
-        new(InstallContext(prompts, shell, threats), List);
+    public Updater Updater(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null) =>
+        new(InstallContext(prompts, shell, threats, progress), List, LatestReleaseAsync);
 
     /// <summary>Add app with this session's folders, looking releases up with the saved token.</summary>
-    public AddApp AddApp(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null)
+    /// <param name="log">Where its messages go; this session's log when null.</param>
+    public AddApp AddApp(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null)
     {
-        InstallContext ctx = InstallContext(prompts, shell, threats);
-        return new AddApp(ctx, new Updater(ctx, List), List, InstallRoot, async (entry, cancel) =>
-        {
-            string? token = await Token.GetLookupTokenAsync(Http, Log, cancel).ConfigureAwait(false);
-            return await new ReleaseSources(Http, token).GetLatestAsync(entry, cancel).ConfigureAwait(false);
-        });
+        InstallContext ctx = InstallContext(prompts, shell, threats, log: log);
+        return new AddApp(ctx, new Updater(ctx, List, LatestReleaseAsync), List, InstallRoot, LatestReleaseAsync);
+    }
+
+    /// <summary>Get apps: the known apps, installed the same way as with <see cref="AddApp"/>.</summary>
+    public GetApps GetApps(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null) =>
+        new(Catalog.LoadBuiltIn(), l => AddApp(prompts, shell, threats, l), log ?? Log, File.Exists(InstallContext(prompts, shell).SevenZip));
+
+    /// <summary>Looks one app up with the saved token, without the cache.</summary>
+    internal async Task<ReleaseInfo?> LatestReleaseAsync(AppEntry entry, CancellationToken cancel)
+    {
+        string? token = await Token.GetLookupTokenAsync(Http, Log, cancel).ConfigureAwait(false);
+        return await new ReleaseSources(Http, token).GetLatestAsync(entry, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>The tags of a GitHub app's releases, newest first, with the saved token.</summary>
+    internal async Task<IReadOnlyList<string>> ReleaseTagsAsync(AppEntry entry, CancellationToken cancel)
+    {
+        string? token = await Token.GetLookupTokenAsync(Http, Log, cancel).ConfigureAwait(false);
+        return await new ReleaseSources(Http, token).GetTagsAsync(entry, cancel).ConfigureAwait(false);
     }
 
     /// <summary>

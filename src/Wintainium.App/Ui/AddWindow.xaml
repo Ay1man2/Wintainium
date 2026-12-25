@@ -1,0 +1,170 @@
+<ui:BoxWindow x:Class="Wintainium.App.Ui.AddWindow"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:ui="clr-namespace:Wintainium.App.Ui"
+              Title="Add an app" Question="Paste or drop a link to an app"
+              AllowDrop="True"
+              PreviewDragOver="Window_PreviewDragOver" PreviewDrop="Window_PreviewDrop">
+  <ui:BoxWindow.Resources>
+    <Style TargetType="TextBlock" x:Key="Label">
+      <Setter Property="Foreground" Value="#A6ADC8"/>
+      <Setter Property="Margin" Value="0,0,14,0"/>
+    </Style>
+    <Style TargetType="TextBlock" x:Key="Value">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+    <Style TargetType="TextBlock" x:Key="Head">
+      <Setter Property="Foreground" Value="#A6ADC8"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+    </Style>
+    <!-- the shared text box, without WPF's white background while it is off -->
+    <Style TargetType="TextBox" x:Key="Field" BasedOn="{StaticResource BoxInput}">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2">
+              <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#CBA6F7"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.5"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- takes no room while it has nothing to say -->
+    <Style TargetType="TextBlock" x:Key="Message">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,0,0,6"/>
+      <Style.Triggers>
+        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style TargetType="CheckBox" x:Key="Tick" BasedOn="{StaticResource BoxTick}">
+      <!-- 2 less at the sides for its focus border, so it lines up with the text boxes -->
+      <Setter Property="Margin" Value="-2,0,-2,8"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value>
+          <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+      </Style.Triggers>
+    </Style>
+  </ui:BoxWindow.Resources>
+  <Grid Margin="0,-6,0,0">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <TextBlock Foreground="#BAC2DE" TextWrapping="Wrap" Margin="0,0,0,12"
+               Text="From GitHub, GitLab, Codeberg, another Forgejo site or itch.io."/>
+    <StackPanel Grid.Row="1" Margin="0,0,0,10">
+      <DockPanel>
+        <Button x:Name="FindButton" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Look up" Click="Find_Click"/>
+        <TextBox x:Name="LinkBox" Style="{StaticResource Field}" TextChanged="LinkBox_TextChanged" KeyDown="LinkBox_KeyDown"
+                 AutomationProperties.Name="Link"/>
+      </DockPanel>
+      <Button x:Name="OfferButton" Style="{StaticResource BoxButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" Click="Offer_Click">
+        <TextBlock x:Name="OfferText" TextTrimming="CharacterEllipsis"/>
+      </Button>
+    </StackPanel>
+
+    <TextBlock x:Name="LinkNote" Grid.Row="2" Style="{StaticResource Message}" VerticalAlignment="Top"/>
+    <Border x:Name="Card" Grid.Row="2" Background="#181825" CornerRadius="8" Margin="0,0,0,4" Visibility="Collapsed">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="16,14">
+          <!-- what will happen, in short -->
+          <DockPanel x:Name="SummaryPanel" LastChildFill="True" VerticalAlignment="Top">
+            <Button x:Name="EditButton" DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource BoxButton}" Content="Edit" Margin="12,0,0,0"
+                    ToolTip="Change the name, folder, file and more" Click="Edit_Click"/>
+            <StackPanel>
+              <TextBlock x:Name="SName" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,14"/>
+              <Grid x:Name="InstallSummary">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource Label}" Text="Latest version"/>
+                <TextBlock x:Name="SVersion" Grid.Column="1" Style="{StaticResource Value}"/>
+                <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="File"/>
+                <StackPanel Grid.Row="1" Grid.Column="1">
+                  <TextBlock x:Name="SFile" Style="{StaticResource Value}"/>
+                  <Button x:Name="SPickFile" Style="{StaticResource BoxButton}" HorizontalAlignment="Left" Margin="0,0,0,8" Content="Choose a file..." Click="PickFile_Click"/>
+                </StackPanel>
+                <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Installs into"/>
+                <TextBlock x:Name="SFolder" Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}"/>
+              </Grid>
+            </StackPanel>
+          </DockPanel>
+
+          <!-- every answer, to change if wanted -->
+          <StackPanel x:Name="EditPanel" Visibility="Collapsed">
+            <TextBlock x:Name="EVersion" Foreground="#A6ADC8" Margin="0,0,0,10"/>
+            <TextBlock Style="{StaticResource Head}" Text="Name in the list"/>
+            <TextBox x:Name="NameBox" Style="{StaticResource Field}" Margin="0,0,0,12" TextChanged="NameBox_TextChanged" AutomationProperties.Name="Name in the list"/>
+            <CheckBox x:Name="PreCheck" Style="{StaticResource Tick}" Content="Include pre-releases and nightlies" Checked="PreCheck_Changed" Unchecked="PreCheck_Changed"/>
+            <UniformGrid x:Name="HavePanel" Columns="2" Margin="-2,0,-2,12">
+              <RadioButton x:Name="InstallNow" Style="{StaticResource BoxOption}" Margin="0,0,4,0" Content="Install it now" Checked="Have_Checked"/>
+              <RadioButton x:Name="HaveIt" Style="{StaticResource BoxOption}" Margin="4,0,0,0" Content="I already have it" Checked="Have_Checked"/>
+            </UniformGrid>
+            <StackPanel x:Name="InstallFields">
+              <TextBlock Style="{StaticResource Head}" Text="Install folder"/>
+              <DockPanel Margin="0,0,0,12">
+                <Button x:Name="BrowseFolder" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Browse..." Click="BrowseFolder_Click"/>
+                <TextBox x:Name="FolderBox" Style="{StaticResource Field}" TextChanged="FolderBox_TextChanged" AutomationProperties.Name="Install folder"/>
+              </DockPanel>
+              <TextBlock Style="{StaticResource Head}" Text="File to download"/>
+              <DockPanel Margin="0,0,0,12">
+                <Button x:Name="EPickFile" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Choose..." Click="PickFile_Click"/>
+                <TextBlock x:Name="EFile" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              </DockPanel>
+              <CheckBox x:Name="AskMain" Style="{StaticResource Tick}" Content="Let me pick the main program after unpacking" Checked="Answer_Changed" Unchecked="Answer_Changed"
+                        ToolTip="Otherwise you are only asked when it isn't clear"/>
+              <CheckBox x:Name="PackCheck" Style="{StaticResource Tick}" Margin="-2,0" Content="If it has no program, track it as a mod or data pack" Checked="Answer_Changed" Unchecked="Answer_Changed"/>
+            </StackPanel>
+            <StackPanel x:Name="HaveFields">
+              <TextBlock x:Name="HaveHead" Style="{StaticResource Head}"/>
+              <TextBox x:Name="HaveBox" Style="{StaticResource Field}" Margin="0,0,0,8" TextChanged="HaveBox_TextChanged" AutomationProperties.Name="Where it is"/>
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="BrowseExe" Style="{StaticResource BoxButton}" Margin="0,0,0,8" Content="Pick program..." Click="BrowseExe_Click"/>
+                <Button x:Name="BrowseMod" Style="{StaticResource BoxButton}" Margin="8,0,0,8" Content="Pick mod folder..." Click="BrowseMod_Click"/>
+              </StackPanel>
+              <CheckBox x:Name="IsLatest" Style="{StaticResource Tick}" Margin="-2,4,-2,0" Checked="Answer_Changed" Unchecked="Answer_Changed"/>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+    </Border>
+
+    <StackPanel Grid.Row="3" Margin="0,4,0,0">
+      <TextBlock x:Name="Note" Style="{StaticResource Message}"/>
+      <ItemsControl x:Name="Steps">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" TextWrapping="Wrap"
+                       FontFamily="Cascadia Mono, Consolas" FontSize="12" Margin="0,1"/>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock x:Name="ProgressText" Style="{StaticResource Message}" Foreground="#A6ADC8" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+    </StackPanel>
+  </Grid>
+  <ui:BoxWindow.Buttons>
+    <StackPanel Orientation="Horizontal">
+      <Button x:Name="GoButton" Style="{StaticResource BoxPrimary}" Content="Install" IsEnabled="False" Click="Go_Click" PreviewKeyDown="Go_PreviewKeyDown"/>
+      <Button x:Name="CancelButton" Style="{StaticResource BoxButton}" Content="Cancel" IsCancel="True"/>
+    </StackPanel>
+  </ui:BoxWindow.Buttons>
+</ui:BoxWindow>

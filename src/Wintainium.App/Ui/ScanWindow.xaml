@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Find apps you already have" Width="820" Height="660" MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterOwner" Background="#1E1E2E" Foreground="#CDD6F4"
-        FontFamily="Segoe UI" FontSize="13" ShowInTaskbar="False">
-  <Grid Margin="22,18,22,14">
+        FontFamily="{DynamicResource UiFont}" FontSize="13" ShowInTaskbar="False">
+  <Grid Margin="22,18,22,22">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
@@ -23,13 +23,14 @@
       </ScrollViewer>
     </Border>
     <TextBlock x:Name="SExtra" Grid.Row="4" Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,10,0,0"/>
-    <DockPanel Grid.Row="5" Margin="0,12,0,0" LastChildFill="False">
-      <Button x:Name="SFolder" DockPanel.Dock="Left" Style="{StaticResource Btn}" Content="Scan another folder..."
+    <!-- the same buttons as the question boxes -->
+    <DockPanel Grid.Row="5" Margin="-2,10,-2,-2" LastChildFill="False">
+      <Button x:Name="SFolder" DockPanel.Dock="Left" Style="{StaticResource BoxButton}" Content="Scan another folder..." Margin="0"
               ToolTip="Also look in a folder of your own, such as D:\Games" Click="SFolder_Click"/>
-      <Button x:Name="SHidden" DockPanel.Dock="Left" Style="{StaticResource Btn}" Content="Show hidden" Margin="8,0,0,0" Visibility="Collapsed"
+      <Button x:Name="SHidden" DockPanel.Dock="Left" Style="{StaticResource BoxButton}" Content="Show hidden" Visibility="Collapsed"
               ToolTip="Bring back the items you hid with Don't show again" Click="SHidden_Click"/>
-      <Button x:Name="SAdd" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Add selected" Margin="0,0,0,8" Click="SAdd_Click"/>
-      <Button x:Name="SClose" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Close" IsCancel="True" Click="SClose_Click"/>
+      <Button x:Name="SAdd" DockPanel.Dock="Right" Style="{StaticResource BoxPrimary}" Content="Add selected" Click="SAdd_Click"/>
+      <Button x:Name="SClose" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Close" IsCancel="True" Click="SClose_Click"/>
     </DockPanel>
   </Grid>
 </Window>

@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using Wintainium.Core.Logging;
 
 namespace Wintainium.Core.Install;
 
@@ -12,21 +14,34 @@ public interface IUserPrompts
     /// </summary>
     bool Confirm(string question, bool yesIsDefault = false);
 
-    /// <summary>A numbered choice. Returns the chosen index, or null when cancelled.</summary>
-    int? Choose(string title, IReadOnlyList<string> items, string prompt);
+    /// <summary>
+    /// One row per item and a Confirm button. Returns the confirmed index, or null when cancelled or closed.
+    /// <paramref name="enterPicks"/> is the item selected at the start, which Enter confirms; with null
+    /// nothing is selected, and nothing can be confirmed until an item is picked.
+    /// </summary>
+    int? Choose(string title, IReadOnlyList<string> items, int? enterPicks);
 
-    /// <summary>Yes / No / Stop, for Update all. Closing the dialog means No.</summary>
-    YesNoStop AskYesNoStop(string question);
+    /// <summary>
+    /// A list with a tick box per item, all ticked at the start. Returns the ticked indexes (at least one)
+    /// in list order, or null when cancelled or closed.
+    /// </summary>
+    IReadOnlyList<int>? ChooseSeveral(string title, IReadOnlyList<string> items);
 
     /// <summary>A typed answer ("" for Enter on an empty box). Null when the question is cancelled or closed.</summary>
     string? Ask(string question);
 }
 
-public enum YesNoStop
+/// <summary>Shows how far an update is, next to the Cancel button. Calls come from the update's own thread.</summary>
+public interface IUpdateProgress
 {
-    No,
-    Yes,
-    Stop,
+    /// <summary>A download went on. <paramref name="total"/> is null when the server doesn't give the size.</summary>
+    void Downloading(long received, long? total);
+
+    /// <summary>
+    /// Work of unknown length. With <paramref name="canCancel"/> false, app files are about to be changed:
+    /// once this returns, Cancel can't be pressed any more.
+    /// </summary>
+    void Working(bool canCancel);
 }
 
 /// <summary>Things handed to Windows: links, programs, Explorer.</summary>
@@ -43,6 +58,29 @@ public interface IShell
     void OpenFolder(string folder);
 
     bool IsRunning(string processName);
+}
+
+public static class ShellStart
+{
+    /// <summary>The user answered No to Windows' own question (unknown publisher, administrator rights).</summary>
+    private const int ErrorCancelled = 1223;
+
+    /// <summary>Starts a program; false when the user said no to Windows' question about it, which is not an error.</summary>
+    public static bool TryStart(this IShell shell, string file, string workingDirectory, ILog log)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(log);
+        try
+        {
+            shell.Start(file, workingDirectory);
+            return true;
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
+        {
+            log.Write("  Cancelled.");
+            return false;
+        }
+    }
 }
 
 /// <summary>Windows' "downloaded from the internet" mark (the Zone.Identifier stream).</summary>
@@ -145,6 +183,9 @@ public sealed class ZoneIdentifierMark : IFileMark
 /// <summary>Starts a program and waits, calling back on a timer.</summary>
 public sealed class ProcessRunner : IProcessRunner
 {
+    /// <summary>How long a stopped program may take to be gone.</summary>
+    private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(5);
+
     /// <summary>Told the process ID once it started (for tests).</summary>
     internal Action<int>? Started { get; init; }
 
@@ -182,7 +223,9 @@ public sealed class ProcessRunner : IProcessRunner
         catch (OperationCanceledException)
         {
             // Cancel stops the work too: 7-Zip, or EmuDeck's PowerShell and whatever it started
+            // and wait for the exit, so its files can be deleted
             KillTree(p);
+            await Task.WhenAny(exited, Task.Delay(ExitTimeout, CancellationToken.None)).ConfigureAwait(false);
             throw;
         }
 

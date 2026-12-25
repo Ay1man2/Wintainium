@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using Wintainium.Core;
+using Wintainium.Core.Data;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Session;
 using Wintainium.Core.Status;
@@ -11,7 +12,7 @@ namespace Wintainium.App;
 
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         SelfSetup.WindowsIntegration.SetProcessAppId();
@@ -62,6 +63,8 @@ public partial class App : Application
             return;
         }
 
+        // before the window opens, so it never shows the other font first
+        Ui.UiFonts.Apply(await Task.Run(() => Settings.Load(new DataFolder(data).SettingsFile).Font));
         var main = new MainWindow(data, setupFirst: cl.Setup);
         MainWindow = main;
         main.Show();

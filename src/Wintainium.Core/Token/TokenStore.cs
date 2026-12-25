@@ -45,7 +45,7 @@ public sealed class TokenStore
         }
         catch (TokenFileException)
         {
-            log.Write($"Could not read {path}. Click Setup to save the token again.", LogColor.Yellow);
+            log.Write($"Could not read {path}. Click More > Setup to save the token again.", LogColor.Yellow);
             return null;
         }
     }

@@ -95,13 +95,11 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
-    public void Open_folder_or_says_it_is_missing_unless_quiet()
+    public void Open_folder_or_says_it_is_missing()
     {
         var shell = new FakeShell();
         string exe = dir.File("Gone/g.exe");
         AppRow row = Row($$"""{ "name": "G", "exe": "{{Esc(exe)}}" }""");
-        RowActions.OpenFolder(row, shell, log, quietWhenMissing: true);
-        Assert.Empty(log.Lines);
         RowActions.OpenFolder(row, shell, log);
         Assert.Equal(($"Folder not found: {dir.File("Gone")}", LogColor.Red), log.Lines.Single());
 
@@ -116,8 +114,6 @@ public sealed class SessionTests : IDisposable
         var shell = new FakeShell();
         RowActions.OpenPage(Row("""{ "name": "A", "exe": "a.exe" }""", page: "https://example.org/r"), shell, log);
         Assert.Equal(["https://example.org/r"], shell.Opened);
-        RowActions.OpenPage(Row("""{ "name": "B", "exe": "b.exe" }"""), shell, log, quietWhenMissing: true);
-        Assert.Empty(log.Lines);
         RowActions.OpenPage(Row("""{ "name": "B", "exe": "b.exe" }"""), shell, log);
         Assert.Equal(("No release page is set for B.", LogColor.Yellow), log.Lines.Single());
     }
@@ -163,6 +159,48 @@ public sealed class SessionTests : IDisposable
         Assert.False(ReleaseCache.Load(s.Data.CacheFile).Remove("A"));
         Assert.True(File.Exists(exe));
         Assert.Contains("  Removed A from the list.", log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "X-28: a skipped version isn't an update until a newer one is out, and can be taken back")]
+    public void Skip_and_stop_skipping()
+    {
+        string exe = dir.Write("A/a.exe", "x");
+        string before = $$"""[ { "name": "A", "exe": "{{Esc(exe)}}", "source": "github", "mine": 1, "installedTag": "v1" } ]""";
+        dir.Write("wintainium-apps.json", before);
+        using AppSession s = AppSession.Open(dir.Path, log, new FakeProtector(), client);
+        AppRow Check(string tag) => StatusEngine.BuildRow(
+            s.List.Find("A")!, new LookupResult { Release = new ReleaseInfo { Tag = tag, Date = DateTime.UtcNow } }, new FileExeProbe().Probe(exe), 3, goldSelf: false);
+
+        Assert.False(RowActions.StopSkipping(Check("v2"), s));
+        Assert.True(RowActions.Skip(Check("v2"), s));
+        Assert.Contains("  A v2 is skipped.", log.AllText, StringComparison.Ordinal);
+        Assert.Equal("v2", AppList.Load(s.Data.AppsFile, log).Find("A")!.SkipTag);
+        AppRow skipped = Check("V2");
+        Assert.Equal(Statuses.Skipped, skipped.Status);
+        Assert.False(RowViews.IsVisible(skipped, null, onlyUpdates: true));
+        Assert.Equal(Statuses.Update, Check("v3").Status);
+        Assert.Equal(Statuses.UpToDate, Check("v1").Status);
+
+        Assert.True(RowActions.StopSkipping(skipped, s));
+        Assert.Equal(Statuses.Update, Check("v2").Status);
+        Assert.False(File.ReadAllText(s.Data.AppsFile).Contains("skipTag", StringComparison.Ordinal));
+        Assert.True(AppList.Load(s.Data.AppsFile, log).Find("A")!.Json.ContainsKey("mine"));
+    }
+
+    [Theory(DisplayName = "X-28: a rolling tag can't be skipped, since its name never changes")]
+    [InlineData("nightly", "nightly")]
+    [InlineData("build-1", "Build-1")]
+    [InlineData("", "latest")]
+    public void Rolling_tags_cannot_be_skipped(string followed, string latest)
+    {
+        string exe = dir.Write("A/a.exe", "x");
+        dir.Write("wintainium-apps.json", $$"""[ { "name": "A", "exe": "{{Esc(exe)}}", "source": "github", "tag": "{{followed}}", "installedTag": "old" } ]""");
+        using AppSession s = AppSession.Open(dir.Path, log, new FakeProtector(), client);
+        AppRow row = StatusEngine.BuildRow(
+            s.List.Find("A")!, new LookupResult { Release = new ReleaseInfo { Tag = latest, Date = DateTime.UtcNow } }, new FileExeProbe().Probe(exe), 3, goldSelf: false);
+        Assert.False(RowActions.Skip(row, s));
+        Assert.Contains($"Every new build of A is called \"{latest}\"", log.AllText, StringComparison.Ordinal);
+        Assert.Equal("", s.List.Find("A")!.SkipTag);
     }
 
     // ---- RowViews ----
@@ -268,25 +306,6 @@ public sealed class SessionTests : IDisposable
         Assert.True(CommandLine.Parse(["--install-only"]).InstallOnly);
     }
 
-    // ---- ChoiceAnswer ----
-
-    [Theory]
-    [InlineData("2", 3, "how? (Enter = 1, x = cancel)", 1)]
-    [InlineData("", 3, "how? (Enter = 1, x = cancel)", 0)]
-    [InlineData("9", 3, "how? (Enter = 1, x = cancel)", 0)]
-    [InlineData("x", 3, "how? (Enter = 1, x = cancel)", null)]
-    [InlineData("X", 3, "how? (Enter = 1, x = cancel)", null)]
-    [InlineData(" 3 ", 3, "number (Enter to cancel)", 2)]
-    [InlineData("", 3, "number (Enter to cancel)", null)]
-    [InlineData("4", 3, "number (Enter to cancel)", null)]
-    [InlineData("-1", 3, "number (Enter to cancel)", null)]
-    public void Typed_choices_are_read_like_v030(string answer, int count, string prompt, int? expected) =>
-        Assert.Equal(expected, ChoiceAnswer.Parse(answer, count, prompt));
-
-    [Fact]
-    public void Closing_the_choice_dialog_cancels() =>
-        Assert.Null(ChoiceAnswer.Parse(null, 3, "how? (Enter = 1, x = cancel)"));
-
     // ---- AppSession ----
 
     [Fact]
@@ -308,6 +327,29 @@ public sealed class SessionTests : IDisposable
         Assert.Equal(Statuses.CheckManually, Assert.Single(rows).Status);
         Assert.Same(rows, s.Rows);
         s.WriteLookupNotes();
+    }
+
+    [Fact(DisplayName = "X-29: from lookup to download, a file replaced since the refresh passes and a wrong one doesn't")]
+    public async Task Digest_goes_from_the_lookup_to_the_download()
+    {
+        byte[] payload = [1, 2, 3];
+        string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(payload));
+        string listed = new('0', 64);
+        http.On("https://api.github.com/repos/o/tool/releases/tags/nightly", _ => FakeHttp.Json(
+            $$"""{ "tag_name": "nightly", "assets": [ { "name": "tool.zip", "browser_download_url": "https://dl.example/tool.zip", "digest": "sha256:{{listed}}" } ] }"""));
+        http.On("https://dl.example/tool.zip", _ => new HttpResponseMessage { Content = new ByteArrayContent(payload) });
+        dir.Write("wintainium-settings.json", $$"""{ "downloadDir": "{{Esc(dir.File("dl"))}}" }""");
+        dir.Write("wintainium-apps.json", """[ { "name": "Tool", "exe": "", "source": "github", "repo": "o/tool", "tag": "nightly" } ]""");
+        using AppSession s = AppSession.Open(dir.Path, log, new FakeProtector(), client);
+        AppRow row = Assert.Single(await s.RefreshAsync(false));
+        var updater = s.Updater(new FakePrompts(), new FakeShell());
+
+        Assert.Null(await updater.GetAssetFileAsync(row));
+        Assert.False(File.Exists(dir.File("dl/tool.zip")));
+
+        listed = hash;
+        Assert.Equal(dir.File("dl/tool.zip"), await updater.GetAssetFileAsync(row));
+        Assert.Contains("SHA-256 matches the one GitHub lists for this file.", log.AllText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -341,6 +383,8 @@ public sealed class SessionTests : IDisposable
         }
 
         string xaml = File.ReadAllText(Path.Combine(root, "src", "Wintainium.App", "MainWindow.xaml"));
-        Assert.Contains("Text=\"Double-click to update  -  right-click for more  -  Del to remove  -  F5 to refresh\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Text=\"Double-click to update  -  right-click for more\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Header=\"Remove from list...\" Click=\"MenuRemove_Click\" InputGestureText=\"Del\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ToolTip=\"Look for new releases (F5)\"", xaml, StringComparison.Ordinal);
     }
 }
