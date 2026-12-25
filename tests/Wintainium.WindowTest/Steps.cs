@@ -133,11 +133,11 @@ internal static class Steps
         app.Shot("ticked");
         IReadOnlyList<(string Name, bool Ticked)> rows = AppWindow.Ticks(list);
         True(rows.SequenceEqual([($"{SampleData.Updatable}  (v1.0.0 to v1.2.0, zip install)", true)]), $"the tick list shows {string.Join(" | ", rows)}");
-        app.Press(list, "Untick all");
+        app.Press(list, "Deselect all");
         app.WaitFor("the app to be unticked", () => !AppWindow.Ticks(list)[0].Ticked);
         True(!AppWindow.IsEnabled(list, "Confirm"), "Confirm should be off with nothing ticked");
         app.Shot("unticked");
-        app.Press(list, "Tick all");
+        app.Press(list, "Select all");
         app.WaitFor("Confirm to be on", () => AppWindow.IsEnabled(list, "Confirm"));
         app.Press(list, "Confirm");
         app.Answer(app.Dialog("Which file?"), "Cancel");
@@ -216,7 +216,7 @@ internal static class Steps
     {
         const string wanted = "melonDS";
         app.Click("BtnGet");
-        AutomationElement get = app.Dialog("Tick the apps you want to install");
+        AutomationElement get = app.Dialog("Select the apps you want to install");
         app.Shot("open");
         True(AppWindow.Ticks(get).Count > 3 && AppWindow.Ticks(get).All(t => !t.Ticked), "apps should be offered, none ticked");
         True(!AppWindow.IsOn(get, "Install"), "Install is on with nothing ticked");

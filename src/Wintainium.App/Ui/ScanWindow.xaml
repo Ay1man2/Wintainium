@@ -15,7 +15,7 @@
     </Grid.RowDefinitions>
     <TextBlock Grid.Row="0" Text="Find apps you already have" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
     <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="#BAC2DE" LineHeight="19"
-               Text="Wintainium looks for emulators and tools it recognizes, and for programs whose files came from GitHub, GitLab, Codeberg or itch.io. It only reads your files; nothing is changed. Untick anything you don't want, rename entries if you like, then click Add selected."/>
+               Text="Wintainium looks for emulators and tools it recognizes, and for programs whose files came from GitHub, GitLab, Codeberg or itch.io. It only reads your files; nothing is changed. Deselect anything you don't want, rename entries if you like, then click Add selected."/>
     <TextBlock x:Name="SStatus" Grid.Row="2" Foreground="#F9E2AF" Margin="0,12,0,8" TextWrapping="Wrap"/>
     <Border Grid.Row="3" Background="#181825" CornerRadius="8">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

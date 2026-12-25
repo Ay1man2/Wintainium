@@ -120,9 +120,9 @@ public static partial class GitHubTokenCheck
             // to be harmless; ask for a classic token with no scopes instead (that one can be checked).
             bool safe = scopes.Length == 0 && !fine;
             string message = fine
-                ? "This is a fine-grained token (github_pat_...). GitHub doesn't report what those are allowed to do, so Wintainium can't confirm it has no permissions. Use a classic token with every box unticked instead."
+                ? "This is a fine-grained token (github_pat_...). GitHub doesn't report what those are allowed to do, so Wintainium can't confirm it has no permissions. Use a classic token with no boxes selected instead."
                 : scopes.Length > 0
-                    ? $"This token has permissions ({scopes}). Wintainium only needs a token with none. Make a new one with every box unticked."
+                    ? $"This token has permissions ({scopes}). Wintainium only needs a token with none. Make a new one with no boxes selected."
                     : "Token accepted: no permissions, read-only public access.";
 
             return new TokenCheckResult
