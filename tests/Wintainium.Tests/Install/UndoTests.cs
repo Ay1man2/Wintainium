@@ -290,6 +290,32 @@ public sealed class UndoTests : IDisposable
         Assert.True(u.Undo(row));
     }
 
+    [Theory(DisplayName = "X-28: a file that can't be read stops the undo instead of being taken for a changed one")]
+    [InlineData("Tool.exe", "can't be read, most likely because it is in use. Nothing was changed.")]
+    [InlineData("m.dll", "was put back as it was")]
+    public async Task An_unreadable_file_stops_the_undo(string inUse, string says)
+    {
+        Old("Tool.exe");
+        Old("m.dll");
+        AppList list = List();
+        AppRow row = Row(list);
+        Updater u = await UpdateAsync(list, row, ("Tool.exe", "new"), ("a.dll", "new"), ("m.dll", "new"));
+        string[] updated = Snapshot();
+        rig.Prompts.Choices.Enqueue(0);
+        using (new FileStream(At(inUse), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.False(u.Undo(row));
+        }
+
+        Assert.Equal(updated, Snapshot());
+        Assert.Contains(says, rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Equal("", list.Find("Tool")!.SkipTag);
+        rig.Prompts.Choices.Enqueue(1);
+        Assert.True(u.Undo(row));
+        Assert.Equal("old", Text(inUse));
+        Assert.DoesNotContain("had changed after the update", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
     [Theory(DisplayName = "X-28: a change that keeps a file's size and date is still a change")]
     [InlineData("config.ini", true)]
     [InlineData("Tool.exe", false)]

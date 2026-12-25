@@ -75,7 +75,7 @@ public sealed class UndoUpdate
         }
 
         bool otherTag = app.HasInstalledTag && !string.Equals(app.InstalledTag, last.Versions.To, StringComparison.OrdinalIgnoreCase);
-        if (otherTag || !last.record.Program.Existed || !IsUnchanged(exe, last.record.Program, quick: true))
+        if (otherTag || !last.record.Program.Existed || !LooksUnchanged(exe, last.record.Program))
         {
             whyNot = WasChanged(app);
             return null;
@@ -97,9 +97,19 @@ public sealed class UndoUpdate
             return false;
         }
 
-        if (!IsUnchanged(InFolder(record.Program.Path), record.Program, quick: false))
+        void Sleep(TimeSpan wait) => ctx.Delay(wait, CancellationToken.None).GetAwaiter().GetResult();
+        string program = InFolder(record.Program.Path);
+        try
         {
-            log.Write($"  {WasChanged(app)}", LogColor.Yellow);
+            if (!IsUnchanged(program, record.Program, Sleep))
+            {
+                log.Write($"  {WasChanged(app)}", LogColor.Yellow);
+                return false;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.Write($"  {program} can't be read, most likely because it is in use. Nothing was changed. Close any program using it and try again.", LogColor.Red);
             return false;
         }
 
@@ -111,7 +121,6 @@ public sealed class UndoUpdate
         }
 
         ctx.Progress?.Working(canCancel: false);
-        void Sleep(TimeSpan wait) => ctx.Delay(wait, CancellationToken.None).GetAwaiter().GetResult();
         string aside = Path.Combine(ctx.TempDir, "wintainium-undo-" + Guid.NewGuid().ToString("N"));
         var changes = new ChangeStack();
         var kept = new List<string>();
@@ -176,10 +185,10 @@ public sealed class UndoUpdate
                     restore.Add(f);
                 }
             }
-            else if (!IsUnchanged(path, f, quick: false) || (!f.Existed && new FileInfo(path).LinkTarget is not null))
+            else if (!IsUnchanged(path, f, sleep) || (!f.Existed && new FileInfo(path).LinkTarget is not null))
             {
                 // an undo that was cut short may have put it back already
-                if (!f.Existed || !UpdateRecord.SameContent(path, InBackup(f.Path)))
+                if (!f.Existed || !WhenReadable(() => UpdateRecord.SameContent(path, InBackup(f.Path)), sleep))
                 {
                     kept.Add(f.Path);
                 }
@@ -322,15 +331,28 @@ public sealed class UndoUpdate
         }
     }
 
-    private static bool IsUnchanged(string path, RecordedFile file, bool quick)
+    /// <summary>By content. Throws when the file can't be read: whether it holds something of the user's isn't known then.</summary>
+    private static bool IsUnchanged(string path, RecordedFile file, Action<TimeSpan> sleep) =>
+        WhenReadable(() => UpdateRecord.Unchanged(path, file, quick: false), sleep);
+
+    /// <summary>Waits for a short lock, such as an antivirus scan.</summary>
+    private static bool WhenReadable(Func<bool> check, Action<TimeSpan> sleep)
+    {
+        bool result = false;
+        LockRetry.Run(() => result = check(), sleep);
+        return result;
+    }
+
+    /// <summary>The quick check that decides whether undo is offered.</summary>
+    private static bool LooksUnchanged(string path, RecordedFile file)
     {
         try
         {
-            return UpdateRecord.Unchanged(path, file, quick);
+            return UpdateRecord.Unchanged(path, file, quick: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return false; // can't tell, so it is left alone
+            return false; // can't tell, so it isn't offered
         }
     }
 

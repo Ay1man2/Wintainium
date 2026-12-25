@@ -71,17 +71,8 @@ internal sealed record UpdateRecord
         return now.Exists && now.Length == file.Size && ((quick && now.LastWriteTimeUtc.Ticks == file.Ticks) || Hash(now.FullName) == file.Sha256);
     }
 
-    public static bool SameContent(string a, string b)
-    {
-        try
-        {
-            return File.Exists(a) && File.Exists(b) && Real(a).Length == Real(b).Length && Hash(a) == Hash(b);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
+    public static bool SameContent(string a, string b) =>
+        File.Exists(a) && File.Exists(b) && Real(a).Length == Real(b).Length && Hash(a) == Hash(b);
 
     public void Save(string backupDir) => JsonFiles.WriteFileAtomic(Path.Combine(backupDir, FileName), ToJson(), keepBackup: false);
 
