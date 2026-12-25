@@ -228,11 +228,11 @@ internal static class Steps
     {
         app.Click("BtnSetup");
         AutomationElement setup = app.Dialog("Welcome to Wintainium");
-        True(AppWindow.IsPicked(setup, "Montserrat"), "Montserrat should be picked at first");
-        AppWindow.Pick(setup, "Segoe UI");
+        True(app.IsPicked(setup, "Montserrat"), "Montserrat should be picked at first");
+        app.Pick(setup, "Segoe UI");
         app.WaitFor("Segoe UI to be saved", () => data.SavedFont == "Segoe UI");
         app.Shot("segoe");
-        AppWindow.Pick(setup, "Montserrat");
+        app.Pick(setup, "Montserrat");
         app.WaitFor("Montserrat to be saved", () => data.SavedFont == "Montserrat");
         app.Shot("montserrat");
         app.Answer(setup, "Cancel");

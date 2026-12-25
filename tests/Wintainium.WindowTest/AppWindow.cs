@@ -120,9 +120,13 @@ internal sealed class AppWindow : IDisposable
     public string ValueOf(AutomationElement dialog, string id) =>
         ((ValuePattern)Wait($"the {id} box", () => Part(dialog, id)).GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
 
-    /// <summary>Picks a dialog's radio button by its text.</summary>
-    public void Pick(AutomationElement dialog, string option) => ((SelectionItemPattern)Wait($"the option {option}", () =>
-        All(dialog, ControlType.RadioButton).FirstOrDefault(r => r.Current.Name == option)).GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+    /// <summary>Picks one of a few choices side by side (a radio button) by its text.</summary>
+    public void Pick(AutomationElement dialog, string choice) => Radio(dialog, choice).Select();
+
+    public bool IsPicked(AutomationElement dialog, string choice) => Radio(dialog, choice).Current.IsSelected;
+
+    private SelectionItemPattern Radio(AutomationElement dialog, string choice) => (SelectionItemPattern)Wait($"the choice {choice}", () =>
+        All(dialog, ControlType.RadioButton).FirstOrDefault(r => r.Current.Name == choice)).GetCurrentPattern(SelectionItemPattern.Pattern);
 
     /// <summary>True when a dialog's button can be pressed.</summary>
     public static bool IsOn(AutomationElement dialog, string button) =>
@@ -137,14 +141,6 @@ internal sealed class AppWindow : IDisposable
     /// <summary>The selected row of a choice, or null.</summary>
     public static string? Selected(AutomationElement dialog) => All(dialog, ControlType.ListItem)
         .FirstOrDefault(i => ((SelectionItemPattern)i.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected)?.Current.Name;
-
-    /// <summary>Picks one of a few choices side by side (a radio button) by its text.</summary>
-    public static void Pick(AutomationElement dialog, string choice) => Radio(dialog, choice).Select();
-
-    public static bool IsPicked(AutomationElement dialog, string choice) => Radio(dialog, choice).Current.IsSelected;
-
-    private static SelectionItemPattern Radio(AutomationElement dialog, string choice) =>
-        (SelectionItemPattern)All(dialog, ControlType.RadioButton).First(r => r.Current.Name == choice).GetCurrentPattern(SelectionItemPattern.Pattern);
 
     /// <summary>True when a dialog's button can be pressed.</summary>
     public static bool IsEnabled(AutomationElement dialog, string button) =>
