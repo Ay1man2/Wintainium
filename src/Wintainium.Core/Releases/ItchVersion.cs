@@ -30,12 +30,16 @@ public static partial class ItchVersion
         return [.. WindowsChannels.Select(c => $"https://api.itch.io/wharf/latest?target={target}&channel_name={c}")];
     }
 
-    /// <summary>True when the check says the game has no channel of that name, so the next name is worth a try.</summary>
+    /// <summary>
+    /// True when another channel name is worth a try: the check refused this one, for anything but the
+    /// game itself. The wording for an unknown channel isn't documented, only "invalid game" is.
+    /// </summary>
     public static bool IsUnknownChannel(LookupException error)
     {
         ArgumentNullException.ThrowIfNull(error);
-        return error.Status is HttpStatusCode.NotFound or HttpStatusCode.BadRequest or HttpStatusCode.OK
-            && error.Body.Contains("invalid channel", StringComparison.OrdinalIgnoreCase);
+        bool refused = error.Status is HttpStatusCode.NotFound or HttpStatusCode.BadRequest
+            || (error.Status is HttpStatusCode.OK && error.Body.Length > 0);
+        return refused && !error.Body.Contains("invalid game", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The release in an answer. It holds a version only: no date and no files.</summary>
@@ -47,7 +51,7 @@ public static partial class ItchVersion
         {
             // errors can come with a 200; the developer may also not have given the build a version
             throw new LookupException(
-                "itch.io lists no version for its Windows download",
+                "no version is given for the Windows download",
                 HttpStatusCode.OK,
                 answer?.GetField("errors")?.ToJsonString() ?? "",
                 unreachable: false);

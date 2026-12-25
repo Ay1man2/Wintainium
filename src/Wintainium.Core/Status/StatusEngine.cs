@@ -102,6 +102,12 @@ public static class StatusEngine
                 // same numbering scheme on both sides (2.9.179 vs 2.9.181): the numbers decide
                 status = o ? Statuses.Update : Statuses.UpToDate;
             }
+            else if (latest.ExeWhenSeen is DateTime seen && exe.LastWriteUtc is DateTime written)
+            {
+                // no release date to go by: a program that changed since the release was first seen is
+                // the new one, whatever build date it carries (2 s: FAT and zip times are that coarse)
+                status = (written - seen).Duration() <= TimeSpan.FromSeconds(2) ? Statuses.Update : Statuses.UpToDate;
+            }
             else if (latest.Date is DateTime d && exe.LastWriteUtc is DateTime w && d > w.AddDays(grace))
             {
                 status = Statuses.Update;

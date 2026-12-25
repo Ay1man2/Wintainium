@@ -189,12 +189,14 @@ public class ReleaseSourcesTests
     }
 
     [Theory(DisplayName = "itch.io: another usual channel name is tried when one is unknown")]
-    [InlineData(HttpStatusCode.NotFound)]
-    [InlineData(HttpStatusCode.OK)]
-    public async Task Itch_tries_the_next_channel_name(HttpStatusCode status)
+    [InlineData(HttpStatusCode.NotFound, """{"errors":["invalid channel"]}""")]
+    [InlineData(HttpStatusCode.OK, """{"errors":["invalid channel"]}""")]
+    [InlineData(HttpStatusCode.BadRequest, """{"errors":["some other wording"]}""")]
+    [InlineData(HttpStatusCode.NotFound, "")]
+    public async Task Itch_tries_the_next_channel_name(HttpStatusCode status, string body)
     {
         var http = new FakeHttp()
-            .OnJson(ItchApi + "windows", """{"errors":["invalid channel"]}""", status)
+            .OnJson(ItchApi + "windows", body, status)
             .OnJson(ItchApi + "win", """{"latest":"1.2"}""");
         using HttpClient client = http.Client();
         Assert.Equal("1.2", (await new ReleaseSources(client).GetLatestAsync(ItchApp))!.Tag);

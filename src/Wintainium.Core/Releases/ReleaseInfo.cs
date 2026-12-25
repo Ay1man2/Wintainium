@@ -17,4 +17,10 @@ public sealed record ReleaseInfo
     public IReadOnlyList<ReleaseAsset> Assets { get; init; } = [];
 
     public string Notes { get; init; } = "";
+
+    /// <summary>
+    /// For a source without release dates (itch.io): the last-write time of the app's program when this
+    /// release was first seen. While the program still has it, the release isn't installed yet.
+    /// </summary>
+    public DateTime? ExeWhenSeen { get; init; }
 }

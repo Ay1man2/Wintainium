@@ -1,6 +1,7 @@
 using System.Net;
 using Wintainium.Core.Data;
 using Wintainium.Core.Releases;
+using Wintainium.Core.Status;
 using Wintainium.Tests.Helpers;
 
 namespace Wintainium.Tests.Releases;
@@ -67,22 +68,72 @@ public class ReleaseLookupTests
         }
     }
 
-    [Theory(DisplayName = "itch.io gives no date: the same version keeps its saved one, a new one is dated when first seen")]
-    [InlineData("2.1.0", "2026-10-01")]
-    [InlineData("2.2.0", "2026-11-27")]
-    public async Task Itch_versions_are_dated_when_first_seen(string latest, string date)
+    private static readonly ExeInfo OldBuild = new(true, "", new DateTime(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc));
+
+    /// <summary>One check of ItchCached (saved: 2.1.0) that answers <paramref name="latest"/>, and the status it gives.</summary>
+    private static async Task<(ReleaseInfo Release, string Status)> CheckItch(ReleaseCache cache, string latest, ExeInfo exe)
     {
-        var http = new FakeHttp().OnJson("https://api.itch.io/wharf/latest?target=dev/cached&channel_name=windows", $$"""{"latest":"{{latest}}"}""");
-        using HttpClient client = http.Client();
-        (ReleaseLookup lookup, ReleaseCache cache, TempDir dir) = Make(client, Now);
+        using HttpClient client = new FakeHttp().OnJson("https://api.itch.io/wharf/latest?target=dev/cached&channel_name=windows", $$"""{"latest":"{{latest}}"}""").Client();
+        var lookup = new ReleaseLookup(new ReleaseSources(client), cache, 60, () => Now, _ => exe.LastWriteUtc);
+        LookupResult r = (await lookup.LookupAllAsync([ItchCached], force: true))[ItchCached];
+        return (r.Release!, StatusEngine.BuildRow(ItchCached, r, exe, 3, goldSelf: false).Status);
+    }
+
+    [Fact(DisplayName = "itch.io: the same version keeps its saved date")]
+    public async Task Itch_same_version_keeps_its_date()
+    {
+        (_, ReleaseCache cache, TempDir dir) = Make(new FakeHttp().Client(), Now);
         using (dir)
         {
-            for (int i = 0; i < 2; i++)
-            {
-                // the second check, an hour of cache later, finds the date saved by the first
-                LookupResult r = await lookup.LookupAsync(ItchCached, force: true);
-                Assert.Equal((latest, date), (r.Release!.Tag, r.Release.Date!.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)));
-            }
+            Assert.Equal(new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc), (await CheckItch(cache, "2.1.0", OldBuild)).Release.Date);
+        }
+    }
+
+    [Theory(DisplayName = "itch.io: a new version is an update until the program changes, however old its build date is")]
+    [InlineData("a8c30565", "")]
+    [InlineData("1.4", "2022.3.5.1")]
+    public async Task Itch_update_clears_once_installed(string latest, string exeVersion)
+    {
+        (_, ReleaseCache cache, TempDir dir) = Make(new FakeHttp().Client(), Now);
+        using (dir)
+        {
+            ExeInfo before = OldBuild with { ProductVersion = exeVersion };
+            (ReleaseInfo release, string status) = await CheckItch(cache, latest, before);
+            Assert.Equal((Now, Statuses.Update), (release.Date, status));
+
+            // still not installed, and the saved file is read again
+            cache = ReleaseCache.Load(cache.FilePath);
+            Assert.Equal(Statuses.Update, (await CheckItch(cache, latest, before)).Status);
+
+            // installed: the unzipped program carries a build date weeks before the version was first seen
+            ExeInfo after = before with { LastWriteUtc = Now.AddDays(-30) };
+            Assert.Equal(Statuses.UpToDate, (await CheckItch(cache, latest, after)).Status);
+
+            // and the next version is an update again
+            Assert.Equal(Statuses.Update, (await CheckItch(cache, "b7", after)).Status);
+        }
+    }
+
+    [Fact(DisplayName = "itch.io: a different tag saved from the game page is no update")]
+    public async Task Itch_answer_from_the_page_is_not_compared()
+    {
+        using var dir = new TempDir();
+        ReleaseCache cache = ReleaseCache.Load(dir.File("c.json"));
+        cache.Set("ItchCached", new ReleaseInfo { Tag = "game-win.zip", Date = Now.AddDays(-60), Notes = "Latest upload: game-win.zip" }, Now.AddDays(-9));
+        (ReleaseInfo release, string status) = await CheckItch(cache, "a8c30565", OldBuild);
+        Assert.Null(release.Date);
+        Assert.Equal(Statuses.UpToDate, status);
+        Assert.Equal(Statuses.Update, (await CheckItch(cache, "b7", OldBuild)).Status);
+    }
+
+    [Fact(DisplayName = "itch.io: a version first seen while the program is missing isn't an update once it is there")]
+    public async Task Itch_version_seen_without_the_program_has_no_date()
+    {
+        (_, ReleaseCache cache, TempDir dir) = Make(new FakeHttp().Client(), Now);
+        using (dir)
+        {
+            Assert.Null((await CheckItch(cache, "a8c30565", ExeInfo.Missing)).Release.Date);
+            Assert.Equal(Statuses.UpToDate, (await CheckItch(cache, "a8c30565", OldBuild)).Status);
         }
     }
 

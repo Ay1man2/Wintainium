@@ -281,7 +281,7 @@ public sealed partial class ReleaseSources
             }
         }
 
-        throw new LookupException("itch.io's version check knows no Windows download under the usual names");
+        throw new LookupException("no Windows download under the usual names");
     }
 
     private async Task<string> SendAsync(HttpRequestMessage req, TimeSpan timeout, CancellationToken cancel)

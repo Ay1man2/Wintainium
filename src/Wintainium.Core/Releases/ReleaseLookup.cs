@@ -1,4 +1,5 @@
 using Wintainium.Core.Data;
+using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Releases;
 
@@ -34,10 +35,11 @@ public sealed class ReleaseLookup
     private readonly Func<CancellationToken, Task<ReleaseSources>> sources;
     private readonly ReleaseCache cache;
     private readonly Func<DateTime> utcNow;
+    private readonly Func<AppEntry, DateTime?> exeWritten;
     private readonly object gate = new();
 
-    public ReleaseLookup(ReleaseSources sources, ReleaseCache cache, int cacheMinutes, Func<DateTime>? utcNow = null)
-        : this(_ => Task.FromResult(sources), cache, cacheMinutes, utcNow)
+    public ReleaseLookup(ReleaseSources sources, ReleaseCache cache, int cacheMinutes, Func<DateTime>? utcNow = null, Func<AppEntry, DateTime?>? exeWritten = null)
+        : this(_ => Task.FromResult(sources), cache, cacheMinutes, utcNow, exeWritten)
     {
         ArgumentNullException.ThrowIfNull(sources);
     }
@@ -46,12 +48,14 @@ public sealed class ReleaseLookup
     /// Gets the sources when lookups start. Checking the token can take a request of its own, and
     /// <see cref="Saved"/> must not wait for it.
     /// </param>
-    public ReleaseLookup(Func<CancellationToken, Task<ReleaseSources>> sources, ReleaseCache cache, int cacheMinutes, Func<DateTime>? utcNow = null)
+    /// <param name="exeWritten">When an app's program was last written, or null when it isn't there.</param>
+    public ReleaseLookup(Func<CancellationToken, Task<ReleaseSources>> sources, ReleaseCache cache, int cacheMinutes, Func<DateTime>? utcNow = null, Func<AppEntry, DateTime?>? exeWritten = null)
     {
         this.sources = sources ?? throw new ArgumentNullException(nameof(sources));
         this.cache = cache ?? throw new ArgumentNullException(nameof(cache));
         CacheMinutes = cacheMinutes;
         this.utcNow = utcNow ?? (() => DateTime.UtcNow);
+        this.exeWritten = exeWritten ?? (app => new FileExeProbe().Probe(app.ExpandedExe).LastWriteUtc);
     }
 
     public int CacheMinutes { get; }
@@ -122,8 +126,9 @@ public sealed class ReleaseLookup
 
     /// <summary>
     /// itch.io's version check gives no date, and a version like "a8c30565" can't be compared with a
-    /// program's. So the same version keeps its saved date, and a new one counts as released now, when
-    /// it was first seen. The first check of an app has nothing to compare with and stays without one.
+    /// program's. So a new version is dated now, when it is first seen, and the program's last-write
+    /// time is kept with it: once that changes, the version counts as installed. The same version keeps
+    /// what was saved. The first check of an app has nothing to compare with and stays without a date.
     /// </summary>
     private ReleaseInfo Dated(AppEntry app, ReleaseInfo release, CachedRelease? saved)
     {
@@ -133,8 +138,16 @@ public sealed class ReleaseLookup
             return release;
         }
 
-        bool same = string.Equals(saved.Release.Tag, release.Tag, StringComparison.OrdinalIgnoreCase);
-        return release with { Date = same ? saved.Release.Date : utcNow() };
+        if (string.Equals(saved.Release.Tag, release.Tag, StringComparison.OrdinalIgnoreCase))
+        {
+            return release with { Date = saved.Release.Date, ExeWhenSeen = saved.Release.ExeWhenSeen };
+        }
+
+        // up to v0.5.0 the answer came from the game page, which could name another upload or a file
+        bool fromPage = saved.Release.Notes.StartsWith("Latest upload:", StringComparison.Ordinal);
+        return !fromPage && exeWritten(app) is DateTime written
+            ? release with { Date = utcNow(), ExeWhenSeen = written }
+            : release;
     }
 
     /// <summary>
