@@ -95,13 +95,11 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
-    public void Open_folder_or_says_it_is_missing_unless_quiet()
+    public void Open_folder_or_says_it_is_missing()
     {
         var shell = new FakeShell();
         string exe = dir.File("Gone/g.exe");
         AppRow row = Row($$"""{ "name": "G", "exe": "{{Esc(exe)}}" }""");
-        RowActions.OpenFolder(row, shell, log, quietWhenMissing: true);
-        Assert.Empty(log.Lines);
         RowActions.OpenFolder(row, shell, log);
         Assert.Equal(($"Folder not found: {dir.File("Gone")}", LogColor.Red), log.Lines.Single());
 
@@ -116,8 +114,6 @@ public sealed class SessionTests : IDisposable
         var shell = new FakeShell();
         RowActions.OpenPage(Row("""{ "name": "A", "exe": "a.exe" }""", page: "https://example.org/r"), shell, log);
         Assert.Equal(["https://example.org/r"], shell.Opened);
-        RowActions.OpenPage(Row("""{ "name": "B", "exe": "b.exe" }"""), shell, log, quietWhenMissing: true);
-        Assert.Empty(log.Lines);
         RowActions.OpenPage(Row("""{ "name": "B", "exe": "b.exe" }"""), shell, log);
         Assert.Equal(("No release page is set for B.", LogColor.Yellow), log.Lines.Single());
     }
@@ -387,6 +383,8 @@ public sealed class SessionTests : IDisposable
         }
 
         string xaml = File.ReadAllText(Path.Combine(root, "src", "Wintainium.App", "MainWindow.xaml"));
-        Assert.Contains("Text=\"Double-click to update  -  right-click for more  -  Del to remove  -  F5 to refresh\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Text=\"Double-click to update  -  right-click for more\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Header=\"Remove from list...\" Click=\"MenuRemove_Click\" InputGestureText=\"Del\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ToolTip=\"Look for new releases (F5)\"", xaml, StringComparison.Ordinal);
     }
 }

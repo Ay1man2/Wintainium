@@ -17,6 +17,7 @@ internal sealed class AppWindow : IDisposable
     private readonly Process process;
     private readonly Stopwatch sinceStart = Stopwatch.StartNew();
     private IntPtr main;
+    private System.Windows.Point clicked;
 
     public AppWindow(string exe, string dataFolder)
     {
@@ -45,7 +46,7 @@ internal sealed class AppWindow : IDisposable
 
     public TimeSpan SinceStart => sinceStart.Elapsed;
 
-    /// <summary>The log pane's lines.</summary>
+    /// <summary>The log pane's lines. Only while the log is open.</summary>
     public IReadOnlyList<string> Log => Texts(ById("LogScroll"));
 
     /// <summary>The app names in the list, top to bottom.</summary>
@@ -189,11 +190,41 @@ internal sealed class AppWindow : IDisposable
     public IReadOnlyDictionary<string, AutomationElement> RightClick(string appName)
     {
         Native.RightClick(NameOf(appName));
-        return Wait("the right-click menu", () =>
+        return OpenMenu("Remove from list...");
+    }
+
+    /// <summary>Picks from an app's right-click menu, for items that a dialog or a change in the list follows.</summary>
+    public void PickFromMenu(string appName, string item) => Press(RightClick(appName)[item]);
+
+    /// <summary>Opens the menu of the button at the end of an app's row and returns its items by text.</summary>
+    public IReadOnlyDictionary<string, AutomationElement> RowMenu(string appName)
+    {
+        Press(RowButtonElements().First(b => b.Current.Name == $"More for {appName}"));
+        return OpenMenu("Remove from list...");
+    }
+
+    /// <summary>Opens the toolbar's More menu and returns its items by text.</summary>
+    public IReadOnlyDictionary<string, AutomationElement> MoreMenu()
+    {
+        Click("BtnMore");
+        return OpenMenu("Setup");
+    }
+
+    /// <summary>Waits for a menu until its last item is there: a menu that is still opening can miss items.</summary>
+    private Dictionary<string, AutomationElement> OpenMenu(string last)
+    {
+        Dictionary<string, AutomationElement> items = [];
+        WaitFor($"the menu with \"{last}\"", () =>
         {
-            var items = OtherWindows(titled: false).SelectMany(w => All(w, ControlType.MenuItem)).ToDictionary(i => i.Current.Name);
-            return items.Count > 0 ? items : null;
-        });
+            items = [];
+            foreach (AutomationElement i in OtherWindows(titled: false).SelectMany(w => All(w, ControlType.MenuItem)))
+            {
+                items[i.Current.Name] = i;
+            }
+
+            return items.ContainsKey(last);
+        }, () => $"the open menus have [{string.Join(", ", items.Keys)}], the last click on an app was at {clicked}");
+        return items;
     }
 
     public void WaitForNoMenu() => WaitFor("the menu to close", () => !OtherWindows(titled: false).Any(w => All(w, ControlType.MenuItem).Any()));
@@ -294,8 +325,32 @@ internal sealed class AppWindow : IDisposable
     private AutomationElement Row(string appName) =>
         Rows().FirstOrDefault(r => NameIn(r) == appName) ?? throw new StepFailedException($"{appName} is not in the list");
 
-    /// <summary>The middle of the app's name on screen.</summary>
-    private System.Windows.Point NameOf(string appName) => Middle(All(Row(appName), ControlType.Text).First());
+    /// <summary>
+    /// A point on the app's name, scrolled into view and at rest. It is measured from the row: after the filter
+    /// hid a row and showed it again, UI Automation can hand out the texts of the row's old cells, which have
+    /// no place on screen, and a click there lands in the corner of the window instead.
+    /// </summary>
+    private System.Windows.Point NameOf(string appName)
+    {
+        System.Windows.Rect at = System.Windows.Rect.Empty;
+        WaitFor($"{appName} to be on screen", () =>
+        {
+            AutomationElement row = Row(appName);
+            if (row.TryGetCurrentPattern(ScrollItemPattern.Pattern, out object scroll))
+            {
+                ((ScrollItemPattern)scroll).ScrollIntoView();
+            }
+
+            System.Windows.Rect before = at;
+            at = row.Current.BoundingRectangle;
+            return at == before && !at.IsEmpty && ById("Grid").Current.BoundingRectangle.Contains(OnName(at));
+        }, () => $"the list is at [{ById("Grid").Current.BoundingRectangle}] and its rows are at {string.Join(" ", Rows().Select(r => $"[{r.Current.BoundingRectangle}]"))}");
+        clicked = OnName(at);
+        return clicked;
+
+        // the name is the first thing in the row
+        static System.Windows.Point OnName(System.Windows.Rect row) => new(row.X + 40, row.Y + (row.Height / 2));
+    }
 
     private static System.Windows.Point Middle(AutomationElement e)
     {

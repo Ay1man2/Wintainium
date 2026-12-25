@@ -16,7 +16,7 @@
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Margin" Value="0,0,0,12"/>
     </Style>
-    <Style TargetType="TextBox" x:Key="Field">
+    <Style TargetType="TextBox" x:Key="Field" BasedOn="{StaticResource {x:Type TextBox}}">
       <Setter Property="Background" Value="#313244"/>
       <Setter Property="Foreground" Value="#CDD6F4"/>
       <Setter Property="BorderBrush" Value="#45475A"/>
@@ -63,7 +63,7 @@
           <Run Text="Welcome to "/><InlineUIContainer BaselineAlignment="Baseline"><TextBlock Style="{StaticResource NameText}" Text="Wintainium"/></InlineUIContainer>
         </TextBlock>
         <TextBlock Style="{StaticResource Body}" Text="Wintainium keeps the apps you install by hand (emulators, PC ports, mods and tools) up to date, straight from their release pages on GitHub, GitLab, Codeberg and itch.io."/>
-        <TextBlock Style="{StaticResource Body}" Text="This takes about a minute. You can change everything later with the Setup button."/>
+        <TextBlock Style="{StaticResource Body}" Text="This takes about a minute. You can change everything later with More > Setup."/>
         <Border Background="#2A2A3C" CornerRadius="8" Padding="14,10" Margin="0,6,0,0">
           <StackPanel>
             <TextBlock Text="Before you use it" FontWeight="SemiBold" Foreground="#F9E2AF" Margin="0,0,0,6"/>
@@ -121,7 +121,7 @@
         <TextBlock Style="{StaticResource Body}" Text="Already have emulators or tools installed? Wintainium can look for the ones it recognizes, and for programs you downloaded from GitHub, GitLab, Codeberg or itch.io, so you don't have to add them one by one."/>
         <TextBlock Style="{StaticResource Body}" Text="It only reads your files and shows you a list to choose from. Nothing is added until you say so."/>
         <Button x:Name="ScanNow" Style="{StaticResource Primary}" Content="Scan this PC" HorizontalAlignment="Left" Margin="0,6,0,12" Click="ScanNow_Click"/>
-        <TextBlock x:Name="ScanResultText" Style="{StaticResource Body}" Text="You can also skip this and scan later with the Scan button."/>
+        <TextBlock x:Name="ScanResultText" Style="{StaticResource Body}" Text="You can also skip this and scan later with More > Scan."/>
       </StackPanel>
 
       <!-- 5: shortcuts -->
@@ -131,7 +131,7 @@
         <CheckBox x:Name="SCStart" Style="{StaticResource BoxTick}" Content="Start menu shortcut" IsChecked="True" Margin="-2,0,-2,10"/>
         <TextBlock Style="{StaticResource Body}" Text="To pin Wintainium to the taskbar, right-click its taskbar button while it's open (or its Start menu entry) and choose Pin to taskbar." Margin="0,0,0,10"/>
         <TextBlock Style="{StaticResource H}" Text="You're set" Margin="0,8,0,8"/>
-        <TextBlock Style="{StaticResource Body}" Text="Add more apps any time with Add app (paste a GitHub, GitLab, Codeberg or itch.io link) or Scan. Double-click a row to update it, right-click for more."/>
+        <TextBlock Style="{StaticResource Body}" Text="Add more apps any time with Add app (paste a GitHub, GitLab, Codeberg or itch.io link), Get apps or More > Scan. Double-click a row to update it, right-click for more."/>
       </StackPanel>
     </Grid>
 

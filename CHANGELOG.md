@@ -13,6 +13,12 @@
 - Setup has a **Font** choice on its first step: Montserrat (the default) or Segoe UI, the font of earlier versions. A click changes the whole app right away, without a restart. It is saved as `font` in `wintainium-settings.json`.
 
 ### Changed
+- The main window is cleaner. The toolbar has **Update all**, **Add app**, **Get apps** and **Refresh**; **Scan**, **Re-check all** and **Setup** are under **More**. What concerns one app (Update, What's new, Launch, Open release page, Open folder) is in its right-click menu, which a new **...** button at the end of each row opens as well.
+- **Change exe path...** and **Switch to zip install...** are gone from the right-click menu: **Edit...** does both, with the same checks.
+- The log is folded away. **Log** at the bottom left opens it, it opens by itself when something goes wrong, and while it is folded its newest line shows next to it.
+- Right-click menus, tooltips and scroll bars are dark like the rest of the window, also the Cut / Copy / Paste menu of text boxes. The menu shows the keys that do the same. "Only show updates" has the app's own tick, and the grey hint next to it no longer runs over it in a small window.
+- **Open release page** and **Open folder** in the right-click menu say so when there is no page or folder, instead of doing nothing.
+- The buttons in the toolbar show which one the keyboard is on.
 - A zip update checks again that the app isn't running right before its files are backed up and replaced, so an app started during the download is left alone. If replacing files fails part-way, the app folder is put back as it was.
 - **Add app** is one window instead of up to seven questions. Paste or drop a link (a link you copied is offered as a button), and it shows the name, latest version, file and install folder it will use. **Install** takes them as they are. **Edit** opens every answer as a field, all optional: name, pre-releases, install now or already installed, folders and programs with Browse, which file, asking for the main program, mod or data pack. Progress shows in the window, and Cancel stops the install and removes what it had put in place; if something goes wrong, your answers stay so you can try again.
 - Add app understands links copied from the address bar with something after the project name, such as `?tab=readme-ov-file` or `#readme`. They used to end in "no release".

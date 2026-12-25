@@ -65,7 +65,7 @@ public static partial class RowActions
     }
 
     /// <summary>R-02: the app's folder in Explorer.</summary>
-    public static void OpenFolder(AppRow row, IShell shell, ILog log, bool quietWhenMissing = false)
+    public static void OpenFolder(AppRow row, IShell shell, ILog log)
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(shell);
@@ -75,14 +75,14 @@ public static partial class RowActions
         {
             shell.OpenFolder(dir);
         }
-        else if (!quietWhenMissing)
+        else
         {
             log.Write($"Folder not found: {dir}", LogColor.Red);
         }
     }
 
     /// <summary>R-03: the release page, or a note that there is none.</summary>
-    public static void OpenPage(AppRow row, IShell shell, ILog log, bool quietWhenMissing = false)
+    public static void OpenPage(AppRow row, IShell shell, ILog log)
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(log);
@@ -90,7 +90,7 @@ public static partial class RowActions
         {
             WebPage.Open(row.Page, shell, log);
         }
-        else if (!quietWhenMissing)
+        else
         {
             log.Write($"No release page is set for {row.App}.", LogColor.Yellow);
         }

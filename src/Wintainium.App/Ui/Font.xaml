@@ -17,11 +17,4 @@
     <Setter Property="Foreground" Value="{StaticResource NameGold}"/>
     <Setter Property="Effect" Value="{StaticResource NameGlow}"/>
   </Style>
-  <!-- menus and tooltips don't take the font from their window -->
-  <Style TargetType="ContextMenu">
-    <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
-  </Style>
-  <Style TargetType="ToolTip">
-    <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
-  </Style>
 </ResourceDictionary>
