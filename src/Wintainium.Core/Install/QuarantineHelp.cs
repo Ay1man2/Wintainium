@@ -58,15 +58,17 @@ public static partial class QuarantineHelp
         log.Write("  Do not use \"Allow on device\": it allows the threat ID, which for a generic detection", LogColor.Yellow);
         log.Write("  also covers unrelated files. Avoid folder exclusions for the same reason.", LogColor.Yellow);
         PublishedHash? p = await Checksums.FindAsync(assets, name, downloader, digest, cancel).ConfigureAwait(false);
-        if (p is { FromGitHub: true } && currentDigest is not null)
+        if (p is { FromSite: true } && currentDigest is not null)
         {
             p = p with { Hash = Checksums.ParseDigest(await currentDigest(cancel).ConfigureAwait(false)) };
         }
 
         if (p?.Hash is not null)
         {
-            log.Write($"  Published SHA-256 ({p.From}): {p.Hash}");
-            if (ctx.Prompts.Confirm("Look this hash up on VirusTotal (no upload needed)?"))
+            // VirusTotal doesn't look files up by SHA-512
+            bool sha512 = p.Hash.Length == 128;
+            log.Write($"  Published {(sha512 ? "SHA-512" : "SHA-256")} ({p.From}): {p.Hash}");
+            if (!sha512 && ctx.Prompts.Confirm("Look this hash up on VirusTotal (no upload needed)?"))
             {
                 WebPage.Open(VirusTotalBase + p.Hash, ctx.Shell, log);
             }

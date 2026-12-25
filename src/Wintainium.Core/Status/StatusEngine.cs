@@ -17,6 +17,7 @@ public static class StatusEngine
         ["installer"] = "installer",
         ["zip"] = "zip install",
         ["download"] = "download",
+        ["file"] = "replace file",
         ["page"] = "release page",
     };
 

@@ -1,4 +1,5 @@
 using Wintainium.Core.Data;
+using Wintainium.Core.Install;
 using Wintainium.Core.Releases;
 
 namespace Wintainium.Core.Status;
@@ -38,10 +39,10 @@ public sealed class AppRows
         if (display is null)
         {
             IReadOnlyDictionary<AppEntry, LookupResult> results = await lookup.LookupAllAsync(apps, force, progress, cancel: cancel).ConfigureAwait(false);
-            return StatusEngine.Order(apps.Select(a => Row(a, results.GetValueOrDefault(a), probe.Probe(a.ExpandedExe), settings)));
+            return StatusEngine.Order(apps.Select(a => Row(a, results.GetValueOrDefault(a), probe.Probe(ModFile.OnDisk(a)), settings)));
         }
 
-        Dictionary<AppEntry, ExeInfo> exes = apps.ToDictionary(a => a, a => probe.Probe(a.ExpandedExe));
+        Dictionary<AppEntry, ExeInfo> exes = apps.ToDictionary(a => a, a => probe.Probe(ModFile.OnDisk(a)));
         Dictionary<AppEntry, AppRow> shown = apps.ToDictionary(a => a, a => SavedRow(a, force, exes[a], settings));
         IReadOnlyList<AppRow> order = KeepOrder(StatusEngine.Order(shown.Values), before ?? []);
         display.Show(order);

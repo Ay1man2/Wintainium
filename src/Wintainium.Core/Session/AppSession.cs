@@ -165,12 +165,16 @@ public sealed class AppSession : IDisposable
     public AddApp AddApp(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null)
     {
         InstallContext ctx = InstallContext(prompts, shell, threats, log: log);
-        return new AddApp(ctx, new Updater(ctx, List, LatestReleaseAsync), List, InstallRoot, LatestReleaseAsync);
+        return new AddApp(ctx, new Updater(ctx, List, LatestReleaseAsync), List, InstallRoot, LatestReleaseAsync,
+            ModrinthAsync, () => PrismInstances.Find(List.Entries));
     }
 
     /// <summary>Get apps: the known apps, installed the same way as with <see cref="AddApp"/>.</summary>
     public GetApps GetApps(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null) =>
         new(Catalog.LoadBuiltIn(), l => AddApp(prompts, shell, threats, l), log ?? Log, File.Exists(InstallContext(prompts, shell).SevenZip));
+
+    /// <summary>A Modrinth project with every version. The GitHub token has no part in it.</summary>
+    internal Task<ModrinthProject> ModrinthAsync(string api, CancellationToken cancel) => new ReleaseSources(Http).GetModrinthAsync(api, cancel);
 
     /// <summary>Looks one app up with the saved token, without the cache.</summary>
     internal async Task<ReleaseInfo?> LatestReleaseAsync(AppEntry entry, CancellationToken cancel)

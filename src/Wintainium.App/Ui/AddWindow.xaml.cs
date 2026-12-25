@@ -198,7 +198,8 @@ public partial class AddWindow : BoxWindow
             Say(
                 LinkBox.Text.Trim().Length == 0
                     ? "Paste a link first."
-                    : "That doesn't look like a link Wintainium can follow. Open the app's page on GitHub, GitLab, Codeberg or itch.io and copy its address.",
+                    : AddApp.WhyNotFollowed(LinkBox.Text)
+                        ?? "That doesn't look like a link Wintainium can follow. Open the app's page on GitHub, GitLab, Codeberg, itch.io or Modrinth and copy its address.",
                 Palette.Amber);
             LinkBox.Focus();
             return;
@@ -280,22 +281,40 @@ public partial class AddWindow : BoxWindow
             SummaryPanel.Visibility = When(!edit);
             EditPanel.Visibility = When(edit);
             ReleaseInfo? r = p.Release.Latest;
+            ModPlan? mod = p.Mod;
             string date = r?.Date is DateTime d ? $"  (released {d.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)})" : "";
             string version = r is null ? "" : r.Tag + date;
 
             SName.Text = p.AppName;
-            InstallSummary.Visibility = When(r is not null);
+            InstallSummary.Visibility = When(r is not null || mod is not null);
+            SVersionHead.Visibility = SVersion.Visibility = SFileHead.Visibility = When(r is not null);
+            string made = mod is null ? "" : Modrinth.MadeFor(mod.GameVersion, mod.Loader);
+            SMade.Text = made;
+            MadePanel.Visibility = When(mod is not null);
+            // while an instance still has to be picked, the version shown would only be a guess
+            SMadeHead.Visibility = SMadePanel.Visibility = When(mod is not null && (r is not null || mod.Fitting.Count == 0));
+            SPickLoader.Visibility = When(mod is { NeedsLoader: true, Loader.Length: 0, Loaders.Count: > 0, Fitting.Count: 0 });
+            EGame.Content = mod is null ? "" : $"Minecraft {mod.GameVersion}...";
+            ELoader.Content = mod is null ? "" : mod.Loader.Length > 0 ? $"{Modrinth.LoaderName(mod.Loader)}..." : "Choose mod loader...";
+            ELoader.Visibility = When(mod is { NeedsLoader: true, Loaders.Count: > 0 });
+            SPickPlace.Visibility = EPickPlace.Visibility = When(mod is not null);
+            SPickPlace.Content = EPickPlace.Content = mod?.Instances.Count > 0 ? "Choose Prism instance..." : "Choose folder...";
+            EPickPlace.Visibility = When(mod?.Instances.Count > 0); // Browse is there already
+            AskMain.Visibility = PackCheck.Visibility = When(mod is null);
+            EPickFile.Visibility = When(mod is null);
+            BrowseExe.Content = mod is null ? "Pick program..." : "Pick file...";
             SVersion.Text = version;
             SFile.Text = p.File?.Name ?? "";
             SFile.Visibility = When(p.File is not null);
             SPickFile.Visibility = When(p.File is null && p.Release.Files.Count > 0);
-            SFolder.Text = p.Folder;
+            SFolder.Text = Place(p);
+            SFolder.Visibility = When(SFolder.Text.Length > 0);
 
             EVersion.Text = r is null ? "" : $"Latest version: {version}";
             EVersion.Visibility = When(r is not null);
             NameBox.Text = p.Name.Length > 0 ? p.Name : p.Source.ShortName;
             PreCheck.IsChecked = p.Prerelease;
-            PreCheck.Visibility = When(p.Source.Source == "github");
+            PreCheck.Visibility = When(p.Source.Source == "github" || mod is not null);
             HavePanel.Visibility = When(!p.InstalledOnly);
             InstallNow.IsChecked = !p.AlreadyInstalled;
             HaveIt.IsChecked = p.AlreadyInstalled;
@@ -306,9 +325,9 @@ public partial class AddWindow : BoxWindow
             EPickFile.IsEnabled = p.Release.Files.Count > 1;
             AskMain.IsChecked = p.AskMainProgram;
             PackCheck.IsChecked = p.PackWithoutProgram;
-            HaveHead.Text = p.InstalledOnly ? "The game's .exe on this PC" : "The app's .exe, or a mod's folder";
+            HaveHead.Text = p.InstalledOnly ? "The game's .exe on this PC" : mod is not null ? "The file in your game's folder" : "The app's .exe, or a mod's folder";
             HaveBox.Text = p.InstalledPath;
-            BrowseMod.Visibility = When(!p.InstalledOnly);
+            BrowseMod.Visibility = When(!p.InstalledOnly && mod is null);
             IsLatest.IsChecked = p.FolderIsLatest;
             IsLatest.Content = r is null ? "" : $"This folder has the latest release ({r.Tag})";
             IsLatest.Visibility = Visibility.Collapsed;
@@ -345,6 +364,7 @@ public partial class AddWindow : BoxWindow
         {
             missing,
             listed is null ? null : $"{listed} is already in your list. This adds another entry.",
+            missing is null && !p.AlreadyInstalled && p.Mod?.Needs(p.Prerelease) is { Length: > 0 } needs ? $"Works only together with: {needs}. Add it the same way if you don't have it yet." : null,
             missing is null && inUse ? "The install folder already has files in it. You will be asked before anything is replaced." : null,
         }.Where(t => t is not null)), Palette.Amber);
     }
@@ -409,6 +429,12 @@ public partial class AddWindow : BoxWindow
 
         steps.Clear();
         bool pre = PreCheck.IsChecked == true;
+        if (p.Mod is not null)
+        {
+            ModChanged(p, pre);
+            return;
+        }
+
         AddRelease? found = null;
         if (await LookingUpAsync(async c => found = await add.LookUpAsync(p.Source, pre, c)) && plan == p)
         {
@@ -416,6 +442,81 @@ public partial class AddWindow : BoxWindow
             ShowPlan(edit: true);
             await CheckAsync();
         }
+    }
+
+    // ---- a Modrinth file: what it is for and where it goes ----
+
+    /// <summary>"mods of My Instance" says more than its long path.</summary>
+    private static string Place(AddPlan p) =>
+        p.Mod is { Instance: PrismInstance i } mod && p.Folder == mod.Folder ? $"{Path.GetFileName(mod.Folder)} folder of {i.Name} (Prism Launcher)" : p.Folder;
+
+    private async void ModChanged(AddPlan p, bool prerelease)
+    {
+        p.ModChanged(prerelease);
+        steps.Clear();
+        ShowPlan(edit: EditPanel.Visibility == Visibility.Visible);
+        await CheckAsync();
+    }
+
+    private void PickGame_Click(object sender, RoutedEventArgs e)
+    {
+        if (plan is { Mod: ModPlan mod } p
+            && ChoiceDialog.Ask(this, "", "Which Minecraft version?", mod.Project.GameVersions, IndexOf(mod.Project.GameVersions, mod.GameVersion)) is int pick)
+        {
+            mod.SetGameVersion(mod.Project.GameVersions[pick]);
+            ModChanged(p, p.Prerelease);
+        }
+    }
+
+    private void PickLoader_Click(object sender, RoutedEventArgs e)
+    {
+        if (plan is { Mod: ModPlan mod } p
+            && ChoiceDialog.Ask(this, "", "Which mod loader does your game use?", [.. mod.Loaders.Select(Modrinth.LoaderName)], IndexOf(mod.Loaders, mod.Loader)) is int pick)
+        {
+            mod.SetLoader(mod.Loaders[pick]);
+            ModChanged(p, p.Prerelease);
+        }
+    }
+
+    /// <summary>A Prism instance answers the version, the loader and the folder at once.</summary>
+    private void PickPlace_Click(object sender, RoutedEventArgs e)
+    {
+        if (plan is not { Mod: ModPlan mod } p)
+        {
+            return;
+        }
+
+        if (mod.Instances.Count == 0)
+        {
+            BrowseFolder_Click(sender, e);
+            return;
+        }
+
+        IReadOnlyList<PrismInstance> fit = mod.Fitting;
+        int others = mod.Instances.Count - fit.Count;
+        string about = others == 0 ? "" : $"{others} more can't use it: {mod.Project.Title} has no version for their Minecraft version and mod loader.";
+        string[] items = [.. fit.Select(i => $"{i.Name}  ({Modrinth.MadeFor(i.GameVersion, i.Loader)})"), "Another folder..."];
+        int now = mod.Instance is PrismInstance used ? IndexOf(fit, used) ?? -1 : -1;
+        if (ChoiceDialog.Ask(this, about, "Which Prism instance is it for?", items, now < 0 ? null : now) is not int pick)
+        {
+            return;
+        }
+
+        if (pick == fit.Count)
+        {
+            BrowseFolder_Click(sender, e);
+            return;
+        }
+
+        mod.Use(fit[pick]);
+        p.InstallDir = "";
+        ModChanged(p, p.Prerelease);
+    }
+
+    private static int? IndexOf<T>(IReadOnlyList<T> list, T item)
+    {
+        int i = list.ToList().IndexOf(item);
+        return i < 0 ? null : i;
     }
 
     private void PickFile_Click(object sender, RoutedEventArgs e)
@@ -440,8 +541,16 @@ public partial class AddWindow : BoxWindow
 
     private void BrowseFolder_Click(object sender, RoutedEventArgs e)
     {
-        if (plan is AddPlan p && PickFolder("Folder to install into", p.Folder) is string dir)
+        if (plan is AddPlan p && PickFolder("Folder to install into", p.Folder.Length > 0 ? p.Folder : p.Mod?.Instances.Count > 0 ? p.Mod.Instances[0].GameFolder : "") is string dir)
         {
+            if (p.Mod is ModPlan mod)
+            {
+                mod.UseFolder(dir);
+                p.InstallDir = dir;
+                ModChanged(p, p.Prerelease);
+                return;
+            }
+
             FolderBox.Text = dir;
         }
     }
@@ -456,7 +565,14 @@ public partial class AddWindow : BoxWindow
 
     private void BrowseExe_Click(object sender, RoutedEventArgs e)
     {
-        var pick = new OpenFileDialog { Title = "Pick the program", Filter = "Programs (*.exe)|*.exe|All files|*.*", DereferenceLinks = true, CheckFileExists = true };
+        bool mod = plan?.Mod is not null;
+        var pick = new OpenFileDialog
+        {
+            Title = mod ? "Pick the file" : "Pick the program",
+            Filter = mod ? "Mods and packs|*.jar;*.zip;*.jar.disabled;*.zip.disabled|All files|*.*" : "Programs (*.exe)|*.exe|All files|*.*",
+            DereferenceLinks = true,
+            CheckFileExists = true,
+        };
         if (StartFolder(HaveBox.Text) is string start)
         {
             pick.InitialDirectory = start;

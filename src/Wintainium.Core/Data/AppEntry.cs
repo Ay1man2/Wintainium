@@ -28,7 +28,7 @@ public sealed class AppEntry
     /// <summary>The program (or, for mods, a file) whose version/date tells what is installed. May hold %VARS%.</summary>
     public string Exe { get => Get("exe"); set => Set("exe", value); }
 
-    /// <summary>github, gitlab, gitea, itch, dolphin or manual.</summary>
+    /// <summary>github, gitlab, gitea, itch, modrinth, dolphin or manual.</summary>
     public string Source { get => Get("source"); set => Set("source", value); }
 
     public string Repo { get => Get("repo"); set => Set("repo", value); }
@@ -40,6 +40,12 @@ public sealed class AppEntry
     public string Api { get => Get("api"); set => Set("api", value); }
 
     public string Url { get => Get("url"); set => Set("url", value); }
+
+    /// <summary>For Modrinth: the Minecraft version updates must be made for.</summary>
+    public string GameVersion { get => Get("gameVersion"); set => Set("gameVersion", value); }
+
+    /// <summary>For Modrinth: the mod loader updates must be made for, such as "fabric"; "" for any.</summary>
+    public string Loader { get => Get("loader"); set => Set("loader", value); }
 
     /// <summary>Regex the release file name must match.</summary>
     public string Asset { get => Get("asset"); set => Set("asset", value); }
