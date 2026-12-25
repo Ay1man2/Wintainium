@@ -145,7 +145,7 @@ public sealed class AppSession : IDisposable
     public void WriteLookupNotes() => LookupNotes.Write(Rows, Log, Token.Expires, DateTime.Now);
 
     /// <summary>What updates need: the HTTP client, log, dialogs and Windows, with this session's folders.</summary>
-    public InstallContext InstallContext(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null, ILog? log = null) => new()
+    public InstallContext InstallContext(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null, ILog? log = null, IInstalledPrograms? installed = null) => new()
     {
         Http = Http,
         Log = log ?? Log,
@@ -153,6 +153,7 @@ public sealed class AppSession : IDisposable
         Shell = shell,
         Threats = threats,
         Progress = progress,
+        Installed = installed,
         DownloadDir = DownloadDir,
         EmuDeckExe = EmuDeckExe,
     };
@@ -162,9 +163,10 @@ public sealed class AppSession : IDisposable
 
     /// <summary>Add app with this session's folders, looking releases up with the saved token.</summary>
     /// <param name="log">Where its messages go; this session's log when null.</param>
-    public AddApp AddApp(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null)
+    /// <param name="installed">What is installed on this PC, to find what a setup installed.</param>
+    public AddApp AddApp(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null, IInstalledPrograms? installed = null)
     {
-        InstallContext ctx = InstallContext(prompts, shell, threats, log: log);
+        InstallContext ctx = InstallContext(prompts, shell, threats, log: log, installed: installed);
         return new AddApp(ctx, new Updater(ctx, List, LatestReleaseAsync), List, InstallRoot, LatestReleaseAsync);
     }
 

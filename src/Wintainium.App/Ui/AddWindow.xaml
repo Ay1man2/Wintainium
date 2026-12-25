@@ -103,7 +103,7 @@
                   <TextBlock x:Name="SFile" Style="{StaticResource Value}"/>
                   <Button x:Name="SPickFile" Style="{StaticResource BoxButton}" HorizontalAlignment="Left" Margin="0,0,0,8" Content="Choose a file..." Click="PickFile_Click"/>
                 </StackPanel>
-                <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Installs into"/>
+                <TextBlock x:Name="SFolderHead" Grid.Row="2" Style="{StaticResource Label}"/>
                 <TextBlock x:Name="SFolder" Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}"/>
               </Grid>
             </StackPanel>
@@ -120,16 +120,20 @@
               <RadioButton x:Name="HaveIt" Style="{StaticResource BoxOption}" Margin="4,0,0,0" Content="I already have it" Checked="Have_Checked"/>
             </UniformGrid>
             <StackPanel x:Name="InstallFields">
-              <TextBlock Style="{StaticResource Head}" Text="Install folder"/>
-              <DockPanel Margin="0,0,0,12">
-                <Button x:Name="BrowseFolder" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Browse..." Click="BrowseFolder_Click"/>
-                <TextBox x:Name="FolderBox" Style="{StaticResource Field}" TextChanged="FolderBox_TextChanged" AutomationProperties.Name="Install folder"/>
-              </DockPanel>
+              <StackPanel x:Name="FolderFields">
+                <TextBlock Style="{StaticResource Head}" Text="Install folder"/>
+                <DockPanel Margin="0,0,0,12">
+                  <Button x:Name="BrowseFolder" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Browse..." Click="BrowseFolder_Click"/>
+                  <TextBox x:Name="FolderBox" Style="{StaticResource Field}" TextChanged="FolderBox_TextChanged" AutomationProperties.Name="Install folder"/>
+                </DockPanel>
+              </StackPanel>
               <TextBlock Style="{StaticResource Head}" Text="File to download"/>
               <DockPanel Margin="0,0,0,12">
                 <Button x:Name="EPickFile" DockPanel.Dock="Right" Style="{StaticResource BoxButton}" Content="Choose..." Click="PickFile_Click"/>
                 <TextBlock x:Name="EFile" VerticalAlignment="Center" TextWrapping="Wrap"/>
               </DockPanel>
+              <CheckBox x:Name="SetupCheck" Style="{StaticResource Tick}" Content="This file is a setup: run it, then pick the app it installed" Checked="Setup_Changed" Unchecked="Setup_Changed"
+                        ToolTip="Deselect it when the file is the app itself"/>
               <CheckBox x:Name="AskMain" Style="{StaticResource Tick}" Content="Let me pick the main program after unpacking" Checked="Answer_Changed" Unchecked="Answer_Changed"
                         ToolTip="Otherwise you are only asked when it isn't clear"/>
               <CheckBox x:Name="PackCheck" Style="{StaticResource Tick}" Margin="-2,0" Content="If it has no program, track it as a mod or data pack" Checked="Answer_Changed" Unchecked="Answer_Changed"/>

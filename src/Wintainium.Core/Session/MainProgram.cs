@@ -23,7 +23,7 @@ public static partial class MainProgram
             }
         }
 
-        string[] apps = [.. programs.Where(p => !Helper().IsMatch(Stem(p)))];
+        string[] apps = [.. programs.Where(p => !IsHelper(Stem(p)))];
         if (apps.Length == 1)
         {
             return apps[0];
@@ -52,7 +52,10 @@ public static partial class MainProgram
 
     private static string Stem(string path) => Path.GetFileNameWithoutExtension(path);
 
-    private static string Plain(string name) => new([.. (name ?? "").ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+    internal static bool IsHelper(string stem) => Helper().IsMatch(stem);
+
+    /// <summary>A name's letters and digits only, in lower case, so "Prism Launcher" and "prismlauncher" are the same.</summary>
+    internal static string Plain(string name) => new([.. (name ?? "").ToLowerInvariant().Where(char.IsLetterOrDigit)]);
 
     [GeneratedRegex(@"unins|setup|install|crash|report|updat|helper|redist|dxweb|config|settings", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Helper();

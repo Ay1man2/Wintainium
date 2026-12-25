@@ -1,0 +1,24 @@
+namespace Wintainium.Core.Install;
+
+/// <summary>One thing Windows knows is installed: an entry of Settings > Apps, or a Start menu or Desktop shortcut.</summary>
+/// <param name="Key">Where it was read from, so the same entry is found again after a setup.</param>
+/// <param name="Program">The program it opens or takes its icon from; "" when it doesn't say.</param>
+/// <param name="Folder">The folder it says it is installed in; "" when it doesn't say.</param>
+/// <param name="Stamp">Changes when a setup writes the entry again.</param>
+public sealed record InstalledProgram(string Key, string Name, string Program, string Folder, string Stamp);
+
+/// <summary>Reads what is installed on this PC. Nothing is changed.</summary>
+public interface IInstalledPrograms
+{
+    IReadOnlyList<InstalledProgram> List();
+}
+
+/// <summary>The programs a setup may have installed, best first.</summary>
+/// <param name="Likely">The index of the one that is clearly the app, or null.</param>
+public sealed record FoundPrograms(IReadOnlyList<string> Programs, int? Likely);
+
+/// <summary>What the box needs that waits for a setup and then asks which program it installed (X-35).</summary>
+/// <param name="Ended">Completes when the setup closed. It may never do so, or too early when the setup goes on in another process.</param>
+/// <param name="Find">Looks for the installed program; slow enough to run off the window's thread.</param>
+/// <param name="Check">Why a program can't be the app, or null when it can.</param>
+public sealed record InstalledQuestion(string App, Task Ended, Func<FoundPrograms> Find, Func<string, string?> Check);

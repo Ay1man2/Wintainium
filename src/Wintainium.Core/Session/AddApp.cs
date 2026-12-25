@@ -351,7 +351,7 @@ public sealed partial class AddApp
         ReleaseAsset chosen = plan.File!;
         log.Write($"  Latest release: {latest.Tag}", LogColor.Cyan);
         string dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppEntry.Expand(plan.Folder)));
-        if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any()
+        if (!plan.IsSetup && Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any()
             && !ask.Confirm($"{dir} already has files in it. Install into it anyway?"))
         {
             log.Write("  Cancelled.");
@@ -404,6 +404,34 @@ public sealed partial class AddApp
         if (file is null)
         {
             return false;
+        }
+
+        if (cancel.IsCancellationRequested)
+        {
+            Downloader.TryDelete(file);
+            cancel.ThrowIfCancellationRequested();
+        }
+
+        bool setup = plan.IsSetup;
+        if (!setup && plan.CanBeEither && plan.RunSetup is null && SetupFiles.ByName(chosen.Name) is null && SetupFiles.HasMarker(file))
+        {
+            int? what = ask.Choose(
+                $"{chosen.Name} looks like a setup program. What is it?",
+                ["A setup: run it, then pick the app it installed", "The app itself: keep it in the install folder"],
+                enterPicks: 0);
+            if (what is null)
+            {
+                Downloader.TryDelete(file);
+                log.Write("  Cancelled.");
+                return false;
+            }
+
+            setup = what == 0;
+        }
+
+        if (setup)
+        {
+            return RunSetup(def, plan, file);
         }
 
         // only files this add creates are taken away again; files already in the folder stay
@@ -523,6 +551,43 @@ public sealed partial class AddApp
             log.Write($"  Tracking it by release: {latest.Tag} is installed. Wintainium flags the next one.", LogColor.Cyan);
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// X-35: runs a setup file, waits for it, and asks which program it installed. The setup file is
+    /// never tracked itself. Once it was started nothing is taken away again: the setup did the installing.
+    /// </summary>
+    private bool RunSetup(AppEntry def, AddPlan plan, string file)
+    {
+        ILog log = ctx.Log;
+        IReadOnlyList<InstalledProgram> before = ctx.Installed?.List() ?? [];
+        log.Write($"  Starting {Path.GetFileName(file)}. Finish its setup.", LogColor.Cyan);
+        Task? ended = ctx.Shell.TryStartSetup(file, Path.GetDirectoryName(file) ?? "", log);
+        if (ended is null)
+        {
+            Downloader.TryDelete(file);
+            return false;
+        }
+
+        string? Check(string path) =>
+            EntryEdits.CheckExe(path)
+            ?? (Path.GetFileName(path.Trim().Trim('"')).Equals(Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+                ? "That is the setup file. Pick the app it installed." : null);
+
+        FoundPrograms Find() => InstalledFinder.Find(before, ctx.Installed?.List() ?? [], [plan.AppName, plan.Source.ShortName], EntryEdits.BroadFolders());
+
+        string? exe = ctx.Prompts.PickInstalled(new InstalledQuestion(plan.AppName, ended, Find, Check));
+        if (exe is null || Check(exe) is not null)
+        {
+            log.Write($"  Not adding {def.Name}. If its setup finished, add it again: choose Edit, then I already have it.", LogColor.Yellow);
+            return false;
+        }
+
+        def.Exe = Path.GetFullPath(exe.Trim().Trim('"'));
+        def.Asset = plan.Asset.Length > 0 ? plan.Asset : AssetPattern(Path.GetFileName(file), plan.Release.Latest!.Tag);
+        def.Update = ["installer", "page"];
+        log.Write($"  Main program: {def.Exe}");
         return true;
     }
 
