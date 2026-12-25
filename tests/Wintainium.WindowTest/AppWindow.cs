@@ -17,6 +17,7 @@ internal sealed class AppWindow : IDisposable
     private readonly Process process;
     private readonly Stopwatch sinceStart = Stopwatch.StartNew();
     private IntPtr main;
+    private System.Windows.Point clicked;
 
     public AppWindow(string exe, string dataFolder)
     {
@@ -189,7 +190,7 @@ internal sealed class AppWindow : IDisposable
     public IReadOnlyDictionary<string, AutomationElement> RightClick(string appName)
     {
         Native.RightClick(NameOf(appName));
-        return OpenMenu();
+        return OpenMenu("Remove from list...");
     }
 
     /// <summary>Picks from an app's right-click menu, for items that a dialog or a change in the list follows.</summary>
@@ -199,21 +200,32 @@ internal sealed class AppWindow : IDisposable
     public IReadOnlyDictionary<string, AutomationElement> RowMenu(string appName)
     {
         Press(RowButtonElements().First(b => b.Current.Name == $"More for {appName}"));
-        return OpenMenu();
+        return OpenMenu("Remove from list...");
     }
 
     /// <summary>Opens the toolbar's More menu and returns its items by text.</summary>
     public IReadOnlyDictionary<string, AutomationElement> MoreMenu()
     {
         Click("BtnMore");
-        return OpenMenu();
+        return OpenMenu("Setup");
     }
 
-    private Dictionary<string, AutomationElement> OpenMenu() => Wait("the menu", () =>
+    /// <summary>Waits for a menu until its last item is there: a menu that is still opening can miss items.</summary>
+    private Dictionary<string, AutomationElement> OpenMenu(string last)
     {
-        var items = OtherWindows(titled: false).SelectMany(w => All(w, ControlType.MenuItem)).ToDictionary(i => i.Current.Name);
-        return items.Count > 0 ? items : null;
-    });
+        Dictionary<string, AutomationElement> items = [];
+        WaitFor($"the menu with \"{last}\"", () =>
+        {
+            items = [];
+            foreach (AutomationElement i in OtherWindows(titled: false).SelectMany(w => All(w, ControlType.MenuItem)))
+            {
+                items[i.Current.Name] = i;
+            }
+
+            return items.ContainsKey(last);
+        }, () => $"the open menus have [{string.Join(", ", items.Keys)}], the last click on an app was at {clicked}");
+        return items;
+    }
 
     public void WaitForNoMenu() => WaitFor("the menu to close", () => !OtherWindows(titled: false).Any(w => All(w, ControlType.MenuItem).Any()));
 
@@ -313,14 +325,34 @@ internal sealed class AppWindow : IDisposable
     private AutomationElement Row(string appName) =>
         Rows().FirstOrDefault(r => NameIn(r) == appName) ?? throw new StepFailedException($"{appName} is not in the list");
 
-    /// <summary>The middle of the app's name on screen.</summary>
-    private System.Windows.Point NameOf(string appName) => Middle(All(Row(appName), ControlType.Text).First());
-
-    private static System.Windows.Point Middle(AutomationElement e)
+    /// <summary>
+    /// The middle of the app's name on screen, scrolled into view and at rest. Right after the list changed it has no
+    /// place on screen yet, and a click there would land in the corner of the window instead.
+    /// </summary>
+    private System.Windows.Point NameOf(string appName)
     {
-        System.Windows.Rect r = e.Current.BoundingRectangle;
-        return new System.Windows.Point(r.X + (r.Width / 2), r.Y + (r.Height / 2));
+        System.Windows.Rect at = System.Windows.Rect.Empty;
+        WaitFor($"{appName} to be on screen", () =>
+        {
+            AutomationElement row = Row(appName);
+            if (row.TryGetCurrentPattern(ScrollItemPattern.Pattern, out object scroll))
+            {
+                ((ScrollItemPattern)scroll).ScrollIntoView();
+            }
+
+            AutomationElement name = All(row, ControlType.Text).First();
+            System.Windows.Rect before = at;
+            at = name.Current.BoundingRectangle;
+            return at == before && !at.IsEmpty && !name.Current.IsOffscreen
+                && ById("Grid").Current.BoundingRectangle.Contains(Middle(name));
+        }, () => $"its name is at [{at}]");
+        clicked = Middle(at);
+        return clicked;
     }
+
+    private static System.Windows.Point Middle(AutomationElement e) => Middle(e.Current.BoundingRectangle);
+
+    private static System.Windows.Point Middle(System.Windows.Rect r) => new(r.X + (r.Width / 2), r.Y + (r.Height / 2));
 
     /// <summary>The app's other windows: dialogs have a title, menus have none.</summary>
     private IEnumerable<AutomationElement> OtherWindows(bool titled) => Native.VisibleWindows(process.Id)
