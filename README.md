@@ -191,7 +191,7 @@ It only reads files. You tick what to add, can rename entries, and **Scan anothe
 dotnet test Wintainium.sln
 ```
 
-The tests mock the release servers and Windows-only parts, so they also run on Linux and macOS (a few that need NTFS or Windows permissions only run on Windows). They cover status detection (including a golden table recorded from v0.3.0), every release source, the cache and its fallback when a site is down, GitHub token checks, the data files, scan results and recognized apps, downloads, checksums, safe download names, https-only downloads and links, quarantine handling, zip installs and backups, Add app, the setup wizard's and scan window's logic, and installing, updating and uninstalling Wintainium itself. The windows themselves are checked by hand.
+The tests mock the release servers and Windows-only parts, so they also run on Linux and macOS (a few that need NTFS or Windows permissions only run on Windows). They cover status detection (including a golden table recorded from v0.3.0), every release source, the cache and its fallback when a site is down, GitHub token checks, the data files, scan results and recognized apps, downloads, checksums, safe download names, https-only downloads and links, quarantine handling, zip installs and backups, Add app, the setup wizard's and scan window's logic, and installing, updating and uninstalling Wintainium itself. The windows are clicked through by a separate test (`tests/Wintainium.WindowTest`) that the GitHub build runs on Windows.
 
 To build the release downloads (runs the tests, publishes the single-file `Wintainium.exe`, and writes `dist\Wintainium.exe`, `dist\Wintainium-<version>-portable.zip` and a `.sha256` for each):
 

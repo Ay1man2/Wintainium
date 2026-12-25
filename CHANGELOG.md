@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.5.0 - unreleased
+## v0.5.0 - 2026-12-25
 
 ### Added
 - **Get apps** opens a list of the apps Wintainium knows, with a search box. Tick the ones you want and press **Install**: the latest release of each is downloaded, checked, unpacked into its own folder and added to your list. Each row says how it went, and Cancel stops and removes what the current app had put in place. Apps already in your list or found at their usual place say so. Apps with their own installer, or without a file that could be checked beforehand, have an **Open page** button instead. Apps that come as a .7z file need EmuDeck's 7-Zip, as before.
@@ -26,7 +26,7 @@
 - Add app says so when the app is already in your list, when a project only has pre-releases, and when the program you point it at doesn't exist (that used to be added anyway).
 - Choosing how to update, which file to download and which program is the main one no longer needs a number typed: click one, then **Confirm**. A click only selects, so nothing starts by mistake. The suggested or first choice is already selected, so Confirm or Enter takes it right away; when no file is suggested, Confirm stays off until one is picked. The arrow keys work too, long lists scroll, and Cancel, Esc or closing the box cancels.
 - **Update all** asks once, with a tick list of every outdated app (all ticked), instead of a question for each app. The ticked apps are then updated in turn. An app that is running is skipped, one that fails doesn't stop the others, files an older release left behind are listed in the log instead of asked about, and the log ends with what was finished, skipped or not updated.
-- Wintainium uses the Montserrat font now, the same one Obtainium uses, in every window, menu and tooltip. It is built into the exe, so nothing needs installing. Setup can switch back to Segoe UI. The log and release notes keep their fixed-width font.
+- Wintainium uses the Montserrat font now, the same one Obtainium uses, in every window, menu and tooltip. It is built into the exe, so nothing needs installing. The log and release notes keep their fixed-width font.
 - The bottom buttons of every question box and window (Setup, Scan, What's new) have the same size, style and place, and are a bit bigger. "Show hidden" in Scan is no longer taller than its neighbours. The ticks in Setup and Scan have the app's own look instead of the old Windows one.
 - The Wintainium name has its own look now: gold, with a soft glow, in the Orbitron font. It is used for the title of the main window, Wintainium's row in the list and the welcome page of Setup. **Show Wintainium in gold** still turns it off for the row.
 - The line under the main title starts with Wintainium's version.
