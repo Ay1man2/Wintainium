@@ -1,5 +1,6 @@
 using System.Globalization;
 using Wintainium.Core.Data;
+using Wintainium.Core.Install;
 using Wintainium.Core.Releases;
 
 namespace Wintainium.Core.Status;
@@ -29,6 +30,7 @@ public static class StatusEngine
         [Statuses.SiteBusy] = 1,
         [Statuses.LookupFailed] = 1,
         [Statuses.ExeNotFound] = 2,
+        [Statuses.FileNotFound] = 2,
         [Statuses.CheckManually] = 3,
         [Statuses.UpToDate] = 4,
         [Statuses.Skipped] = 4,
@@ -81,7 +83,7 @@ public static class StatusEngine
 
         if (!exe.Exists)
         {
-            status = Statuses.ExeNotFound;
+            status = ModFile.Is(app) ? Statuses.FileNotFound : Statuses.ExeNotFound;
         }
         else if (latest is not null && app.HasInstalledTag)
         {

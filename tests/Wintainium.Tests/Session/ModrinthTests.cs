@@ -419,6 +419,115 @@ public sealed class ModrinthTests : IDisposable
         Assert.Contains("Close the game", rig.Log.AllText, StringComparison.Ordinal);
     }
 
+    // ---- replaced by Prism or by hand ----
+
+    /// <summary>A session whose list has the mod installed from "v4" in an instance, after which the file is taken away.</summary>
+    private async Task<(AppSession Session, PrismInstance Instance)> GoneAsync(string game = "26.4")
+    {
+        PrismInstance i = Prism("One", game, "fabric");
+        string old = rig.Dir.Write("Prism/instances/One/minecraft/mods/old.jar", "jar v4");
+        await InstalledAsync(i);
+        File.Delete(old);
+        AppSession session = AppSession.Open(rig.Dir.Path, rig.Log, new FakeProtector(), rig.Client);
+        rig.Dir.Write(Path.GetFileName(session.Data.AppsFile), File.ReadAllText(list.FilePath));
+        session.Settings.Save("setupDone", true);
+        rig.Http.On(Api + "PROJ/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.4%22%5D", _ => FakeHttp.Json(new JsonArray(versions[1]!.DeepClone(), versions[2]!.DeepClone()).ToJsonString()));
+        rig.Http.On(Api + "PROJ/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.3%22%5D", _ => FakeHttp.Json(new JsonArray(versions[4]!.DeepClone()).ToJsonString()));
+        return (session, i);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(ModFile.OffSuffix)]
+    public async Task A_mod_updated_by_Prism_is_followed(string off)
+    {
+        (AppSession session, _) = await GoneAsync();
+        using AppSession s = session;
+        rig.Dir.Write("Prism/instances/One/minecraft/mods/any-name.jar" + off, "jar v5");
+        rig.Dir.Write("Prism/instances/One/minecraft/mods/other.jar", "other");
+        AppRow row = Assert.Single(await s.RefreshAsync(force: false));
+        Assert.Equal((Statuses.UpToDate, "26.4-2.0"), (row.Status, row.Installed));
+        Assert.Equal("any-name.jar", Path.GetFileName(row.Exe));
+        AppEntry saved = Assert.Single(AppList.Load(s.Data.AppsFile, rig.Log).Entries);
+        Assert.Equal(("any-name.jar", "26.4-2.0"), (Path.GetFileName(saved.Exe), saved.InstalledTag));
+        Assert.Contains("replaced outside Wintainium", rig.Log.AllText, StringComparison.Ordinal);
+
+        // the next check has nothing left to follow
+        int asked = rig.Http.CountFor(Api + "PROJ/version?include_changelog");
+        await s.RefreshAsync(force: false);
+        Assert.Equal(asked, rig.Http.CountFor(Api + "PROJ/version?include_changelog"));
+    }
+
+    [Fact]
+    public async Task A_followed_row_changes_on_screen_too()
+    {
+        (AppSession session, _) = await GoneAsync();
+        using AppSession s = session;
+        rig.Dir.Write("Prism/instances/One/minecraft/mods/v5.jar", "jar v5");
+        var screen = new Screen();
+        AppRow row = Assert.Single(await s.RefreshAsync(force: false, display: screen));
+        Assert.Same(Assert.Single(screen.Rows), row);
+        Assert.Equal((Statuses.UpToDate, "v5.jar", false), (row.Status, Path.GetFileName(row.Exe), row.Checking));
+    }
+
+    [Fact]
+    public async Task A_followed_mod_moves_to_the_instances_new_Minecraft_version()
+    {
+        (AppSession session, _) = await GoneAsync();
+        using AppSession s = session;
+        Prism("One", "26.3", "fabric"); // the same instance, changed in Prism
+        rig.Dir.Write("Prism/instances/One/minecraft/mods/v2.jar", "jar v2");
+        AppRow row = Assert.Single(await s.RefreshAsync(force: false));
+        Assert.Equal(("26.3", "26.3-1.9", Statuses.UpToDate), (row.Entry.GameVersion, row.LatestTag, row.Status));
+    }
+
+    [Fact]
+    public async Task Only_the_same_mod_is_followed()
+    {
+        (AppSession session, PrismInstance i) = await GoneAsync();
+        using AppSession s = session;
+        rig.Dir.Write("Prism/instances/One/minecraft/mods/tidy-chests-9.9.jar", "a lookalike");
+        AppRow row = Assert.Single(await s.RefreshAsync(force: false));
+        Assert.Equal("file not found", row.Status);
+        Assert.Equal("old.jar", Path.GetFileName(row.Exe));
+        Assert.Contains($"its file old.jar is gone, and no other version of it is in {Mods(i)}", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_file_another_entry_follows_is_left_to_it()
+    {
+        (AppSession session, _) = await GoneAsync();
+        using AppSession s = session;
+        string taken = rig.Dir.Write("Prism/instances/One/minecraft/mods/v5.jar", "jar v5");
+        AppList l = AppList.Load(s.Data.AppsFile, rig.Log);
+        l.Add(new AppEntry { Name = "Mine", Exe = taken, Source = "manual" });
+        l.Save();
+        IReadOnlyList<AppRow> rows = await s.RefreshAsync(force: false);
+        Assert.Equal(Statuses.FileNotFound, rows.Single(r => r.App != "Mine").Status);
+    }
+
+    [Fact]
+    public async Task Without_Modrinth_nothing_is_claimed()
+    {
+        (AppSession session, _) = await GoneAsync();
+        session.Dispose();
+        rig.Dir.Write("Prism/instances/One/minecraft/mods/v5.jar", "jar v5");
+        AppEntry e = list.Entries[0];
+        var follower = new ModFollower((_, _) => throw new LookupException("no answer"), list, ReleaseCache.Load(rig.Dir.File("none.json")), rig.Log);
+        Assert.False(await follower.FollowAsync(e));
+        Assert.Equal("26.4-1.9", e.InstalledTag);
+        Assert.Contains("couldn't be asked", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    private sealed class Screen : IRowsDisplay
+    {
+        public IReadOnlyList<AppRow> Rows { get; private set; } = [];
+
+        public void Show(IReadOnlyList<AppRow> rows) => Rows = rows;
+
+        public void Update(AppRow shown, AppRow fresh) => shown.Take(fresh);
+    }
+
     // ---- Prism's folders and Edit ----
 
     [Fact]

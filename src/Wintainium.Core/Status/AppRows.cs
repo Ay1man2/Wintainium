@@ -10,9 +10,12 @@ public sealed class AppRows
     private readonly ReleaseLookup lookup;
     private readonly IExeProbe probe;
     private readonly StatusEngine.SelfInfo? self;
+    private readonly Func<AppEntry, CancellationToken, Task<bool>>? follow;
 
-    public AppRows(ReleaseLookup lookup, IExeProbe probe, StatusEngine.SelfInfo? self)
+    /// <param name="follow">Looks for a mod whose file is gone under another name; true when its entry follows that file now.</param>
+    public AppRows(ReleaseLookup lookup, IExeProbe probe, StatusEngine.SelfInfo? self, Func<AppEntry, CancellationToken, Task<bool>>? follow = null)
     {
+        this.follow = follow;
         this.lookup = lookup ?? throw new ArgumentNullException(nameof(lookup));
         this.probe = probe ?? throw new ArgumentNullException(nameof(probe));
         this.self = self;
@@ -39,7 +42,8 @@ public sealed class AppRows
         if (display is null)
         {
             IReadOnlyDictionary<AppEntry, LookupResult> results = await lookup.LookupAllAsync(apps, force, progress, cancel: cancel).ConfigureAwait(false);
-            return StatusEngine.Order(apps.Select(a => Row(a, results.GetValueOrDefault(a), probe.Probe(ModFile.OnDisk(a)), settings)));
+            IReadOnlyDictionary<AppEntry, AppRow> followed = await FollowAsync(apps, settings, cancel).ConfigureAwait(false);
+            return StatusEngine.Order(apps.Select(a => followed.GetValueOrDefault(a) ?? Row(a, results.GetValueOrDefault(a), probe.Probe(ModFile.OnDisk(a)), settings)));
         }
 
         Dictionary<AppEntry, ExeInfo> exes = apps.ToDictionary(a => a, a => probe.Probe(ModFile.OnDisk(a)));
@@ -50,6 +54,10 @@ public sealed class AppRows
         {
             await lookup.LookupAllAsync(
                 apps, force, progress, (app, answer) => display.Update(shown[app], Row(app, answer, exes[app], settings)), cancel).ConfigureAwait(false);
+            foreach ((AppEntry app, AppRow row) in await FollowAsync(apps, settings, cancel).ConfigureAwait(false))
+            {
+                display.Update(shown[app], row);
+            }
         }
         catch
         {
@@ -64,6 +72,21 @@ public sealed class AppRows
         }
 
         return sort ? StatusEngine.Order(shown.Values) : order;
+    }
+
+    /// <summary>New rows for the mods whose file was replaced by another program. Their release is looked up again.</summary>
+    private async Task<IReadOnlyDictionary<AppEntry, AppRow>> FollowAsync(IReadOnlyList<AppEntry> apps, Settings settings, CancellationToken cancel)
+    {
+        var rows = new Dictionary<AppEntry, AppRow>();
+        foreach (AppEntry a in follow is null ? [] : apps.Where(a => ModFile.Is(a) && a.Exe.Length > 0 && !probe.Probe(ModFile.OnDisk(a)).Exists))
+        {
+            if (await follow!(a, cancel).ConfigureAwait(false))
+            {
+                rows[a] = Row(a, await lookup.LookupAsync(a, force: true, cancel).ConfigureAwait(false), probe.Probe(ModFile.OnDisk(a)), settings);
+            }
+        }
+
+        return rows;
     }
 
     private AppRow Row(AppEntry app, LookupResult? answer, ExeInfo exe, Settings settings) =>

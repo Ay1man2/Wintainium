@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Wintainium.Core.Data;
+using Wintainium.Core.Install;
 using Wintainium.Core.Json;
 
 namespace Wintainium.Core.Releases;
@@ -38,6 +39,34 @@ public sealed record ModrinthProject(
     /// <summary>The loaders with a version for that Minecraft version.</summary>
     public IReadOnlyList<string> LoadersFor(string gameVersion) =>
         [.. Versions.Where(v => v.GameVersions.Contains(gameVersion)).SelectMany(v => v.Loaders).Distinct().Order(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// What an entry must be made for when its file is that version: what it was, unless the file is for something
+    /// else. The Prism instance it is in decides first.
+    /// </summary>
+    public (string GameVersion, string Loader) FitTo(ModrinthVersion version, string gameVersion, string loader, PrismInstance? instance)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        if (instance is not null && version.GameVersions.Contains(instance.GameVersion))
+        {
+            gameVersion = instance.GameVersion;
+        }
+        else if (!version.GameVersions.Contains(gameVersion))
+        {
+            gameVersion = GameVersions.FirstOrDefault(version.GameVersions.Contains) ?? gameVersion;
+        }
+
+        if (Type == "mod" && !version.Loaders.Contains(loader) && version.Loaders.Count > 0)
+        {
+            loader = instance is not null && version.Loaders.Contains(instance.Loader) ? instance.Loader : version.Loaders[0];
+        }
+
+        return (gameVersion, loader);
+    }
+
+    /// <summary>The version a file is, by its SHA-512, or null when it is none of this project's.</summary>
+    public async Task<ModrinthVersion?> VersionOfAsync(string file, CancellationToken cancel) =>
+        await ModFile.HashAsync(file, cancel).ConfigureAwait(false) is string hash ? Versions.FirstOrDefault(v => v.Hashes.Contains(hash)) : null;
 
     public ModrinthVersion? Latest(string gameVersion, string loader, bool prerelease) =>
         Modrinth.Latest(Versions.Where(v => v.GameVersions.Contains(gameVersion) && (loader.Length == 0 || v.Loaders.Contains(loader))), prerelease);

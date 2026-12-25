@@ -43,12 +43,11 @@ public sealed partial class AddApp
         if (plan.AlreadyInstalled)
         {
             string have = AppEntry.Expand(plan.InstalledAt);
-            ModrinthVersion? known = await VersionOfAsync(project, have, cancel).ConfigureAwait(false);
-            if (known is not null && !(known.GameVersions.Contains(game) && (loader.Length == 0 || known.Loaders.Contains(loader))))
+            ModrinthVersion? known = await project.VersionOfAsync(have, cancel).ConfigureAwait(false);
+            if (known is not null)
             {
                 // the file itself says what it is for
-                game = project.GameVersions.FirstOrDefault(known.GameVersions.Contains) ?? game;
-                loader = mod.NeedsLoader && !known.Loaders.Contains(loader) ? (known.Loaders.Count > 0 ? known.Loaders[0] : "") : loader;
+                (game, loader) = project.FitTo(known, game, loader, PrismInstances.Of(Path.GetDirectoryName(have) ?? ""));
             }
 
             if (mod.NeedsLoader && loader.Length == 0)
@@ -57,7 +56,7 @@ public sealed partial class AddApp
                 return false;
             }
 
-            def.Exe = WithoutOff(plan.InstalledAt);
+            def.Exe = ModFile.WithoutOff(plan.InstalledAt);
             def.InstalledTag = known?.Release.Tag ?? "unknown";
             log.Write(known is null
                 ? "  Modrinth doesn't know that file, so the next check offers the latest version."
@@ -99,11 +98,11 @@ public sealed partial class AddApp
         log.Write($"  Latest version for {Modrinth.MadeFor(plan.Mod!.GameVersion, plan.Mod.Loader)}: {latest.Tag}", LogColor.Cyan);
 
         // two versions of one mod stop the game from starting
-        foreach (string there in Directory.Exists(dir) ? Directory.GetFiles(dir).Where(f => ModFile.IsAllowed(WithoutOff(f))) : [])
+        foreach (string there in Directory.Exists(dir) ? Directory.GetFiles(dir).Where(f => ModFile.IsAllowed(ModFile.WithoutOff(f))) : [])
         {
-            if (await VersionOfAsync(plan.Mod.Project, there, cancel).ConfigureAwait(false) is ModrinthVersion had)
+            if (await plan.Mod.Project.VersionOfAsync(there, cancel).ConfigureAwait(false) is ModrinthVersion had)
             {
-                def.Exe = WithoutOff(there);
+                def.Exe = ModFile.WithoutOff(there);
                 def.InstalledTag = had.Release.Tag;
                 log.Write($"  {Path.GetFileName(there)} is already in that folder, so it is tracked as it is.", LogColor.Yellow);
                 if (had.Release.Tag != latest.Tag)
@@ -161,12 +160,6 @@ public sealed partial class AddApp
 
         return true;
     }
-
-    private static async Task<ModrinthVersion?> VersionOfAsync(ModrinthProject project, string file, CancellationToken cancel) =>
-        await ModFile.HashAsync(file, cancel).ConfigureAwait(false) is string hash ? project.Versions.FirstOrDefault(v => v.Hashes.Contains(hash)) : null;
-
-    private static string WithoutOff(string file) =>
-        file.EndsWith(ModFile.OffSuffix, StringComparison.OrdinalIgnoreCase) ? file[..^ModFile.OffSuffix.Length] : file;
 
     [GeneratedRegex(@"^https?://(?:[\w-]+\.)*curseforge\.com(?:[/?#]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CurseForgeLink();

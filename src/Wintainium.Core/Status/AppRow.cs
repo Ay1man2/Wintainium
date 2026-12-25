@@ -19,6 +19,7 @@ public sealed class AppRow : INotifyPropertyChanged
     private StaleInfo? stale;
     private string released = "";
     private string page = "";
+    private string exe = "";
     private IReadOnlyList<ReleaseAsset> assets = [];
     private string notes = "";
 
@@ -57,7 +58,7 @@ public sealed class AppRow : INotifyPropertyChanged
     public required string Page { get => page; init => page = value; }
 
     /// <summary>The program path with %VARS% expanded.</summary>
-    public required string Exe { get; init; }
+    public required string Exe { get => exe; init => exe = value; }
 
     public IReadOnlyList<ReleaseAsset> Assets { get => assets; init => assets = value; }
 
@@ -83,6 +84,7 @@ public sealed class AppRow : INotifyPropertyChanged
         stale = fresh.stale;
         released = fresh.released;
         page = fresh.page;
+        exe = fresh.exe;
         assets = fresh.assets;
         notes = fresh.notes;
         Checking = fresh.Checking;

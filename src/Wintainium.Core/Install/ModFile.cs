@@ -20,6 +20,13 @@ public static class ModFile
         return ext.Equals(".jar", StringComparison.OrdinalIgnoreCase) || ext.Equals(".zip", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>The file's name when it is switched on.</summary>
+    public static string WithoutOff(string file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return file.EndsWith(OffSuffix, StringComparison.OrdinalIgnoreCase) ? file[..^OffSuffix.Length] : file;
+    }
+
     /// <summary>The file as it is on disk: a mod switched off in the launcher has ".disabled" behind its name.</summary>
     public static string OnDisk(AppEntry app)
     {

@@ -125,7 +125,14 @@ public sealed class AppSession : IDisposable
         List = AppList.Load(Data.AppsFile, Log);
         var lookup = new ReleaseLookup(
             async c => new ReleaseSources(Http, await Token.GetLookupTokenAsync(Http, Log, c).ConfigureAwait(false)), Cache, Settings.CacheMinutes);
-        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), keepOrder ?? Rows, sort: keepOrder is null, cancel).ConfigureAwait(false);
+        var mods = new ModFollower(ModrinthAsync, List, Cache, Log);
+        bool followed = false;
+        Rows = await new AppRows(lookup, probe, self, async (app, c) => await mods.FollowAsync(app, c).ConfigureAwait(false) && (followed = true)).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), keepOrder ?? Rows, sort: keepOrder is null, cancel).ConfigureAwait(false);
+        if (followed)
+        {
+            Cache.Save();
+        }
+
         return Rows;
     }
 

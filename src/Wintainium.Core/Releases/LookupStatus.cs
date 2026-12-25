@@ -14,6 +14,8 @@ public static class Statuses
     public const string SiteBusy = "site busy";
     public const string LookupFailed = "lookup failed";
     public const string ExeNotFound = "exe not found";
+    /// <summary>The same for a mod or pack, which is no program (X-37).</summary>
+    public const string FileNotFound = "file not found";
     public const string CheckManually = "check manually";
 
     /// <summary>There is an update, but the user skipped that version (X-28).</summary>

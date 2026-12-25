@@ -212,8 +212,7 @@ public sealed class AddPlan
 
         if (Mod is not null)
         {
-            string name = full.EndsWith(ModFile.OffSuffix, StringComparison.OrdinalIgnoreCase) ? full[..^ModFile.OffSuffix.Length] : full;
-            return ModFile.IsAllowed(name) ? null : "Pick a .jar or .zip file.";
+            return ModFile.IsAllowed(ModFile.WithoutOff(full)) ? null : "Pick a .jar or .zip file.";
         }
 
         return Path.GetExtension(full).Equals(".lnk", StringComparison.OrdinalIgnoreCase)
