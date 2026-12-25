@@ -97,7 +97,15 @@ public sealed partial class ReleaseSources
         }
     }
 
-    private async Task<ReleaseInfo> GitHubAsync(AppEntry app, CancellationToken cancel)
+    /// <summary>The tags of a GitHub app's newest 100 releases, newest first, without drafts.</summary>
+    public async Task<IReadOnlyList<string>> GetTagsAsync(AppEntry app, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        JsonNode? list = await GetJsonAsync($"{GitHubRepoUrl(app)}/releases?per_page=100", cancel, gitHub: true).ConfigureAwait(false);
+        return [.. (list as JsonArray ?? []).OfType<JsonObject>().Where(r => !r.IsTruthy("draft")).Select(r => r.GetString("tag_name")).Where(t => t.Length > 0)];
+    }
+
+    private static string GitHubRepoUrl(AppEntry app)
     {
         string[] parts = app.Repo.Split('/');
         if (parts.Length != 2 || parts[0].Length == 0 || parts[1].Length == 0 || parts.Any(p => p is "." or ".."))
@@ -105,7 +113,12 @@ public sealed partial class ReleaseSources
             throw new LookupException($"repo must look like owner/name, not \"{app.Repo}\"");
         }
 
-        string baseUrl = $"https://api.github.com/repos/{Uri.EscapeDataString(parts[0])}/{Uri.EscapeDataString(parts[1])}";
+        return $"https://api.github.com/repos/{Uri.EscapeDataString(parts[0])}/{Uri.EscapeDataString(parts[1])}";
+    }
+
+    private async Task<ReleaseInfo> GitHubAsync(AppEntry app, CancellationToken cancel)
+    {
+        string baseUrl = GitHubRepoUrl(app);
         if (app.Tag.Length > 0)
         {
             JsonNode? r = await GetJsonAsync($"{baseUrl}/releases/tags/{Uri.EscapeDataString(app.Tag)}", cancel, gitHub: true).ConfigureAwait(false);

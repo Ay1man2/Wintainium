@@ -161,6 +161,59 @@ public sealed class RefreshDisplayTests : IDisposable
         Assert.Equal(Statuses.LookupFailed, end[1].Status);
     }
 
+    /// <summary>X-23: after a row's Update button, no other app's button may move under the mouse.</summary>
+    [Fact]
+    public async Task After_a_row_button_every_row_keeps_its_place()
+    {
+        Add("Alpha", "v2.0.0", savedHoursAgo: 0.1);
+        Add("Beta", "v2.0.0", savedHoursAgo: 0.1);
+        Add("Gamma", "v1.2.0", savedHoursAgo: 0.1);
+        using AppSession s = Open();
+        IReadOnlyList<AppRow> shown = await s.RefreshAsync(false, display: new FakeDisplay(http));
+        Assert.Equal(["Alpha", "Beta", "Gamma"], shown.Select(r => r.App));
+
+        // Alpha was updated; on screen the user had sorted the list the other way round
+        s.Cache.Set("Alpha", s.Cache.Get("Alpha")!.Release with { Tag = "v1.2.0" }, DateTime.UtcNow);
+        var display = new FakeDisplay(http);
+        IReadOnlyList<AppRow> end = await s.RefreshAsync(false, display: display, keepOrder: [shown[2], shown[0], shown[1]]);
+        Assert.Equal(["Gamma", "Alpha", "Beta"], end.Select(r => r.App));
+        Assert.Equal(end, display.Rows);
+        Assert.Same(end, s.Rows);
+        Assert.Equal(Statuses.UpToDate, end[1].Status);
+
+        Assert.Equal(["Beta", "Alpha", "Gamma"], (await s.RefreshAsync(false, display: display)).Select(r => r.App));
+    }
+
+    [Fact]
+    public async Task Two_row_updates_in_a_row_leave_both_rows_under_Only_show_updates()
+    {
+        foreach (string name in new[] { "Alpha", "Beta", "Gamma" })
+        {
+            Add(name, "v2.0.0", savedHoursAgo: 0.1);
+        }
+
+        using AppSession s = Open();
+        var filter = new RowFilter();
+        filter.Change("", onlyUpdates: true);
+        IReadOnlyList<AppRow> rows = await s.RefreshAsync(false, display: new FakeDisplay(http));
+        foreach (string name in new[] { "Alpha", "Beta" })
+        {
+            s.Cache.Set(name, s.Cache.Get(name)!.Release with { Tag = "v1.2.0" }, DateTime.UtcNow);
+            filter.Refreshing(name);
+            rows = await s.RefreshAsync(false, display: new FakeDisplay(http), keepOrder: [.. rows.Where(filter.Shows)]);
+            Assert.Equal(["Alpha", "Beta", "Gamma"], rows.Where(filter.Shows).Select(r => r.App));
+        }
+
+        Assert.Equal([Statuses.UpToDate, Statuses.UpToDate, Statuses.Update], rows.Select(r => r.Status));
+
+        // the next refresh, or a changed filter, tidies the list
+        filter.Refreshing(null);
+        Assert.Equal(["Gamma"], rows.Where(filter.Shows).Select(r => r.App));
+        filter.Refreshing("Alpha");
+        filter.Change("", onlyUpdates: true);
+        Assert.Equal(["Gamma"], rows.Where(filter.Shows).Select(r => r.App));
+    }
+
     [Fact]
     public async Task Recheck_all_marks_recent_answers_too()
     {

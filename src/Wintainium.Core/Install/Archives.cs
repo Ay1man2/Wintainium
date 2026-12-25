@@ -76,7 +76,7 @@ public static partial class Archives
             }
             else
             {
-                ExtractZip(file, tmp);
+                ExtractZip(file, tmp, cancel);
             }
 
             string src = tmp;
@@ -143,12 +143,13 @@ public static partial class Archives
         }
     }
 
-    private static void ExtractZip(string file, string tmp)
+    private static void ExtractZip(string file, string tmp, CancellationToken cancel)
     {
         string root = Path.GetFullPath(tmp).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         using ZipArchive zip = ZipFile.OpenRead(file);
         foreach (ZipArchiveEntry e in zip.Entries)
         {
+            cancel.ThrowIfCancellationRequested();
             string dest = Path.GetFullPath(Path.Combine(root, e.FullName.Replace('\\', '/')));
             if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase))
             {

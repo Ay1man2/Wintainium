@@ -17,6 +17,9 @@ public sealed class InstallContext
 
     public IThreatInfo? Threats { get; init; }
 
+    /// <summary>Told how far an update is; null when nothing shows it.</summary>
+    public IUpdateProgress? Progress { get; init; }
+
     public IProcessRunner Processes { get; init; } = new ProcessRunner();
 
     /// <summary>Where downloads are saved.</summary>

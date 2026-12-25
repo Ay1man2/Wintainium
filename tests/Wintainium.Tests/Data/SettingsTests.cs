@@ -86,6 +86,42 @@ public class SettingsTests
         Assert.Equal(gold, Settings.Load(dir.Write("s.json", $$"""{ "goldSelf": {{value}} }""")).GoldSelf);
     }
 
+    [Theory]
+    [InlineData("{}", "Montserrat")]
+    [InlineData("""{ "font": "Montserrat" }""", "Montserrat")]
+    [InlineData("""{ "font": "Segoe UI" }""", "Segoe UI")]
+    [InlineData("""{ "font": "segoe ui" }""", "Segoe UI")]
+    [InlineData("""{ "font": "Comic Sans MS" }""", "Montserrat")]
+    [InlineData("""{ "font": "" }""", "Montserrat")]
+    [InlineData("""{ "font": null }""", "Montserrat")]
+    [InlineData("""{ "font": 5 }""", "Montserrat")]
+    [InlineData("""{ "font": ["Segoe UI", "Arial"] }""", "Montserrat")]
+    [InlineData("""{ "font": { "name": "Segoe UI" } }""", "Montserrat")]
+    [InlineData("""{ "font": "Montserrat", "font": "Segoe UI" }""", "Montserrat")]
+    [InlineData("""{ "graceDays": 3, "graceDays": 4, "font": "Segoe UI" }""", "Montserrat")]
+    [InlineData("""{ "font": "\ud800" }""", "Montserrat")]
+    [InlineData("{ nope", "Montserrat")]
+    public void Font_is_Montserrat_unless_Segoe_UI_was_picked(string json, string font)
+    {
+        using var dir = new TempDir();
+        Assert.Equal(font, Settings.Load(dir.Write("s.json", json)).Font);
+    }
+
+    [Fact]
+    public void Picking_a_font_keeps_the_other_fields_and_their_order()
+    {
+        using var dir = new TempDir();
+        string path = dir.Write("s.json", """{ "somethingNew": [1, 2], "installRoot": "D:\\Apps", "setupDone": true }""");
+        Settings.Load(path).Save("font", Settings.OriginalFont);
+        Assert.Equal(["somethingNew", "installRoot", "setupDone", "font"], Fields());
+
+        Settings.Load(path).Save("font", Settings.DefaultFont);
+        Assert.Equal(["somethingNew", "installRoot", "setupDone", "font"], Fields());
+        Assert.Equal(Settings.DefaultFont, Settings.Load(path).Font);
+
+        IEnumerable<string> Fields() => JsonNode.Parse(File.ReadAllText(path))!.AsObject().Select(f => f.Key);
+    }
+
     [Fact]
     public void Saving_keeps_other_keys_and_reloads()
     {

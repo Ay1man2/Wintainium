@@ -120,9 +120,13 @@ internal sealed class AppWindow : IDisposable
     public string ValueOf(AutomationElement dialog, string id) =>
         ((ValuePattern)Wait($"the {id} box", () => Part(dialog, id)).GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
 
-    /// <summary>Picks a dialog's radio button by its text.</summary>
-    public void Pick(AutomationElement dialog, string option) => ((SelectionItemPattern)Wait($"the option {option}", () =>
-        All(dialog, ControlType.RadioButton).FirstOrDefault(r => r.Current.Name == option)).GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+    /// <summary>Picks one of a few choices side by side (a radio button) by its text.</summary>
+    public void Pick(AutomationElement dialog, string choice) => Radio(dialog, choice).Select();
+
+    public bool IsPicked(AutomationElement dialog, string choice) => Radio(dialog, choice).Current.IsSelected;
+
+    private SelectionItemPattern Radio(AutomationElement dialog, string choice) => (SelectionItemPattern)Wait($"the choice {choice}", () =>
+        All(dialog, ControlType.RadioButton).FirstOrDefault(r => r.Current.Name == choice)).GetCurrentPattern(SelectionItemPattern.Pattern);
 
     /// <summary>True when a dialog's button can be pressed.</summary>
     public static bool IsOn(AutomationElement dialog, string button) =>
@@ -152,6 +156,28 @@ internal sealed class AppWindow : IDisposable
         AutomationElement b = Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(x => x.Current.Name == button));
         Native.DoubleClick(Middle(b), TimeSpan.FromMilliseconds(300));
     }
+
+    /// <summary>The names of the buttons in the list's rows.</summary>
+    public IReadOnlyList<string> RowButtons() => [.. RowButtonElements().Select(b => b.Current.Name)];
+
+    /// <summary>Double-clicks a button in a row with the real mouse.</summary>
+    public void DoubleClickRowButton(string name) =>
+        Native.DoubleClick(Middle(RowButtonElements().First(b => b.Current.Name == name)), TimeSpan.FromMilliseconds(300));
+
+    /// <summary>True while the main window shows the part with this x:Name.</summary>
+    public bool Has(string id) => Main.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id)) is AutomationElement e && !e.Current.IsOffscreen;
+
+    /// <summary>The rows of a tick list, top to bottom.</summary>
+    public static IReadOnlyList<(string Name, bool Ticked)> Ticks(AutomationElement dialog) => [.. All(dialog, ControlType.CheckBox)
+        .Select(c => (c.Current.Name, ((TogglePattern)c.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState == ToggleState.On))];
+
+    /// <summary>Ticks or unticks a dialog's check box by its text.</summary>
+    public static void Tick(AutomationElement dialog, string box) =>
+        ((TogglePattern)All(dialog, ControlType.CheckBox).First(b => b.Current.Name == box).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+
+    /// <summary>Selects a row of a choice.</summary>
+    public static void PickRow(AutomationElement dialog, string row) =>
+        ((SelectionItemPattern)All(dialog, ControlType.ListItem).First(i => i.Current.Name == row).GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
 
     public void WaitForNoDialog() => WaitFor("the dialog to close", () => !OtherWindows(titled: true).Any());
 
@@ -255,6 +281,8 @@ internal sealed class AppWindow : IDisposable
         dialog.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
 
     private IEnumerable<AutomationElement> Rows() => All(ById("Grid"), ControlType.DataItem);
+
+    private IEnumerable<AutomationElement> RowButtonElements() => Rows().SelectMany(r => All(r, ControlType.Button)).Where(b => !b.Current.IsOffscreen);
 
     /// <summary>The app a row is for, or null while the row is still being drawn.</summary>
     private static string? NameIn(AutomationElement row) => Texts(row).FirstOrDefault();

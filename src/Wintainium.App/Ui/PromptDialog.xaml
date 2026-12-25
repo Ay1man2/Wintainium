@@ -7,7 +7,6 @@
     <StackPanel Orientation="Horizontal">
       <Button x:Name="B1" Style="{StaticResource BoxPrimary}" Click="B1_Click"/>
       <Button x:Name="B2" Style="{StaticResource BoxButton}" Click="B2_Click"/>
-      <Button x:Name="B3" Style="{StaticResource BoxButton}" Click="B3_Click"/>
     </StackPanel>
   </ui:BoxWindow.Buttons>
 </ui:BoxWindow>

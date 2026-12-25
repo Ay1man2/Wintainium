@@ -13,6 +13,12 @@ public sealed class Settings
     public const int DefaultGraceDays = 3;
     public const int DefaultCacheMinutes = 60;
 
+    /// <summary>The font of the windows unless another one is picked.</summary>
+    public const string DefaultFont = "Montserrat";
+
+    /// <summary>The font of v0.4.1 and earlier.</summary>
+    public const string OriginalFont = "Segoe UI";
+
     private readonly JsonObject json;
 
     private Settings(string path, JsonObject json)
@@ -74,6 +80,27 @@ public sealed class Settings
                 JsonValueKind.Number => JsonObjectExtensions.NumberOf(v) != 0,
                 _ => true,
             };
+        }
+    }
+
+    /// <summary>
+    /// The font of the windows: <see cref="OriginalFont"/> when it was picked in Setup, else
+    /// <see cref="DefaultFont"/>, also when the value is missing, broken or not one of the two (X-31).
+    /// Read before the main window opens, where an exception would end the app, so it never throws.
+    /// </summary>
+    public string Font
+    {
+        get
+        {
+            try
+            {
+                return string.Equals(json.GetString("font"), OriginalFont, StringComparison.OrdinalIgnoreCase) ? OriginalFont : DefaultFont;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                // System.Text.Json reads values late: a key that is there twice, or text that isn't valid Unicode
+                return DefaultFont;
+            }
         }
     }
 

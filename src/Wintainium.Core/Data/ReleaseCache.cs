@@ -76,6 +76,17 @@ public sealed class ReleaseCache
 
     public bool Remove(string appName) => items.Remove(appName);
 
+    /// <summary>Moves a saved answer to the app's new name, replacing what was saved under that name.</summary>
+    public void Rename(string oldName, string newName)
+    {
+        items.Remove(oldName, out CachedRelease? saved);
+        items.Remove(newName);
+        if (saved is not null)
+        {
+            items[newName] = saved;
+        }
+    }
+
     /// <summary>Writes the cache. Failures are ignored, as in v0.3.0: the cache is only a convenience.</summary>
     public void Save()
     {

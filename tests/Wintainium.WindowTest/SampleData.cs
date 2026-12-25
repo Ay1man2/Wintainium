@@ -40,7 +40,7 @@ internal sealed class SampleData : IDisposable
 
         File.WriteAllText(ListFile, apps.ToJsonString());
         File.WriteAllText(Path.Combine(Folder, "wintainium-cache.json"), cache.ToJsonString());
-        File.WriteAllText(Path.Combine(Folder, "wintainium-settings.json"), new JsonObject
+        File.WriteAllText(SettingsFile, new JsonObject
         {
             ["setupDone"] = true,
             ["cacheMinutes"] = 600000,
@@ -57,6 +57,18 @@ internal sealed class SampleData : IDisposable
 
     /// <summary>True while wintainium-apps.json is byte for byte what the test wrote.</summary>
     public bool ListUnchanged => File.ReadAllBytes(ListFile).AsSpan().SequenceEqual(listAtStart);
+
+    /// <summary>The font in wintainium-settings.json, or null.</summary>
+    public string? SavedFont => (string?)JsonNode.Parse(File.ReadAllText(SettingsFile))!["font"];
+
+    private string SettingsFile => Path.Combine(Folder, "wintainium-settings.json");
+
+    /// <summary>What wintainium-apps.json says about an app now, or null when it isn't in it.</summary>
+    public JsonObject? Saved(string appName) => JsonNode.Parse(File.ReadAllText(ListFile))!.AsArray()
+        .Select(a => a!.AsObject()).FirstOrDefault(a => a["name"]!.GetValue<string>() == appName);
+
+    /// <summary>Puts the list back as the test wrote it.</summary>
+    public void RestoreList() => File.WriteAllBytes(ListFile, listAtStart);
 
     private string ListFile => Path.Combine(Folder, "wintainium-apps.json");
 
