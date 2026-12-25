@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Wintainium setup" Width="660" Height="640" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="#1E1E2E" Foreground="#CDD6F4"
-        FontFamily="{StaticResource UiFont}" FontSize="13" ShowInTaskbar="False">
+        FontFamily="{DynamicResource UiFont}" FontSize="13" ShowInTaskbar="False">
   <Window.Resources>
     <Style TargetType="TextBlock" x:Key="Body">
       <Setter Property="TextWrapping" Value="Wrap"/>
@@ -23,6 +23,29 @@
       <Setter Property="CaretBrush" Value="#CDD6F4"/>
       <Setter Property="Padding" Value="6,5"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <!-- one of a few choices side by side; the picked one has the purple border -->
+    <Style TargetType="RadioButton" x:Key="Pick">
+      <Setter Property="Foreground" Value="#CDD6F4"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="MinWidth" Value="130"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="b" Background="#313244" CornerRadius="6" Padding="14,8" BorderThickness="2" BorderBrush="#313244">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#F9E2AF"/></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#CBA6F7"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
   </Window.Resources>
   <Grid Margin="26,20,26,16">
@@ -46,6 +69,13 @@
             <TextBlock Style="{StaticResource Body}" Margin="0" Text="Wintainium is an unsigned program that downloads and runs programs. Its full source code is public on GitHub if you want to read it. Only add apps you trust; it checks published checksums when a project provides them and never turns off Windows Security."/>
           </StackPanel>
         </Border>
+        <!-- X-31: each name in its own font -->
+        <TextBlock Text="Font" FontWeight="SemiBold" Margin="0,18,0,8"/>
+        <StackPanel Orientation="Horizontal">
+          <RadioButton x:Name="FontMontserrat" Style="{StaticResource Pick}" GroupName="Font" Content="Montserrat" FontFamily="{StaticResource MontserratFont}"/>
+          <RadioButton x:Name="FontSegoe" Style="{StaticResource Pick}" GroupName="Font" Content="Segoe UI" FontFamily="{StaticResource SegoeFont}"/>
+        </StackPanel>
+        <TextBlock x:Name="FontNote" Style="{StaticResource Body}" Margin="0,8,0,0" Text="Click one to use it everywhere in Wintainium. It changes right away."/>
       </StackPanel>
 
       <!-- 2: folders -->

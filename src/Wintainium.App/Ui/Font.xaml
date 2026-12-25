@@ -1,12 +1,16 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- The font of every window (Fonts/, SIL Open Font License); Segoe UI fills in letters it lacks. -->
+  <!-- The font of every window: Montserrat (Fonts/, SIL Open Font License; Segoe UI fills in letters it lacks)
+       until UiFonts.Apply replaces it, so always use it as a DynamicResource. -->
   <FontFamily x:Key="UiFont">pack://application:,,,/Fonts/#Montserrat, Segoe UI</FontFamily>
+  <!-- the two to pick from in Setup -->
+  <FontFamily x:Key="MontserratFont">pack://application:,,,/Fonts/#Montserrat, Segoe UI</FontFamily>
+  <FontFamily x:Key="SegoeFont">Segoe UI</FontFamily>
   <!-- menus and tooltips don't take the font from their window -->
   <Style TargetType="ContextMenu">
-    <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+    <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
   </Style>
   <Style TargetType="ToolTip">
-    <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+    <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
   </Style>
 </ResourceDictionary>
