@@ -189,7 +189,7 @@ internal sealed class AppWindow : IDisposable
     public IReadOnlyDictionary<string, AutomationElement> RightClick(string appName)
     {
         Native.RightClick(NameOf(appName));
-        return OpenMenu();
+        return OpenMenu("Remove from list...");
     }
 
     /// <summary>Picks from an app's right-click menu, for items that a dialog or a change in the list follows.</summary>
@@ -199,21 +199,32 @@ internal sealed class AppWindow : IDisposable
     public IReadOnlyDictionary<string, AutomationElement> RowMenu(string appName)
     {
         Press(RowButtonElements().First(b => b.Current.Name == $"More for {appName}"));
-        return OpenMenu();
+        return OpenMenu("Remove from list...");
     }
 
     /// <summary>Opens the toolbar's More menu and returns its items by text.</summary>
     public IReadOnlyDictionary<string, AutomationElement> MoreMenu()
     {
         Click("BtnMore");
-        return OpenMenu();
+        return OpenMenu("Setup");
     }
 
-    private Dictionary<string, AutomationElement> OpenMenu() => Wait("the menu", () =>
+    /// <summary>Waits for a menu until its last item is there: a menu that is still opening can miss items.</summary>
+    private Dictionary<string, AutomationElement> OpenMenu(string last)
     {
-        var items = OtherWindows(titled: false).SelectMany(w => All(w, ControlType.MenuItem)).ToDictionary(i => i.Current.Name);
-        return items.Count > 0 ? items : null;
-    });
+        Dictionary<string, AutomationElement> items = [];
+        WaitFor($"the menu with \"{last}\"", () =>
+        {
+            items = [];
+            foreach (AutomationElement i in OtherWindows(titled: false).SelectMany(w => All(w, ControlType.MenuItem)))
+            {
+                items[i.Current.Name] = i;
+            }
+
+            return items.ContainsKey(last);
+        }, () => $"the open menus have [{string.Join(", ", items.Keys)}]");
+        return items;
+    }
 
     public void WaitForNoMenu() => WaitFor("the menu to close", () => !OtherWindows(titled: false).Any(w => All(w, ControlType.MenuItem).Any()));
 
