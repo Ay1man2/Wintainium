@@ -51,16 +51,27 @@
     </Setter>
   </Style>
 
-  <!-- The buttons: all the same size; the border shows which one the keyboard is on. -->
+  <!-- shows which button the keyboard is on; a mouse click doesn't bring it up -->
+  <Style x:Key="BoxFocus">
+    <Setter Property="Control.Template">
+      <Setter.Value>
+        <ControlTemplate>
+          <Rectangle Stroke="#F9E2AF" StrokeThickness="2" RadiusX="6" RadiusY="6"/>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- The bottom buttons of every box and window: all the same size. -->
   <Style TargetType="Button" x:Key="BoxButton">
     <Setter Property="Background" Value="#313244"/>
     <Setter Property="Foreground" Value="#CDD6F4"/>
-    <!-- 2 more on each side than it looks: the focus border is transparent -->
-    <Setter Property="MinWidth" Value="78"/>
-    <Setter Property="Padding" Value="12,7"/>
+    <!-- 2 more on each side than it looks: room for the focus border -->
+    <Setter Property="MinWidth" Value="96"/>
+    <Setter Property="Padding" Value="16,9"/>
     <Setter Property="Margin" Value="4,0,0,0"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource BoxFocus}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -70,7 +81,6 @@
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#F9E2AF"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -81,6 +91,29 @@
     <Setter Property="Background" Value="#CBA6F7"/>
     <Setter Property="Foreground" Value="#1E1E2E"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+
+  <!-- The tick box of BoxTick on its own, for rows that hold more than a label. -->
+  <Style TargetType="CheckBox" x:Key="BoxTickOnly">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource BoxFocus}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Border x:Name="box" Width="18" Height="18" CornerRadius="4" BorderThickness="1" BorderBrush="#6C7086" Background="#1E1E2E">
+            <Path x:Name="tick" Data="M 3,8 L 6.5,11.5 L 13,4.5" Stroke="#1E1E2E" StrokeThickness="2" Visibility="Hidden"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Opacity" Value="0.82"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="box" Property="Background" Value="#CBA6F7"/>
+              <Setter TargetName="box" Property="BorderBrush" Value="#CBA6F7"/>
+              <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <Style TargetType="TextBox" x:Key="BoxInput">
