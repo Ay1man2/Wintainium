@@ -124,7 +124,7 @@ public static partial class ZipInstaller
         try
         {
             string exeName = app.InstallDir.Length > 0 ? "" : Path.GetFileName(exe);
-            unpacked = await Archives.ExpandAsync(file, dir, ctx, exeName, Prepare, cancel).ConfigureAwait(false);
+            unpacked = await Archives.ExpandAsync(file, dir, ctx, exeName, Prepare, cancel: cancel).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is UnsafeArchiveException or InvalidDataException or IOException or UnauthorizedAccessException)
         {

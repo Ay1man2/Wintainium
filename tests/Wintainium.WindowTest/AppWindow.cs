@@ -49,7 +49,7 @@ internal sealed class AppWindow : IDisposable
     public IReadOnlyList<string> Log => Texts(ById("LogScroll"));
 
     /// <summary>The app names in the list, top to bottom.</summary>
-    public IReadOnlyList<string> Apps => [.. Rows().Select(r => Texts(r).FirstOrDefault("(no text yet)"))];
+    public IReadOnlyList<string> Apps => [.. Rows().Select(NameIn).OfType<string>()];
 
     public void Shot(string part = "")
     {
@@ -111,6 +111,25 @@ internal sealed class AppWindow : IDisposable
     /// <summary>Presses a dialog's button by its text, when another dialog may follow.</summary>
     public void Press(AutomationElement dialog, string button) =>
         Press(Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)));
+
+    /// <summary>Fills in a dialog's text box by its x:Name.</summary>
+    public void Type(AutomationElement dialog, string id, string text) =>
+        ((ValuePattern)Wait($"the {id} box", () => Part(dialog, id)).GetCurrentPattern(ValuePattern.Pattern)).SetValue(text);
+
+    /// <summary>What a dialog's text box holds, by its x:Name.</summary>
+    public string ValueOf(AutomationElement dialog, string id) =>
+        ((ValuePattern)Wait($"the {id} box", () => Part(dialog, id)).GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
+
+    /// <summary>Picks a dialog's radio button by its text.</summary>
+    public void Pick(AutomationElement dialog, string option) => ((SelectionItemPattern)Wait($"the option {option}", () =>
+        All(dialog, ControlType.RadioButton).FirstOrDefault(r => r.Current.Name == option)).GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+
+    /// <summary>True when a dialog's button can be pressed.</summary>
+    public static bool IsOn(AutomationElement dialog, string button) =>
+        All(dialog, ControlType.Button).Any(b => b.Current.Name == button && b.Current.IsEnabled);
+
+    public void WaitForText(AutomationElement dialog, string text) =>
+        WaitFor($"\"{text}\"", () => Texts(dialog).Any(t => t.Contains(text, StringComparison.Ordinal)));
 
     /// <summary>The rows of a choice, top to bottom.</summary>
     public static IReadOnlyList<string> Choices(AutomationElement dialog) => [.. All(dialog, ControlType.ListItem).Select(i => i.Current.Name)];
@@ -246,12 +265,18 @@ internal sealed class AppWindow : IDisposable
         Main.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id))
         ?? throw new StepFailedException($"the window has no \"{id}\"");
 
+    private static AutomationElement? Part(AutomationElement dialog, string id) =>
+        dialog.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
+
     private IEnumerable<AutomationElement> Rows() => All(ById("Grid"), ControlType.DataItem);
 
     private IEnumerable<AutomationElement> RowButtonElements() => Rows().SelectMany(r => All(r, ControlType.Button)).Where(b => !b.Current.IsOffscreen);
 
+    /// <summary>The app a row is for, or null while the row is still being drawn.</summary>
+    private static string? NameIn(AutomationElement row) => Texts(row).FirstOrDefault();
+
     private AutomationElement Row(string appName) =>
-        Rows().FirstOrDefault(r => Texts(r).FirstOrDefault() == appName) ?? throw new StepFailedException($"{appName} is not in the list");
+        Rows().FirstOrDefault(r => NameIn(r) == appName) ?? throw new StepFailedException($"{appName} is not in the list");
 
     /// <summary>The middle of the app's name on screen.</summary>
     private System.Windows.Point NameOf(string appName) => Middle(All(Row(appName), ControlType.Text).First());

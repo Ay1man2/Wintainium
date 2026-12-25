@@ -145,10 +145,10 @@ public sealed class AppSession : IDisposable
     public void WriteLookupNotes() => LookupNotes.Write(Rows, Log, Token.Expires, DateTime.Now);
 
     /// <summary>What updates need: the HTTP client, log, dialogs and Windows, with this session's folders.</summary>
-    public InstallContext InstallContext(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null) => new()
+    public InstallContext InstallContext(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null, ILog? log = null) => new()
     {
         Http = Http,
-        Log = Log,
+        Log = log ?? Log,
         Prompts = prompts,
         Shell = shell,
         Threats = threats,
@@ -161,9 +161,10 @@ public sealed class AppSession : IDisposable
         new(InstallContext(prompts, shell, threats, progress), List, LatestReleaseAsync);
 
     /// <summary>Add app with this session's folders, looking releases up with the saved token.</summary>
-    public AddApp AddApp(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null)
+    /// <param name="log">Where its messages go; this session's log when null.</param>
+    public AddApp AddApp(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null)
     {
-        InstallContext ctx = InstallContext(prompts, shell, threats);
+        InstallContext ctx = InstallContext(prompts, shell, threats, log: log);
         return new AddApp(ctx, new Updater(ctx, List, LatestReleaseAsync), List, InstallRoot, LatestReleaseAsync);
     }
 

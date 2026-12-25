@@ -91,6 +91,34 @@
     <Setter Property="Padding" Value="6,5"/>
   </Style>
 
+  <!-- One of a few answers side by side: looks and works like the rows of a choice. -->
+  <Style TargetType="RadioButton" x:Key="BoxOption">
+    <Setter Property="Background" Value="#313244"/>
+    <Setter Property="Foreground" Value="#CDD6F4"/>
+    <Setter Property="Padding" Value="12,8"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="2" BorderBrush="Transparent">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#F9E2AF"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter Property="Background" Value="#CBA6F7"/>
+              <Setter Property="Foreground" Value="#1E1E2E"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- A full-width row that looks like a button; the selected one is highlighted. -->
   <Style TargetType="ListBoxItem" x:Key="BoxRow">
     <Setter Property="Background" Value="#313244"/>

@@ -18,7 +18,7 @@ internal static class Steps
         ("update all", UpdateAll),
         ("files alike", FilesAlike),
         ("whats new", WhatsNew),
-        ("add app cancel", AddAppCancel),
+        ("add app", AddApp),
         ("right-click menu", RightClickMenu),
         ("close", Close),
     ];
@@ -170,11 +170,31 @@ internal static class Steps
         app.WaitForNoDialog();
     }
 
-    private static void AddAppCancel(AppWindow app, SampleData data)
+    /// <summary>Without a network the lookup fails, so this goes through the fields up to Add, then cancels.</summary>
+    private static void AddApp(AppWindow app, SampleData data)
     {
         app.Click("BtnAdd");
-        AutomationElement add = app.Dialog("URL");
-        app.Shot();
+        AutomationElement add = app.Dialog("Paste or drop a link to an app");
+        app.Shot("empty");
+        True(!AppWindow.IsOn(add, "Install"), "Install is on before there is a link");
+        app.Type(add, "LinkBox", "just words");
+        app.Press(add, "Look up");
+        app.WaitForText(add, "That doesn't look like a link");
+
+        app.Type(add, "LinkBox", "https://github.com/example/tin-whistle");
+        app.Press(add, "Look up");
+        app.WaitForText(add, "Could not read the releases");
+        True(!AppWindow.IsOn(add, "Install"), "Install is on without a release");
+        app.Shot("no-release");
+        app.Press(add, "Edit");
+        True(app.ValueOf(add, "NameBox") == "tin-whistle", $"the name should be filled in, not \"{app.ValueOf(add, "NameBox")}\"");
+        True(app.ValueOf(add, "FolderBox").EndsWith("tin-whistle", StringComparison.Ordinal), $"the folder is \"{app.ValueOf(add, "FolderBox")}\"");
+        app.Shot("fields");
+        app.Pick(add, "I already have it");
+        True(!AppWindow.IsOn(add, "Add"), "Add is on before the program is picked");
+        app.Type(add, "HaveBox", data.AnyProgram);
+        app.WaitFor("Add to be on", () => AppWindow.IsOn(add, "Add"));
+        app.Shot("have-it");
         app.Answer(add, "Cancel");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
