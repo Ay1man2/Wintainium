@@ -523,6 +523,19 @@ public partial class MainWindow : Window
         ZipItem.ToolTip = noZip ?? "Update by unpacking the release zip into the app's folder (backed up first)";
     }
 
+    private async void MenuEdit_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || session is null || RequireSelected() is not AppRow r)
+        {
+            return;
+        }
+
+        if (EditWindow.Run(this, session, r))
+        {
+            await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
+        }
+    }
+
     private async void MenuChangeExe_Click(object sender, RoutedEventArgs e)
     {
         if (busy || session is null || RequireSelected() is not AppRow r)
@@ -530,20 +543,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var pick = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = $"Pick the program for {r.App}",
-            Filter = "Programs (*.exe)|*.exe",
-            DereferenceLinks = true,
-            CheckFileExists = true,
-        };
-        string? start = StartFolder(Path.GetDirectoryName(r.Exe));
-        if (start is not null)
-        {
-            pick.InitialDirectory = start;
-        }
-
-        if (pick.ShowDialog(this) != true)
+        if (Pickers.Exe(this, $"Pick the program for {r.App}", r.Exe) is not string picked)
         {
             return;
         }
@@ -551,7 +551,7 @@ public partial class MainWindow : Window
         AppSession s = session;
         await RunBusyAsync("Saving...", async () =>
         {
-            if (EntryEdits.ChangeExe(s, r, pick.FileName))
+            if (EntryEdits.ChangeExe(s, r, picked))
             {
                 await RefreshGridAsync(force: false);
             }
@@ -565,18 +565,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var pick = new Microsoft.Win32.OpenFolderDialog
-        {
-            Title = $"Folder that {r.App}'s release zip unpacks into",
-            Multiselect = false,
-        };
-        string? start = StartFolder(EntryEdits.DefaultZipFolder(r));
-        if (start is not null)
-        {
-            pick.InitialDirectory = start;
-        }
-
-        if (pick.ShowDialog(this) != true)
+        if (Pickers.Folder(this, $"Folder that {r.App}'s release zip unpacks into", EntryEdits.DefaultZipFolder(r)) is not string picked)
         {
             return;
         }
@@ -584,25 +573,11 @@ public partial class MainWindow : Window
         AppSession s = session;
         await RunBusyAsync("Saving...", async () =>
         {
-            if (EntryEdits.SwitchToZip(s, r, pick.FolderName, prompts))
+            if (EntryEdits.SwitchToZip(s, r, picked, prompts))
             {
                 await RefreshGridAsync(force: false);
             }
         });
-    }
-
-    /// <summary>The folder a picker opens in: the given one, or its nearest parent that exists.</summary>
-    internal static string? StartFolder(string? folder)
-    {
-        for (string? d = folder; !string.IsNullOrEmpty(d); d = Path.GetDirectoryName(d))
-        {
-            if (Directory.Exists(d))
-            {
-                return d;
-            }
-        }
-
-        return null;
     }
 
     private void MenuPage_Click(object sender, RoutedEventArgs e) => Quick(r => RowActions.OpenPage(r, shell, log, quietWhenMissing: true));

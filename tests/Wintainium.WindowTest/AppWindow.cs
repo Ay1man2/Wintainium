@@ -171,6 +171,14 @@ internal sealed class AppWindow : IDisposable
     public static IReadOnlyList<(string Name, bool Ticked)> Ticks(AutomationElement dialog) => [.. All(dialog, ControlType.CheckBox)
         .Select(c => (c.Current.Name, ((TogglePattern)c.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState == ToggleState.On))];
 
+    /// <summary>Ticks or unticks a dialog's check box by its text.</summary>
+    public static void Tick(AutomationElement dialog, string box) =>
+        ((TogglePattern)All(dialog, ControlType.CheckBox).First(b => b.Current.Name == box).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+
+    /// <summary>Selects a row of a choice.</summary>
+    public static void PickRow(AutomationElement dialog, string row) =>
+        ((SelectionItemPattern)All(dialog, ControlType.ListItem).First(i => i.Current.Name == row).GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+
     public void WaitForNoDialog() => WaitFor("the dialog to close", () => !OtherWindows(titled: true).Any());
 
     /// <summary>Right-clicks an app and returns its menu's items by text.</summary>

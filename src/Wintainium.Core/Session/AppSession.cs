@@ -169,10 +169,17 @@ public sealed class AppSession : IDisposable
     }
 
     /// <summary>Looks one app up with the saved token, without the cache.</summary>
-    private async Task<ReleaseInfo?> LatestReleaseAsync(AppEntry entry, CancellationToken cancel)
+    internal async Task<ReleaseInfo?> LatestReleaseAsync(AppEntry entry, CancellationToken cancel)
     {
         string? token = await Token.GetLookupTokenAsync(Http, Log, cancel).ConfigureAwait(false);
         return await new ReleaseSources(Http, token).GetLatestAsync(entry, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>The tags of a GitHub app's releases, newest first, with the saved token.</summary>
+    internal async Task<IReadOnlyList<string>> ReleaseTagsAsync(AppEntry entry, CancellationToken cancel)
+    {
+        string? token = await Token.GetLookupTokenAsync(Http, Log, cancel).ConfigureAwait(false);
+        return await new ReleaseSources(Http, token).GetTagsAsync(entry, cancel).ConfigureAwait(false);
     }
 
     /// <summary>

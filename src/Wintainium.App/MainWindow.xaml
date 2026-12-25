@@ -125,6 +125,7 @@
           <MenuItem Header="Open release page" Click="MenuPage_Click"/>
           <MenuItem Header="Open folder" Click="MenuFolder_Click"/>
           <Separator/>
+          <MenuItem Header="Edit..." Click="MenuEdit_Click" ToolTip="Name, program, folder, releases, file and how it updates"/>
           <MenuItem x:Name="ChangeExeItem" Header="Change exe path..." Click="MenuChangeExe_Click"
                     ToolTipService.ShowOnDisabled="True"/>
           <MenuItem x:Name="ZipItem" Header="Switch to zip install..." Click="MenuZip_Click"

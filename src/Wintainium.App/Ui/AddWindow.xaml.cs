@@ -479,7 +479,7 @@ public partial class AddWindow : BoxWindow
         return pick.ShowDialog(this) == true ? pick.FolderName : null;
     }
 
-    private static string? StartFolder(string typed) => MainWindow.StartFolder(AppEntry.Expand(typed.Trim().Trim('"')));
+    private static string? StartFolder(string typed) => Pickers.StartFolder(AppEntry.Expand(typed.Trim().Trim('"')));
 
     // ---- Install (or Add) ----
 

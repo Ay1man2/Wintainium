@@ -1,0 +1,147 @@
+<ui:BoxWindow x:Class="Wintainium.App.Ui.EditWindow"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:ui="clr-namespace:Wintainium.App.Ui"
+              Title="Edit app" Width="680">
+  <ui:BoxWindow.Resources>
+    <Style TargetType="TextBlock" x:Key="Label">
+      <Setter Property="Foreground" Value="#A6ADC8"/>
+      <Setter Property="Margin" Value="0,8,0,0"/>
+    </Style>
+    <Style TargetType="TextBlock" x:Key="Note">
+      <Setter Property="Foreground" Value="#A6ADC8"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,4,0,0"/>
+      <Style.Triggers>
+        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style TargetType="TextBox" x:Key="Field" BasedOn="{StaticResource BoxInput}">
+      <Setter Property="Padding" Value="6,5"/>
+      <Setter Property="MinHeight" Value="33"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Style.Triggers>
+        <!-- filled in with the button beside it -->
+        <Trigger Property="IsReadOnly" Value="True"><Setter Property="Background" Value="#181825"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style TargetType="Button" x:Key="Pick" BasedOn="{StaticResource BoxButton}">
+      <Setter Property="MinWidth" Value="92"/>
+      <Setter Property="Margin" Value="6,-1,0,0"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+      <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+    </Style>
+    <Style TargetType="Grid" x:Key="Row">
+      <Setter Property="Margin" Value="0,0,8,14"/>
+    </Style>
+  </ui:BoxWindow.Resources>
+  <Grid Margin="0,4,0,0">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- on a small screen the fields scroll, so the buttons stay visible -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel>
+        <Grid Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Label}" Text="Name"/>
+          <TextBox x:Name="NameBox" Grid.Column="1" Style="{StaticResource Field}" AutomationProperties.Name="Name"/>
+        </Grid>
+
+        <Grid Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Label}" Text="Program"/>
+          <TextBox x:Name="ExeBox" Grid.Column="1" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Program"/>
+          <Button x:Name="ExeButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Browse..." AutomationProperties.Name="Browse for the program" Click="Exe_Click"/>
+        </Grid>
+
+        <Grid Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Label}" Text="Folder"/>
+          <TextBox x:Name="FolderBox" Grid.Column="1" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Folder"/>
+          <Button x:Name="FolderButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Browse..." AutomationProperties.Name="Browse for the folder" Click="Folder_Click"/>
+        </Grid>
+
+        <Grid x:Name="ReleasesRow" Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Label}" Text="Releases"/>
+          <StackPanel Grid.Column="1">
+            <!-- 2 less at the sides for the focus borders, so it lines up with the text boxes -->
+            <UniformGrid Rows="1" Margin="-2,-1,-2,0">
+              <RadioButton x:Name="StableChoice" Style="{StaticResource BoxOption}" Margin="0,0,4,0" Content="Stable only" Checked="Follow_Checked"/>
+              <RadioButton x:Name="PreChoice" Style="{StaticResource BoxOption}" Margin="2,0" Content="Pre-releases too" Checked="Follow_Checked"/>
+              <RadioButton x:Name="TagChoice" Style="{StaticResource BoxOption}" Margin="4,0,0,0" Content="One rolling tag" Checked="Follow_Checked"
+                           ToolTip="A tag that keeps getting new files, such as nightly or latest"/>
+            </UniformGrid>
+            <DockPanel x:Name="TagPanel" Margin="0,8,0,0">
+              <Button x:Name="TagButton" DockPanel.Dock="Right" Style="{StaticResource Pick}" Content="Choose..." AutomationProperties.Name="Choose the tag" Click="Tag_Click"/>
+              <TextBox x:Name="TagBox" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Rolling tag"/>
+            </DockPanel>
+            <TextBlock x:Name="TagNote" Style="{StaticResource Note}"/>
+          </StackPanel>
+        </Grid>
+
+        <Grid x:Name="FileRow" Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Label}" Text="File to get"/>
+          <StackPanel Grid.Column="1">
+            <TextBox x:Name="FileBox" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="File to get"/>
+            <TextBlock x:Name="FileNote" Style="{StaticResource Note}"/>
+          </StackPanel>
+          <Button x:Name="FileButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Choose..." AutomationProperties.Name="Choose the file" Click="File_Click"/>
+        </Grid>
+
+        <Grid Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Label}" Text="Update by"/>
+          <StackPanel Grid.Column="1">
+            <ItemsControl x:Name="MethodList" Focusable="False" Margin="-2,-1,-2,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BoxButton}" MinWidth="0" Padding="10,4" Tag="Down"
+                            ToolTip="Move down" AutomationProperties.Name="{Binding DownName}" Click="Move_Click">
+                      <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="10" Text="&#xE70D;"/>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BoxButton}" MinWidth="0" Padding="10,4" Tag="Up"
+                            ToolTip="Move up" AutomationProperties.Name="{Binding UpName}" Click="Move_Click">
+                      <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="10" Text="&#xE70E;"/>
+                    </Button>
+                    <CheckBox Style="{StaticResource BoxTick}" Margin="0" IsChecked="{Binding On}"
+                              AutomationProperties.Name="{Binding Label}" Click="Method_Click">
+                      <TextBlock TextWrapping="Wrap"><Run Text="{Binding Label, Mode=OneTime}" FontWeight="SemiBold"/><Run Text="{Binding About, Mode=OneTime}" Foreground="#A6ADC8"/></TextBlock>
+                    </CheckBox>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Note}" Text="The first ticked one is used first. Use the arrows to change the order."/>
+          </StackPanel>
+        </Grid>
+
+        <Grid x:Name="GraceRow" Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Label}" Text="Grace period"/>
+          <StackPanel Grid.Column="1">
+            <TextBox x:Name="GraceBox" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Grace period"/>
+            <TextBlock Style="{StaticResource Note}" Text="How much newer a release must be to count as an update, when version numbers can't be compared. Raise it for nightlies."/>
+          </StackPanel>
+          <Button x:Name="GraceButton" Grid.Column="2" Style="{StaticResource Pick}" Content="Choose..." AutomationProperties.Name="Choose the grace period" Click="Grace_Click"/>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+
+    <TextBlock x:Name="Problem" Grid.Row="1" Style="{StaticResource Note}" FontSize="13" Foreground="#F38BA8" Margin="0"
+               AutomationProperties.LiveSetting="Assertive"/>
+  </Grid>
+  <ui:BoxWindow.Buttons>
+    <StackPanel Orientation="Horizontal">
+      <Button x:Name="SaveButton" Style="{StaticResource BoxPrimary}" Content="Save" IsDefault="True" Click="Save_Click"/>
+      <Button x:Name="CancelButton" Style="{StaticResource BoxButton}" Content="Cancel" IsCancel="True"/>
+    </StackPanel>
+  </ui:BoxWindow.Buttons>
+</ui:BoxWindow>

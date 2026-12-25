@@ -63,6 +63,13 @@ internal sealed class SampleData : IDisposable
 
     private string SettingsFile => Path.Combine(Folder, "wintainium-settings.json");
 
+    /// <summary>What wintainium-apps.json says about an app now, or null when it isn't in it.</summary>
+    public JsonObject? Saved(string appName) => JsonNode.Parse(File.ReadAllText(ListFile))!.AsArray()
+        .Select(a => a!.AsObject()).FirstOrDefault(a => a["name"]!.GetValue<string>() == appName);
+
+    /// <summary>Puts the list back as the test wrote it.</summary>
+    public void RestoreList() => File.WriteAllBytes(ListFile, listAtStart);
+
     private string ListFile => Path.Combine(Folder, "wintainium-apps.json");
 
     public void Dispose()
