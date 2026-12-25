@@ -57,7 +57,6 @@ public static partial class ZipInstaller
         string? backup = null;
         bool hadFolder = false;
         bool startedMeanwhile = false;
-        bool copying = false;
 
         // the app can be started while its update downloads, unpacks or is backed up; its files are locked then
         bool StartedMeanwhile()
@@ -71,7 +70,7 @@ public static partial class ZipInstaller
             return startedMeanwhile;
         }
 
-        bool Prepare(string into)
+        bool Install(string unpackedTo, string into, Action<string> copied)
         {
             // Cancel is switched off before it is checked, so no click can land in between; from here on
             // the backup and the copy always run to the end.
@@ -83,13 +82,20 @@ public static partial class ZipInstaller
             }
 
             target = into;
-            hadFolder = Directory.Exists(into);
-            if (!hadFolder)
+            IReadOnlyList<string> clashes = FolderUpdate.FindClashes(unpackedTo, into);
+            if (clashes.Select(c => Path.Combine(into, c)).FirstOrDefault(c => HoldsProgram(c, exe)) is string own)
             {
-                copying = true;
-                return true;
+                log.Write($"  The new release has a {(File.Exists(own) ? "folder" : "file")} where {own} is now, which {app.Name} is tracked by.", LogColor.Red);
+                log.Write($"  Nothing was changed. The download is saved at: {file}", LogColor.Red);
+                return false;
             }
 
+            hadFolder = Directory.Exists(into);
+            return (!hadFolder || BackUp(into)) && Copy(new FolderUpdate(unpackedTo, into, backup, exe, clashes), copied);
+        }
+
+        bool BackUp(string into)
+        {
             string name = BackupName(into, ctx.Now());
             if (!string.Equals(into, dir, StringComparison.OrdinalIgnoreCase))
             {
@@ -107,7 +113,6 @@ public static partial class ZipInstaller
                 }
 
                 backup = name;
-                copying = true;
                 return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -119,25 +124,41 @@ public static partial class ZipInstaller
             }
         }
 
+        bool Copy(FolderUpdate update, Action<string> copied)
+        {
+            void Sleep(TimeSpan wait) => ctx.Delay(wait, CancellationToken.None).GetAwaiter().GetResult();
+            try
+            {
+                update.Run(copied, Sleep);
+            }
+#pragma warning disable CA1031 // whatever stopped the copy, the folder is put back
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                log.Write($"  {ex.Message}", LogColor.Red);
+                ReportUndo(target, backup, update.Undo(Sleep), log);
+                return false;
+            }
+
+            foreach ((string path, string keptAs) in update.MovedAside)
+            {
+                bool folder = Directory.Exists(keptAs);
+                log.Write($"  {path} was a {(folder ? "folder" : "file")} and is a {(folder ? "file" : "folder")} in the new release. The old one was kept as {Path.GetFileName(keptAs)}.", LogColor.Yellow);
+            }
+
+            return true;
+        }
+
         ctx.Progress?.Working(canCancel: true);
         UnpackResult? unpacked;
         try
         {
             string exeName = app.InstallDir.Length > 0 ? "" : Path.GetFileName(exe);
-            unpacked = await Archives.ExpandAsync(file, dir, ctx, exeName, Prepare, cancel: cancel).ConfigureAwait(false);
+            unpacked = await Archives.ExpandAsync(file, dir, ctx, exeName, Install, cancel: cancel).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is UnsafeArchiveException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
             log.Write($"  {ex.Message}", LogColor.Red);
-            if (copying)
-            {
-                log.Write($"  The update stopped part-way: some files in {target} may already be the new ones.", LogColor.Red);
-                log.Write(
-                    backup is null ? "  Close any program using that folder and update again."
-                        : $"  To go back, delete {target} and rename {backup} back. Or close any program using that folder and update again.",
-                    LogColor.Red);
-            }
-
             return UpdateResult.NotDone;
         }
 
@@ -159,6 +180,40 @@ public static partial class ZipInstaller
         }
 
         return UpdateResult.Done;
+    }
+
+    /// <summary>True when <paramref name="path"/> is the file the app is tracked by, or a folder it is in.</summary>
+    private static bool HoldsProgram(string path, string exe) =>
+        File.Exists(exe) && (Path.GetFullPath(exe) + Path.DirectorySeparatorChar)
+            .StartsWith(Path.GetFullPath(path) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    private static void ReportUndo(string dir, string? backup, IReadOnlyList<string> notPutBack, ILog log)
+    {
+        if (notPutBack.Count == 0)
+        {
+            log.Write(
+                backup is null ? "  The update stopped part-way. The files it had unpacked were removed again."
+                    : $"  The update stopped part-way. {dir} was put back as it was. The backup was kept too: {backup}",
+                LogColor.Red);
+            log.Write("  Close any program using that folder and update again.", LogColor.Red);
+            return;
+        }
+
+        log.Write($"  The update stopped part-way, and {notPutBack.Count} item(s) in {dir} could not be put back:", LogColor.Red);
+        foreach (string f in notPutBack.Take(LeftoversListed))
+        {
+            log.Write("    " + Path.GetRelativePath(dir, f), LogColor.Red);
+        }
+
+        if (notPutBack.Count > LeftoversListed)
+        {
+            log.Write($"    ...and {notPutBack.Count - LeftoversListed} more", LogColor.Red);
+        }
+
+        log.Write(
+            backup is null ? "  Close any program using that folder and update again."
+                : $"  To go back, rename {dir} to something else and rename {backup} back. Or close any program using that folder and update again.",
+            LogColor.Red);
     }
 
     /// <summary>True when the app is a program that is running now, so its files are in use.</summary>

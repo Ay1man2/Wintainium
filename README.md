@@ -181,7 +181,7 @@ It only reads files. You tick what to add, can rename entries, and **Scan anothe
 - itch.io has no public release API, so the version is read from the game's page and updates open that page. itch.io sometimes refuses automated page requests for a few minutes.
 - **site busy** means a release site (anything other than GitHub) didn't answer; try Refresh later. If Wintainium checked that app before, it shows the last known version marked **(cached)** instead, with a note saying when it was fetched. **token rejected** and **rate limited** only ever refer to GitHub.
 - The `emudeck` method calls EmuDeck's own scripts from `%APPDATA%\EmuDeck\backend`. Where EmuDeck pins an old build (ScummVM at the time of writing), use `zip` with the project's own releases.
-- `zip` updates replace the files a release contains. Your settings normally live outside those files, and the folder is backed up first.
+- `zip` updates replace the files a release contains. Your settings normally live outside those files, and the folder is backed up first. If an update fails part-way, the folder is put back as it was.
 - To track a mod, add its repo and either let Wintainium install it, or give the mod's folder when asked for the .exe. If the mod is loaded from another program's folder (an emulator's mod folder, say), set `installDir` to that folder so updates land where they are used.
 
 ## Tests
