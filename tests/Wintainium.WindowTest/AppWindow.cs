@@ -17,6 +17,7 @@ internal sealed class AppWindow : IDisposable
     private readonly Process process;
     private readonly Stopwatch sinceStart = Stopwatch.StartNew();
     private IntPtr main;
+    private System.Windows.Point clicked;
 
     public AppWindow(string exe, string dataFolder)
     {
@@ -222,7 +223,7 @@ internal sealed class AppWindow : IDisposable
             }
 
             return items.ContainsKey(last);
-        }, () => $"the open menus have [{string.Join(", ", items.Keys)}]");
+        }, () => $"the open menus have [{string.Join(", ", items.Keys)}], the last click on an app was at {clicked}");
         return items;
     }
 
@@ -325,12 +326,12 @@ internal sealed class AppWindow : IDisposable
         Rows().FirstOrDefault(r => NameIn(r) == appName) ?? throw new StepFailedException($"{appName} is not in the list");
 
     /// <summary>
-    /// The middle of the app's name on screen, scrolled into view first. Right after the list changed it has no
+    /// The middle of the app's name on screen, scrolled into view and at rest. Right after the list changed it has no
     /// place on screen yet, and a click there would land in the corner of the window instead.
     /// </summary>
     private System.Windows.Point NameOf(string appName)
     {
-        AutomationElement? name = null;
+        System.Windows.Rect at = System.Windows.Rect.Empty;
         WaitFor($"{appName} to be on screen", () =>
         {
             AutomationElement row = Row(appName);
@@ -339,17 +340,19 @@ internal sealed class AppWindow : IDisposable
                 ((ScrollItemPattern)scroll).ScrollIntoView();
             }
 
-            name = All(row, ControlType.Text).First();
-            return !name.Current.IsOffscreen && !name.Current.BoundingRectangle.IsEmpty;
-        });
-        return Middle(name!);
+            AutomationElement name = All(row, ControlType.Text).First();
+            System.Windows.Rect before = at;
+            at = name.Current.BoundingRectangle;
+            return at == before && !at.IsEmpty && !name.Current.IsOffscreen
+                && ById("Grid").Current.BoundingRectangle.Contains(Middle(name));
+        }, () => $"its name is at [{at}]");
+        clicked = Middle(at);
+        return clicked;
     }
 
-    private static System.Windows.Point Middle(AutomationElement e)
-    {
-        System.Windows.Rect r = e.Current.BoundingRectangle;
-        return new System.Windows.Point(r.X + (r.Width / 2), r.Y + (r.Height / 2));
-    }
+    private static System.Windows.Point Middle(AutomationElement e) => Middle(e.Current.BoundingRectangle);
+
+    private static System.Windows.Point Middle(System.Windows.Rect r) => new(r.X + (r.Width / 2), r.Y + (r.Height / 2));
 
     /// <summary>The app's other windows: dialogs have a title, menus have none.</summary>
     private IEnumerable<AutomationElement> OtherWindows(bool titled) => Native.VisibleWindows(process.Id)
