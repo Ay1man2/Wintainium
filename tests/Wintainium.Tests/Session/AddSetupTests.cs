@@ -188,6 +188,33 @@ public sealed class AddSetupTests : IDisposable
     private static FoundPrograms Find(InstalledProgram[] before, InstalledProgram[] after, params string[] broad) =>
         InstalledFinder.Find(before, after, ["PrismLauncher"], broad);
 
+    /// <summary>What the setup of Prism Launcher 12.0.0 writes, with the Visual C++ runtime it can install along the way.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_entries_of_the_real_prism_setup_lead_to_its_program(bool withIcon)
+    {
+        string exe = Exe("Programs/PrismLauncher/prismlauncher.exe");
+        Exe("Programs/PrismLauncher/prismlauncher_filelink.exe");
+        Exe("Programs/PrismLauncher/prismlauncher_updater.exe");
+        Exe("Programs/PrismLauncher/uninstall.exe");
+        string runtime = Exe("Package Cache/{8bdfe669}/VC_redist.x64.exe");
+        var other = new InstalledProgram("o", "Other", Exe("O/other.exe"), "", "");
+        FoundPrograms found = Find(
+            [other],
+            [
+                new("vc", "Microsoft Visual C++ v14 Redistributable (x64)", runtime + ",0", "", "14.50"),
+                other,
+                new("p", "Prism Launcher", withIcon ? exe : "", rig.Dir.File("Programs/PrismLauncher"), "12.0.0"),
+                new("Prism Launcher.lnk", "Prism Launcher", withIcon ? exe : "", "", "1"),
+            ],
+            rig.Dir.File("Programs"));
+        Assert.Equal(exe, found.Programs[found.Likely!.Value]);
+        Assert.DoesNotContain(runtime, found.Programs);
+        Assert.DoesNotContain(other.Program, found.Programs);
+        Assert.Equal(withIcon ? 1 : 2, found.Programs.Count); // without an icon, the folder's file link helper is listed too
+    }
+
     [Fact]
     public void An_app_that_was_there_already_is_found_by_its_name()
     {
