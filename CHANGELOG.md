@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- **Scan** is a button in the toolbar again, next to **Get apps**, instead of an item under **More**. **Re-check all** and **Setup** stay under **More**.
+
 ### Fixed
 - **Add app** with a setup file (an .msi, or an .exe such as `App-Setup-1.0.exe`) now runs that setup. It used to copy the setup file into the install folder and track it as if it were the app. While the setup is open Wintainium waits, then it looks for the installed app and asks you to check that it is the right one; **Browse** picks another program, and **Look again** searches once more. The entry then shows the installed app's version, opens the app, and updates through its installer. If a file's name doesn't say what it is but it looks like a setup inside, you are asked, and **Edit** in Add app has a check box to change it.
 

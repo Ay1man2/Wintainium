@@ -20,6 +20,7 @@ internal static class Steps
         ("whats new", WhatsNew),
         ("add app", AddApp),
         ("get apps", GetApps),
+        ("scan", Scan),
         ("right-click menu", RightClickMenu),
         ("skip a version", SkipVersion),
         ("font choice", FontChoice),
@@ -237,6 +238,17 @@ internal static class Steps
         True(data.ListUnchanged, "a failed install changed wintainium-apps.json");
     }
 
+    /// <summary>The toolbar's Scan opens the scan window; closing it stops the scan and adds nothing.</summary>
+    private static void Scan(AppWindow app, SampleData data)
+    {
+        app.Click("BtnScan");
+        AutomationElement scan = app.Dialog("Find apps you already have");
+        app.Shot();
+        app.Answer(scan, "Close");
+        app.WaitUntilReady();
+        True(data.ListUnchanged, "closing Scan changed wintainium-apps.json");
+    }
+
     private static void RightClickMenu(AppWindow app, SampleData data)
     {
         app.Select(SampleData.Updatable);
@@ -372,7 +384,7 @@ internal static class Steps
 
         IReadOnlyDictionary<string, AutomationElement> more = app.MoreMenu();
         app.Shot("more");
-        True(more.Keys.SequenceEqual(["Scan", "Re-check all", "Setup"]), $"More has: {string.Join(", ", more.Keys)}");
+        True(more.Keys.SequenceEqual(["Re-check all", "Setup"]), $"More has: {string.Join(", ", more.Keys)}");
         Native.PressEscape();
         app.WaitForNoMenu();
 

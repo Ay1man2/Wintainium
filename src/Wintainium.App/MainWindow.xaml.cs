@@ -52,7 +52,7 @@ public partial class MainWindow : Window
         shell = new UiShell(new WindowsShell(), Dispatcher);
         rowMenu = new MenuOpener(RowMenu);
         moreMenu = new MenuOpener(MoreMenu);
-        buttons = [BtnAll, BtnAdd, BtnGet, BtnRefresh, BtnMore];
+        buttons = [BtnAll, BtnAdd, BtnGet, BtnScan, BtnRefresh, BtnMore];
         PreviewKeyDown += Window_PreviewKeyDown;
         ContentRendered += Window_ContentRendered;
         Closing += Window_Closing;
@@ -469,7 +469,7 @@ public partial class MainWindow : Window
     private void BtnMore_Click(object sender, RoutedEventArgs e) => moreMenu.Open(BtnMore);
 
     // M-14: a refresh after Setup; after Scan only when something was added
-    private async void MenuScan_Click(object sender, RoutedEventArgs e)
+    private async void BtnScan_Click(object sender, RoutedEventArgs e)
     {
         if (busy || session is null)
         {
