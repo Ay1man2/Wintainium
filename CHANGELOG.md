@@ -4,6 +4,7 @@
 
 ### Changed
 - When a check fails, the log says what the site answered, such as "refused the check (403)", instead of always "didn't answer". **lookup failed** now comes with its reason.
+- **Scan** is a button in the toolbar again, next to **Get apps**, instead of an item under **More**. **Re-check all** and **Setup** stay under **More**.
 
 ### Fixed
 - ES-DE can be checked again. The project moved and closed its release list on GitLab, so Wintainium reads the release file ES-DE publishes there instead. Entries you already have work without a change.
