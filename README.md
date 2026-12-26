@@ -45,7 +45,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **Clean window:** search, an "Only show updates" filter, a short toolbar, a menu on each row (right-click, or the **...** at its end) with What's new, Launch, Open folder and more, and a log that stays folded until you open it or something goes wrong. The list appears at once from the last check, then refreshes in place. The font is Montserrat, or Segoe UI if you choose it in Setup.
 - **Mods and data packs too:** a release with no program inside (a widescreen patch, a texture pack) is tracked by the release you installed, and flagged when a newer one is published.
 - **Easy start:** download one file, `Wintainium.exe`, and double-click it. It installs itself for your user (no admin rights), and a short setup wizard asks where new apps should go, walks you through an optional no-permission GitHub token, finds the apps you already have, and adds shortcuts.
-- **Scan your PC:** **More > Scan** finds emulators and tools Wintainium recognizes at their usual paths, plus programs whose files came from GitHub, GitLab, Codeberg or itch.io, and adds the ones you select in one go. Read-only until you click Add.
+- **Scan your PC:** **Scan** finds emulators and tools Wintainium recognizes at their usual paths, plus programs whose files came from GitHub, GitLab, Codeberg or itch.io, and adds the ones you select in one go. Read-only until you click Add.
 - **Light on GitHub's rate limit:** lookups are cached for an hour, and an optional token is stored encrypted with Windows DPAPI. If a site is briefly down, the last known version is shown instead of an error.
 
 ## Contents
@@ -114,7 +114,7 @@ A build run this way always runs in place: it never installs itself.
 
 ## Updating and uninstalling
 
-**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **More > Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and asks before running it. Close Wintainium when asked, and it reopens updated.
+**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and asks before running it. Close Wintainium when asked, and it reopens updated.
 
 You can also update by hand: close Wintainium, then download and run the new [`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe). It replaces the installed version. Either way your app list, settings and token are kept, and an older exe never replaces a newer install.
 
@@ -146,7 +146,8 @@ In the window:
   - **Edit...** changes its name, program, folder, which releases and file to get, and how it updates. Nothing is written until **Save**.
   - **Skip this version** shows the app as "skipped" until a newer version is out. **Stop skipping** takes it back.
   - **Undo last update...** puts the version before the last zip update back from its backup. Saves, settings and other files changed since stay as they are. It works for zip updates made with v0.5.0 or newer.
-- **Scan, Re-check all and Setup** are under **More**.
+- **Scan** finds apps you already have; see [below](#find-what-you-have).
+- **Re-check all** and **Setup** are under **More**.
 - **Log** at the bottom left shows what Wintainium did.
 - **Keys:** F5 refreshes, and Delete removes the selected app from the list (asking first).
 
@@ -192,7 +193,7 @@ The token is saved to `wintainium-token.xml`, encrypted with Windows DPAPI so on
 
 ## Find what you have
 
-Click **More > Scan** (or use step 4 of the setup wizard). Wintainium looks for:
+Click **Scan** (or use step 4 of the setup wizard). Wintainium looks for:
 
 - **Recognized apps** at their usual install paths, such as EmuDeck's emulators, ES-DE, Steam ROM Manager and Playnite. These come with the right release source and update method already filled in; the list is [`known-apps.json`](known-apps.json).
 - **Programs whose files came from a code-hosting site or an itch.io page**, using Windows' "downloaded from" mark on the files (or on the zip they were unpacked from).

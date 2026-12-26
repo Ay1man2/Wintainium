@@ -39,16 +39,19 @@
               ToolTip="Pick from a list of known apps and install them">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE719;"/><TextBlock Text="Get apps"/></StackPanel>
       </Button>
+      <Button x:Name="BtnScan" Style="{StaticResource Btn}" Click="BtnScan_Click" AutomationProperties.Name="Scan"
+              ToolTip="Find apps already installed on this PC and add them">
+        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE721;"/><TextBlock Text="Scan"/></StackPanel>
+      </Button>
       <Button x:Name="BtnRefresh" Style="{StaticResource Btn}" Click="BtnRefresh_Click" AutomationProperties.Name="Refresh"
               ToolTip="Look for new releases (F5)">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;"/><TextBlock Text="Refresh"/></StackPanel>
       </Button>
       <Button x:Name="BtnMore" Style="{StaticResource Btn}" Click="BtnMore_Click" AutomationProperties.Name="More"
-              ToolTip="Scan, Re-check all and Setup">
+              ToolTip="Re-check all and Setup">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE712;"/><TextBlock Text="More"/></StackPanel>
         <Button.ContextMenu>
           <ContextMenu x:Name="MoreMenu">
-            <MenuItem Header="Scan" Click="MenuScan_Click" ToolTip="Find apps already installed on this PC and add them"/>
             <MenuItem Header="Re-check all" Click="MenuForce_Click" ToolTip="Ignore the 60-minute cache and ask every release source again"/>
             <Separator/>
             <MenuItem Header="Setup" Click="MenuSetup_Click" ToolTip="Folders, GitHub token, font and shortcuts"/>
