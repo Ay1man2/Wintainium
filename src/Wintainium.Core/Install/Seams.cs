@@ -27,6 +27,12 @@ public interface IUserPrompts
     /// </summary>
     IReadOnlyList<int>? ChooseSeveral(string title, IReadOnlyList<string> items);
 
+    /// <summary>
+    /// Waits for a setup that is open, then asks which program it installed. The program's full path,
+    /// or null when cancelled or closed.
+    /// </summary>
+    string? PickInstalled(InstalledQuestion question);
+
     /// <summary>A typed answer ("" for Enter on an empty box). Null when the question is cancelled or closed.</summary>
     string? Ask(string question);
 }
@@ -52,6 +58,9 @@ public interface IShell
 
     void Start(string file, string workingDirectory);
 
+    /// <summary>Starts a setup file. The task completes when it closed, and never when Windows can't tell.</summary>
+    Task StartSetup(string file, string workingDirectory);
+
     /// <summary>Opens Explorer with the file selected.</summary>
     void ShowInExplorer(string file);
 
@@ -69,10 +78,23 @@ public static class ShellStart
     public static bool TryStart(this IShell shell, string file, string workingDirectory, ILog log)
     {
         ArgumentNullException.ThrowIfNull(shell);
+        return Try(() => shell.Start(file, workingDirectory), log);
+    }
+
+    /// <summary>Starts a setup file; null when the user said no to Windows' question about it.</summary>
+    public static Task? TryStartSetup(this IShell shell, string file, string workingDirectory, ILog log)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        Task? ended = null;
+        return Try(() => ended = shell.StartSetup(file, workingDirectory), log) ? ended : null;
+    }
+
+    private static bool Try(Action start, ILog log)
+    {
         ArgumentNullException.ThrowIfNull(log);
         try
         {
-            shell.Start(file, workingDirectory);
+            start();
             return true;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
@@ -123,6 +145,32 @@ public sealed class WindowsShell : IShell
     public void Start(string file, string workingDirectory)
     {
         using Process? p = Process.Start(new ProcessStartInfo(file) { UseShellExecute = true, WorkingDirectory = workingDirectory });
+    }
+
+    public Task StartSetup(string file, string workingDirectory)
+    {
+        Process? p = Process.Start(new ProcessStartInfo(file) { UseShellExecute = true, WorkingDirectory = workingDirectory });
+        return p is null ? Never() : EndOf(p);
+
+        static Task Never() => new TaskCompletionSource().Task;
+
+        static async Task EndOf(Process p)
+        {
+            using (p)
+            {
+                try
+                {
+                    await p.WaitForExitAsync().ConfigureAwait(false);
+                    return;
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException)
+                {
+                    // Windows may refuse this for a setup that runs with administrator rights
+                }
+            }
+
+            await Never().ConfigureAwait(false);
+        }
     }
 
     public void ShowInExplorer(string file)

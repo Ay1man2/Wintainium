@@ -49,6 +49,15 @@ public sealed class FakePrompts : IUserPrompts
         return Ticks.Count > 0 ? Ticks.Dequeue() : null;
     }
 
+    /// <summary>What the person does once a setup was started; null is Cancel.</summary>
+    public Func<InstalledQuestion, string?> Installed { get; set; } = _ => null;
+
+    public string? PickInstalled(InstalledQuestion question)
+    {
+        Asked.Add($"Installed: {question.App}");
+        return Installed(question);
+    }
+
     /// <summary>Typed answers; null is Cancel.</summary>
     public Queue<string?> Answers { get; } = new();
 
@@ -85,6 +94,23 @@ public sealed class FakeShell : IShell
         Started.Add(file);
     }
 
+    public List<string> Setups { get; } = [];
+
+    /// <summary>What a setup does when it runs.</summary>
+    public Action? OnSetup { get; set; }
+
+    public Task StartSetup(string file, string workingDirectory)
+    {
+        if (StartFails is not null)
+        {
+            throw StartFails;
+        }
+
+        Setups.Add(file);
+        OnSetup?.Invoke();
+        return Task.CompletedTask;
+    }
+
     public void ShowInExplorer(string file) => Shown.Add(file);
 
     public void OpenFolder(string folder) => Shown.Add(folder);
@@ -102,6 +128,14 @@ public sealed class FakeShell : IShell
 
         return Running.Contains(processName);
     }
+}
+
+/// <summary>What is "installed"; a test's setup adds to it.</summary>
+public sealed class FakeInstalled : IInstalledPrograms
+{
+    public List<InstalledProgram> Entries { get; } = [];
+
+    public IReadOnlyList<InstalledProgram> List() => [.. Entries];
 }
 
 /// <summary>Records what the progress bar would show; a test can act (press Cancel) at any point.</summary>
@@ -177,6 +211,7 @@ public sealed class InstallRig : IDisposable
             Mark = Mark,
             Threats = Threats,
             Progress = Progress,
+            Installed = Installed,
             Processes = Runner,
             DownloadDir = Dir.File("dl"),
             EmuDeckExe = Dir.File("EmuDeck/EmuDeck.exe"),
@@ -208,6 +243,8 @@ public sealed class InstallRig : IDisposable
 
     public FakeProgress Progress { get; } = new();
 
+    public FakeInstalled Installed { get; } = new();
+
     public DateTime Now { get; set; } = new(2026, 11, 27, 14, 30, 0);
 
     public InstallContext Ctx { get; private set; }
@@ -224,6 +261,7 @@ public sealed class InstallRig : IDisposable
             Mark = Mark,
             Threats = Threats,
             Progress = Progress,
+            Installed = Installed,
             Processes = Runner,
             DownloadDir = Ctx.DownloadDir,
             EmuDeckExe = Ctx.EmuDeckExe,

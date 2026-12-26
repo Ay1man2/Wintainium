@@ -31,7 +31,7 @@ public sealed class AddAppTests : IDisposable
             .On(Base + "Sum-1.0.zip.sha256", _ => Bytes(Encoding.UTF8.GetBytes(sum + "  Sum-1.0.zip\n")))
             .On(Base + "Tool-1.4.2-windows-x64.zip", _ => Bytes(Zip(("Tool/tool.exe", "exe"), ("Tool/readme.txt", "hi"))))
             .On(Base + "Pack-v3.zip", _ => Bytes(Zip(("patches/a.ips", "x"), ("readme.txt", "hi"))))
-            .On(Base + "Setup-1.4.2.exe", _ => Bytes(Encoding.UTF8.GetBytes("installer")))
+            .On(Base + "Single-1.4.2.exe", _ => Bytes(Encoding.UTF8.GetBytes("program")))
             .On(Base + "Many-1.0.zip", _ => Bytes(Zip(("a.exe", "new"), ("sub/b.txt", "b"), ("top.txt", "t"), ("zz/last.txt", "x"))))
             .On(Base + "Two-1.0.zip", _ => Bytes(Zip(("a.exe", "a"), ("sub/b.exe", "b"))));
         rig = new InstallRig(http);
@@ -271,7 +271,7 @@ public sealed class AddAppTests : IDisposable
     [InlineData(false)]
     public async Task Install_now_asks_again_on_a_mismatch(bool replaced)
     {
-        latest = Release("v1.4.2", "Setup-1.4.2.exe");
+        latest = Release("v1.4.2", "Single-1.4.2.exe");
         ReleaseAsset asset = latest.Assets[0];
         using HttpResponseMessage resp = await rig.Client.GetAsync(asset.Url);
         string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(await resp.Content.ReadAsByteArrayAsync()));
@@ -292,12 +292,12 @@ public sealed class AddAppTests : IDisposable
     [Fact]
     public async Task Install_now_copies_a_non_archive()
     {
-        latest = Release("v1.4.2", "Setup-1.4.2.exe");
+        latest = Release("v1.4.2", "Single-1.4.2.exe");
         await AddAsync("o/tool", p => p.InstallDir = rig.Dir.File("Here"));
         AppEntry saved = Saved();
-        Assert.Equal(rig.Dir.File("Here/Setup-1.4.2.exe"), saved.Exe);
+        Assert.Equal(rig.Dir.File("Here/Single-1.4.2.exe"), saved.Exe);
         Assert.Equal(["download", "page"], saved.Update);
-        Assert.Equal(@"^Setup-.+\.exe$", saved.Asset);
+        Assert.Equal(@"^Single-.+\.exe$", saved.Asset);
     }
 
     [Fact]
@@ -508,9 +508,9 @@ public sealed class AddAppTests : IDisposable
     [Fact]
     public async Task The_picked_file_is_downloaded()
     {
-        latest = Release("v1.4.2", "Tool-1.4.2-windows-x64.zip", "Setup-1.4.2.exe");
-        await AddAsync("o/tool", p => p.File = p.Release.Files.Single(f => f.Name == "Setup-1.4.2.exe"));
-        Assert.Equal(rig.Dir.File("Apps/tool/Setup-1.4.2.exe"), Saved().Exe);
+        latest = Release("v1.4.2", "Tool-1.4.2-windows-x64.zip", "Single-1.4.2.exe");
+        await AddAsync("o/tool", p => p.File = p.Release.Files.Single(f => f.Name == "Single-1.4.2.exe"));
+        Assert.Equal(rig.Dir.File("Apps/tool/Single-1.4.2.exe"), Saved().Exe);
         Assert.Equal(1, rig.Http.CountFor(Base));
         Assert.Empty(rig.Prompts.Asked);
     }
