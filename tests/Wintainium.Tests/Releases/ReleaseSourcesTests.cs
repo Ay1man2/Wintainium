@@ -173,24 +173,130 @@ public class ReleaseSourcesTests
         Assert.Empty(http.Requests);
     }
 
-    [Fact(DisplayName = "itch.io request looks like a browser and identifies Wintainium")]
-    public async Task Itch_request_looks_like_a_browser()
+    private const string ItchApi = "https://api.itch.io/wharf/latest?target=dev/fresh&channel_name=";
+
+    private static AppEntry ItchApp => App("""{ "source": "itch", "url": "https://dev.itch.io/fresh" }""");
+
+    [Fact(DisplayName = "itch.io: the public version check is asked, never the game page")]
+    public async Task Itch_asks_the_version_check()
     {
-        var http = new FakeHttp().On("https://dev.itch.io/fresh", _ => FakeHttp.Text("""<strong class="name">g.zip</strong><span class="icon-windows"></span>"""));
+        var http = new FakeHttp().OnJson(ItchApi + "windows", """{"latest":"a8c30565"}""");
         using HttpClient client = http.Client();
-        await new ReleaseSources(client, "ghp_secret").GetLatestAsync(App("""{ "source": "itch", "url": "https://dev.itch.io/fresh" }"""));
-        HttpRequestMessage req = Assert.Single(http.Requests);
-        Assert.Matches("^Mozilla/5\\.0 .*Wintainium/", req.Headers.UserAgent.ToString());
-        Assert.Contains("text/html", req.Headers.Accept.ToString(), StringComparison.Ordinal);
+        ReleaseInfo r = (await new ReleaseSources(client, "ghp_secret").GetLatestAsync(ItchApp))!;
+        Assert.Equal(("a8c30565", null, "https://dev.itch.io/fresh"), (r.Tag, r.Date, r.Page));
+        Assert.Empty(r.Assets);
+        Assert.StartsWith("Wintainium/", Assert.Single(http.Requests).Headers.UserAgent.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "itch.io: another usual channel name is tried when one is unknown")]
+    [InlineData(HttpStatusCode.NotFound, """{"errors":["invalid channel"]}""")]
+    [InlineData(HttpStatusCode.OK, """{"errors":["invalid channel"]}""")]
+    [InlineData(HttpStatusCode.BadRequest, """{"errors":["some other wording"]}""")]
+    [InlineData(HttpStatusCode.NotFound, "")]
+    public async Task Itch_tries_the_next_channel_name(HttpStatusCode status, string body)
+    {
+        var http = new FakeHttp()
+            .OnJson(ItchApi + "windows", body, status)
+            .OnJson(ItchApi + "win", """{"latest":"1.2"}""");
+        using HttpClient client = http.Client();
+        Assert.Equal("1.2", (await new ReleaseSources(client).GetLatestAsync(ItchApp))!.Tag);
+        Assert.Equal(2, http.Requests.Count);
+    }
+
+    [Fact(DisplayName = "itch.io: no known channel name says so")]
+    public async Task Itch_without_a_known_channel_says_so()
+    {
+        var http = new FakeHttp();
+        foreach (string c in ItchVersion.WindowsChannels)
+        {
+            http.OnJson(ItchApi + c, """{"errors":["invalid channel"]}""", HttpStatusCode.NotFound);
+        }
+
+        using HttpClient client = http.Client();
+        LookupException ex = await Assert.ThrowsAsync<LookupException>(() => new ReleaseSources(client).GetLatestAsync(ItchApp));
+        Assert.Contains("no Windows download under the usual names", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(ItchVersion.WindowsChannels.Count, http.Requests.Count);
+    }
+
+    [Theory(DisplayName = "itch.io: any other answer stops the lookup")]
+    [InlineData("""{"errors":["invalid game"]}""", HttpStatusCode.NotFound)]
+    [InlineData("""{"errors":["invalid game"]}""", HttpStatusCode.OK)]
+    [InlineData("{}", HttpStatusCode.OK)]
+    [InlineData("", HttpStatusCode.Forbidden)]
+    public async Task Itch_other_errors_stop(string body, HttpStatusCode status)
+    {
+        var http = new FakeHttp().OnJson(ItchApi + "windows", body, status);
+        using HttpClient client = http.Client();
+        await Assert.ThrowsAsync<LookupException>(() => new ReleaseSources(client).GetLatestAsync(ItchApp));
+        Assert.Single(http.Requests);
+    }
+
+    [Theory]
+    [InlineData("https://www.example.com/game")]
+    [InlineData("https://dev.itch.io/")]
+    public async Task Itch_needs_a_game_page(string url)
+    {
+        var http = new FakeHttp();
+        using HttpClient client = http.Client();
+        await Assert.ThrowsAsync<LookupException>(() => new ReleaseSources(client).GetLatestAsync(App($$"""{ "source": "itch", "url": "{{url}}" }""")));
+        Assert.Empty(http.Requests);
     }
 
     [Fact(DisplayName = "itch.io request never carries the GitHub token")]
     public async Task Itch_request_never_carries_the_token()
     {
-        var http = new FakeHttp().On("https://dev.itch.io/fresh", _ => FakeHttp.Text("""<strong class="name">g.zip</strong>"""));
+        var http = new FakeHttp().OnJson(ItchApi + "windows", """{"latest":"1"}""");
         using HttpClient client = http.Client();
-        await new ReleaseSources(client, "ghp_secret").GetLatestAsync(App("""{ "source": "itch", "url": "https://dev.itch.io/fresh" }"""));
+        await new ReleaseSources(client, "ghp_secret").GetLatestAsync(ItchApp);
         Assert.Null(Assert.Single(http.Requests).Headers.Authorization);
+    }
+
+    [Theory(DisplayName = "ES-DE: the old GitLab address reads the release file")]
+    [InlineData(EsDeRelease.OldApi)]
+    [InlineData("https://gitlab.com/api/v4/projects/es-de%2femulationstation-de/releases/permalink/latest")]
+    public async Task EsDe_reads_its_release_file(string api)
+    {
+        var http = new FakeHttp().OnJson(EsDeRelease.FileUrl,
+            """
+                { "stable": { "version": "3.5.0", "release": "52", "date": "2026-09-30", "packages": [
+                    { "name": "WindowsPortable", "filename": "ES-DE_3.5.0-x64_Portable.zip", "url": "https://packages.es-de.org/release/3.5.0/ES-DE_3.5.0-x64_Portable.zip", "md5": "c1" },
+                    { "name": "Other", "filename": "", "url": "" } ] },
+                  "prerelease": { "version": "", "packages": [] } }
+                """);
+        using HttpClient client = http.Client();
+        ReleaseInfo r = (await new ReleaseSources(client).GetLatestAsync(App($$"""{ "source": "gitlab", "api": "{{api}}" }""")))!;
+        Assert.Equal("v3.5.0", r.Tag);
+        Assert.Equal(new DateTime(2026, 9, 30, 0, 0, 0, DateTimeKind.Utc), r.Date);
+        Assert.Equal("https://es-de.org/", r.Page);
+        Assert.Equal("ES-DE_3.5.0-x64_Portable.zip", Assert.Single(r.Assets).Name);
+        Assert.Single(http.Requests);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "stable": { "version": "" } }""")]
+    [InlineData("[]")]
+    public async Task EsDe_without_a_version_is_no_release(string json)
+    {
+        using HttpClient client = new FakeHttp().OnJson(EsDeRelease.FileUrl, json).Client();
+        LookupException ex = await Assert.ThrowsAsync<LookupException>(() =>
+            new ReleaseSources(client).GetLatestAsync(App($$"""{ "source": "gitlab", "api": "{{EsDeRelease.OldApi}}" }""")));
+        Assert.Equal("no release found", ex.Message);
+    }
+
+    [Fact]
+    public void The_catalog_entry_of_EsDe_is_the_address_that_is_redirected() =>
+        Assert.Contains(EsDeRelease.OldApi, File.ReadAllText(Path.Combine(RepoRoot(), "known-apps.json")), StringComparison.Ordinal);
+
+    private static string RepoRoot()
+    {
+        string dir = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(dir, "known-apps.json")))
+        {
+            dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("known-apps.json not found");
+        }
+
+        return dir;
     }
 
     [Fact]
@@ -236,7 +342,7 @@ public class ReleaseSourcesTests
     [Fact]
     public async Task A_slow_site_times_out_as_unreachable()
     {
-        var http = new FakeHttp().On("https://dev.itch.io/slow", _ => throw new TaskCanceledException("timeout"));
+        var http = new FakeHttp().On(ItchApi.Replace("fresh", "slow", StringComparison.Ordinal) + "windows", _ => throw new TaskCanceledException("timeout"));
         using HttpClient client = http.Client();
         LookupException ex = await Assert.ThrowsAsync<LookupException>(() =>
             new ReleaseSources(client).GetLatestAsync(App("""{ "source": "itch", "url": "https://dev.itch.io/slow" }""")));

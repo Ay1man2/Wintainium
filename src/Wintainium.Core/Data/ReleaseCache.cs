@@ -132,6 +132,7 @@ public sealed class ReleaseCache
             Page = o.GetString("Page"),
             Assets = assets,
             Notes = o.GetString("Notes"),
+            ExeWhenSeen = JsonFiles.ReadUtcDate(o.GetField("ExeWhenSeen")),
         };
         return new CachedRelease(release, JsonFiles.ReadUtcDate(o.GetField("Fetched")));
     }
@@ -150,13 +151,22 @@ public sealed class ReleaseCache
         return o;
     }
 
-    private static JsonObject ToJson(CachedRelease c) => new()
+    private static JsonObject ToJson(CachedRelease c)
     {
-        ["Tag"] = c.Release.Tag,
-        ["Date"] = JsonFiles.FormatUtcDate(c.Release.Date),
-        ["Page"] = c.Release.Page,
-        ["Assets"] = new JsonArray([.. c.Release.Assets.Select(a => (JsonNode)WriteAsset(a))]),
-        ["Notes"] = c.Release.Notes,
-        ["Fetched"] = JsonFiles.FormatUtcDate(c.FetchedUtc),
-    };
+        var o = new JsonObject
+        {
+            ["Tag"] = c.Release.Tag,
+            ["Date"] = JsonFiles.FormatUtcDate(c.Release.Date),
+            ["Page"] = c.Release.Page,
+            ["Assets"] = new JsonArray([.. c.Release.Assets.Select(a => (JsonNode)WriteAsset(a))]),
+            ["Notes"] = c.Release.Notes,
+            ["Fetched"] = JsonFiles.FormatUtcDate(c.FetchedUtc),
+        };
+        if (c.Release.ExeWhenSeen is DateTime seen)
+        {
+            o["ExeWhenSeen"] = JsonFiles.FormatUtcDate(seen);
+        }
+
+        return o;
+    }
 }
