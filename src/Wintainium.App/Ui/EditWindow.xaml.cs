@@ -30,6 +30,7 @@ public partial class EditWindow : BoxWindow
         Question = $"Edit {form.Name}";
         NameBox.Text = form.Name;
         Tags.Offer(edit.KnownTags, form.Tags);
+        Tags.ShowSource(edit.SourceTag);
         ExeButton.IsEnabled = edit.NoExe is null;
         ExeButton.ToolTip = edit.NoExe;
         FolderButton.IsEnabled = edit.NoFolder is null;

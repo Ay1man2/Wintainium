@@ -54,7 +54,7 @@
 
         <Grid Style="{StaticResource Row}">
           <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
-          <TextBlock Style="{StaticResource Label}" Text="Your tags"/>
+          <TextBlock Style="{StaticResource Label}" Text="Tags"/>
           <ui:TagPicker x:Name="Tags" Grid.Column="1"/>
         </Grid>
 

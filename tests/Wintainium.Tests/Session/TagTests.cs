@@ -46,6 +46,14 @@ public sealed class TagTests
         Assert.True(tag.IsSource);
     }
 
+    [Theory]
+    [InlineData("https://github.com/example/paper-kite", "GitHub")]
+    [InlineData("https://gitlab.com/example/paper-kite", "GitLab")]
+    [InlineData("https://codeberg.org/example/paper-kite", "Codeberg")]
+    [InlineData("https://example.itch.io/paper-kite", "itch.io")]
+    public void Add_app_shows_the_source_tag_before_the_entry_exists(string link, string text) =>
+        Assert.Equal(text, AddApp.ParseSource(link)!.SourceTag.Text);
+
     [Fact]
     public void Row_shows_the_source_first_then_own_tags()
     {

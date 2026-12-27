@@ -394,6 +394,7 @@ internal static class Steps
         foreach (string name in new[] { SampleData.Updatable, SampleData.UpToDate })
         {
             AutomationElement edit = OpenEdit(app, name);
+            True(AppWindow.Texts(edit).Contains("GitHub"), "Edit doesn't show the source tag");
             app.Type(edit, "NewBox", name == SampleData.Updatable ? tag : "night  shift");
             app.Press(edit, "Add tag");
             app.Shot("edit");

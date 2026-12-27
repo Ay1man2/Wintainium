@@ -49,15 +49,23 @@ public static class AppTags
     public static AppTag SourceOf(AppEntry app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        string kind = app.Source.Trim().ToLowerInvariant();
+        return SourceOf(app.Source, app.Api, app.Url);
+    }
+
+    /// <summary>The same for an entry that isn't made yet, from what it will say.</summary>
+    public static AppTag SourceOf(string source, string api, string url)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(url);
+        string kind = source.Trim().ToLowerInvariant();
         return kind switch
         {
             "github" => new AppTag("GitHub", kind),
             "gitlab" => new AppTag("GitLab", kind),
             "itch" => new AppTag("itch.io", kind),
             "dolphin" => new AppTag("Dolphin", kind),
-            "gitea" => new AppTag(Site(app.Api), kind),
-            _ => new AppTag(app.Url.Length > 0 ? "Website" : "Manual", "manual"),
+            "gitea" => new AppTag(Site(api), kind),
+            _ => new AppTag(url.Length > 0 ? "Website" : "Manual", "manual"),
         };
 
         static string Site(string link)

@@ -210,6 +210,7 @@ public partial class AddWindow : BoxWindow
         {
             plan = found;
             plan!.Tags = Tags.Chosen;
+            Tags.ShowSource(plan.Source.SourceTag);
 
             // an itch.io game needs its program, so the fields are open from the start
             ShowPlan(edit: plan.InstalledOnly);

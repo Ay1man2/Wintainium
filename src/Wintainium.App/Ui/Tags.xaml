@@ -42,6 +42,42 @@
     </Setter>
   </Style>
 
+  <!-- The source tag among tags to pick: on, with an outline in its own colour, and a lock instead of a click. -->
+  <Style TargetType="Label" x:Key="TagLocked">
+    <Setter Property="Background">
+      <Setter.Value>
+        <MultiBinding Converter="{StaticResource TagBack}">
+          <Binding/>
+          <Binding Source="{x:Static ui:TagColors.Current}" Path="Version"/>
+        </MultiBinding>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground">
+      <Setter.Value>
+        <MultiBinding Converter="{StaticResource TagText}">
+          <Binding/>
+          <Binding Source="{x:Static ui:TagColors.Current}" Path="Version"/>
+        </MultiBinding>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Padding" Value="9,3"/>
+    <Setter Property="Margin" Value="2,0,4,6"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Label">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding Foreground}" BorderThickness="1" CornerRadius="5" Padding="{TemplateBinding Padding}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontWeight="Normal" FontSize="10" Margin="0,0,6,0" VerticalAlignment="Center"/>
+              <TextBlock Text="{TemplateBinding Content}" TextTrimming="CharacterEllipsis" MaxWidth="220"/>
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- A tag to pick: purple while it is, like every other choice. -->
   <Style TargetType="ToggleButton" x:Key="TagToggle" BasedOn="{StaticResource TagButton}">
     <Setter Property="MaxWidth" Value="Infinity"/>

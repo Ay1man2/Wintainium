@@ -428,7 +428,7 @@ internal sealed class AppWindow : IDisposable
         .Where(w => w.Handle != main && w.Title.Length > 0 == titled)
         .Select(w => AutomationElement.FromHandle(w.Handle));
 
-    private static List<string> Texts(AutomationElement e) => [.. All(e, ControlType.Text).Select(t => t.Current.Name).Where(t => t.Length > 0)];
+    public static List<string> Texts(AutomationElement e) => [.. All(e, ControlType.Text).Select(t => t.Current.Name).Where(t => t.Length > 0)];
 
     private static IEnumerable<AutomationElement> All(AutomationElement e, ControlType type, TreeScope scope = TreeScope.Descendants)
     {

@@ -127,6 +127,9 @@ public sealed partial class EditApp
     /// <summary>The user's own tags on any app in the list.</summary>
     public IReadOnlyList<string> KnownTags => AppTags.InUse(session.List.Entries);
 
+    /// <summary>The tag for where the app's releases come from. Shown, never changed here.</summary>
+    public AppTag SourceTag => AppTags.SourceOf(row.Entry);
+
     /// <summary>Why the program can't be changed, or null when it can.</summary>
     public string? NoExe => EntryEdits.CannotChangeExe(row);
 

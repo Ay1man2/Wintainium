@@ -36,6 +36,25 @@ public partial class TagPicker : UserControl
         }
     }
 
+    /// <summary>Puts the source tag first. It is always on, and a click does nothing: Wintainium sets it.</summary>
+    public void ShowSource(AppTag source)
+    {
+        if (Choices.Children.OfType<Label>().FirstOrDefault() is Label old)
+        {
+            Choices.Children.Remove(old);
+        }
+
+        var l = new Label
+        {
+            Style = (Style)FindResource("TagLocked"),
+            DataContext = source,
+            Content = source.Text,
+            ToolTip = "Set by Wintainium: it's where the app's updates come from. Right-click to change its color",
+        };
+        TagColorMenu.Add(l, source);
+        Choices.Children.Insert(0, l);
+    }
+
     private void Show(string tag, bool on)
     {
         offered.Add(tag);
