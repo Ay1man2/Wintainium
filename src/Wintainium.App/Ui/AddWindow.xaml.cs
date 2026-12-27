@@ -25,7 +25,7 @@ public partial class AddWindow : BoxWindow
     private const int StepLines = 5;
 
     /// <summary>About the height with every field open; the window grows down to it, and with notes a little past it.</summary>
-    private const double FullHeight = 660;
+    private const double FullHeight = 760;
 
     private readonly AddApp add;
     private readonly WindowLog log;
@@ -46,6 +46,7 @@ public partial class AddWindow : BoxWindow
         this.log = log;
         add = session.AddApp(new WindowPrompts(this, log), shell, threats, new StepLog(this), new SelfSetup.InstalledPrograms());
         Steps.ItemsSource = steps;
+        Tags.Offer(session.OwnTags, []);
         DataObject.AddPastingHandler(LinkBox, (_, _) => Dispatcher.BeginInvoke(LookUpIfLink));
         ContentRendered += (_, _) => LinkBox.Focus();
         Activated += (_, _) => ShowOffer(); // a link copied while this window is open is offered too
@@ -208,9 +209,11 @@ public partial class AddWindow : BoxWindow
         if (await LookingUpAsync(async c => found = await add.PlanAsync(source, cancel: c)))
         {
             plan = found;
+            plan!.Tags = Tags.Chosen;
+            Tags.ShowSource(plan.Source.SourceTag);
 
             // an itch.io game needs its program, so the fields are open from the start
-            ShowPlan(edit: plan!.InstalledOnly);
+            ShowPlan(edit: plan.InstalledOnly);
             await CheckAsync();
         }
     }
@@ -384,6 +387,15 @@ public partial class AddWindow : BoxWindow
             filling = false;
         }
     });
+
+    /// <summary>Tags need no check, and a new release or link keeps them.</summary>
+    private void Tags_Changed(object? sender, EventArgs e)
+    {
+        if (plan is AddPlan p)
+        {
+            p.Tags = Tags.Chosen;
+        }
+    }
 
     private void FolderBox_TextChanged(object sender, TextChangedEventArgs e) => Changed(p =>
         p.InstallDir = FolderBox.Text == p.DefaultFolder ? "" : FolderBox.Text);

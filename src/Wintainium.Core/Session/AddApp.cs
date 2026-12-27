@@ -20,6 +20,9 @@ public sealed record AddSource(string Source, string Repo, string Url, string Ap
         _ => Url,
     };
 
+    /// <summary>The tag the new entry will have for where its releases come from (X-40).</summary>
+    public AppTag SourceTag => AppTags.SourceOf(Source, Api, Url);
+
     /// <summary>A rolling release to follow; "" for the newest. Only known apps (Get apps) set this and the rest.</summary>
     public string Tag { get; init; } = "";
 
@@ -240,6 +243,7 @@ public sealed partial class AddApp
 
         installed = null;
         AppEntry def = NewEntry(plan.Source, plan.AppName, plan.Prerelease);
+        def.Tags = plan.Tags;
         bool itch = plan.Source.Source == "itch";
         try
         {

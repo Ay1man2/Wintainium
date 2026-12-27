@@ -42,6 +42,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **Get apps:** select apps in a searchable list of known emulators and tools and press **Install**. See [Get apps](#get-apps).
 - **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have.
 - **Edit window:** an app's name, folders, releases, file and update method in one place, almost all by clicking.
+- **Tags:** each app shows where its updates come from (GitHub, GitLab, itch.io and so on), and you can add tags of your own. Click a tag to filter the list, or right-click it to change its color. **Tags** next to the search lists them all, and **Manage tags** there changes colors and deletes the ones you no longer want.
 - **Clean window:** search, an "Only show updates" filter, a short toolbar, a menu on each row (right-click, or the **...** at its end) with What's new, Launch, Open folder and more, and a log that stays folded until you open it or something goes wrong. The list appears at once from the last check, then refreshes in place. The font is Montserrat, or Segoe UI if you choose it in Setup.
 - **Mods and data packs too:** a release with no program inside (a widescreen patch, a texture pack) is tracked by the release you installed, and flagged when a newer one is published.
 - **Easy start:** download one file, `Wintainium.exe`, and double-click it. It installs itself for your user (no admin rights), and a short setup wizard asks where new apps should go, walks you through an optional no-permission GitHub token, finds the apps you already have, and adds shortcuts.
@@ -171,6 +172,7 @@ Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder
 | `url` | Page for `itch` and `manual` |
 | `prerelease` | `true` to track nightlies and betas (GitHub) |
 | `tag` | A rolling tag such as `latest` or `continuous`. The newest asset date is used |
+| `tags` | Your own tags for the app, such as `["Emulators", "Handheld"]` (set them in **Edit...**) |
 | `graceDays` | How much newer a release must be before it counts as an update (default 3; raise it for nightlies) |
 | `update` | Update methods, in order of preference (see the table above) |
 | `asset` | Regex that picks the right download from a release |

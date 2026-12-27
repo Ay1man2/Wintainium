@@ -92,6 +92,24 @@ public sealed class AppEntry
         }
     }
 
+    /// <summary>The user's own tags. Older versions ignore the field; it is left out when there are none.</summary>
+    public IReadOnlyList<string> Tags
+    {
+        get => AppTags.Clean(Json.GetStringList("tags"));
+        set
+        {
+            IReadOnlyList<string> clean = AppTags.Clean(value);
+            if (clean.Count > 0)
+            {
+                Json.SetField("tags", new JsonArray([.. clean.Select(t => (JsonNode)JsonValue.Create(t))]));
+            }
+            else
+            {
+                Json.RemoveField("tags");
+            }
+        }
+    }
+
     public string Note { get => Get("note"); set => Set("note", value); }
 
     /// <summary>Wintainium's own entry (it can track its own releases).</summary>
