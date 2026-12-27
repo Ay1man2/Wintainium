@@ -59,7 +59,7 @@ public static partial class VersionOrder
 
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    [GeneratedRegex(@"^v?\.?(?<n>\d+(?:\.\d+)*)(?<rest>.*?)(?: \(cached\))?$", Options)]
+    [GeneratedRegex(@"^\D*(?<n>\d+(?:\.\d+)*)(?<rest>.*?)(?: \(cached\))?$", Options)]
     private static partial Regex Parts();
 
     [GeneratedRegex(@"^[-._ ]?(?:alpha|beta|pre|rc|dev|nightly|canary|snapshot|unstable|testing|experimental|insider|milestone|[abm]\d)", Options)]

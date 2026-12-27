@@ -285,28 +285,52 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Installed and Latest: apps without a version number stay below the others in both directions.</summary>
+    /// <summary>
+    /// Installed and Latest: apps without a version number stay below the others in both directions, and the
+    /// same version sorts by name. Shift adds a column to the ones already sorted by, as in any list.
+    /// </summary>
     private void Grid_Sorting(object sender, DataGridSortingEventArgs e)
     {
-        string path = e.Column.SortMemberPath;
-        if (path is not (nameof(AppRow.InstalledCell) or nameof(AppRow.LatestCell)) || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        static bool IsVersion(string path) => path is nameof(AppRow.InstalledCell) or nameof(AppRow.LatestCell);
+        bool add = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        if (!add && !IsVersion(e.Column.SortMemberPath))
         {
             return;
         }
 
         e.Handled = true;
         ListSortDirection direction = e.Column.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        if (!add)
+        {
+            foreach (DataGridColumn column in Grid.Columns)
+            {
+                column.SortDirection = null;
+            }
+        }
+
+        e.Column.SortDirection = direction;
+
+        // the columns with an arrow, in the order they were clicked
+        DataGridColumn[] sorted = [.. Grid.Columns.Where(c => c.SortDirection is not null)
+            .OrderBy(c => Grid.Items.SortDescriptions.Select(d => d.PropertyName).ToList().IndexOf(c.SortMemberPath) is >= 0 and int i ? i : int.MaxValue)];
         using (Grid.Items.DeferRefresh())
         {
             Grid.Items.SortDescriptions.Clear();
-            Grid.Items.SortDescriptions.Add(new SortDescription($"{path}.{nameof(VersionCell.Kind)}", ListSortDirection.Ascending));
-            Grid.Items.SortDescriptions.Add(new SortDescription(path, direction));
-            Grid.Items.SortDescriptions.Add(new SortDescription(nameof(AppRow.App), ListSortDirection.Ascending));
-        }
+            foreach (DataGridColumn column in sorted)
+            {
+                string path = column.SortMemberPath;
+                if (IsVersion(path))
+                {
+                    Grid.Items.SortDescriptions.Add(new SortDescription($"{path}.{nameof(VersionCell.Kind)}", ListSortDirection.Ascending));
+                }
 
-        foreach (DataGridColumn column in Grid.Columns)
-        {
-            column.SortDirection = column == e.Column ? direction : null;
+                Grid.Items.SortDescriptions.Add(new SortDescription(path, column.SortDirection!.Value));
+            }
+
+            if (!sorted.Any(c => c.SortMemberPath == nameof(AppRow.App)))
+            {
+                Grid.Items.SortDescriptions.Add(new SortDescription(nameof(AppRow.App), ListSortDirection.Ascending));
+            }
         }
     }
 

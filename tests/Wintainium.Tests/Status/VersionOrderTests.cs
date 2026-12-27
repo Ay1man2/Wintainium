@@ -33,6 +33,7 @@ public sealed class VersionOrderTests
     [InlineData("2.6", "2.6 (cached)")]
     [InlineData("v1.2.3", "1.2.3")]
     [InlineData("1.02", "1.2")]
+    [InlineData("app-v5", "5")]
     public void Same_version(string a, string b) => Assert.Equal(0, VersionOrder.Compare(a, b));
 
     [Fact]
