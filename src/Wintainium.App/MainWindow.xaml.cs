@@ -576,7 +576,12 @@ public partial class MainWindow : Window
 
         showingTags = false;
         ShowAllTags.IsEnabled = picked.Count > 0;
-        PickedTags.ItemsSource = picked.Select(PickedTag).ToList();
+        PickedTags.Children.Clear();
+        foreach (AppTag tag in picked)
+        {
+            PickedTags.Children.Add(PickedTag(tag));
+        }
+
         PickedTags.Visibility = picked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Hint.Visibility = picked.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
     }

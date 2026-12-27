@@ -97,11 +97,7 @@
         </Border>
       </Popup>
       <!-- the picked tags take the hint's place; a click lets go of one -->
-      <ItemsControl x:Name="PickedTags" DockPanel.Dock="Left" Focusable="False" VerticalAlignment="Center">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><ui:TagLine/></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-      </ItemsControl>
+      <ui:TagLine x:Name="PickedTags" DockPanel.Dock="Left" VerticalAlignment="Center"/>
       <TextBlock x:Name="Hint" Foreground="#6C7086" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                  Text="Double-click to update  -  right-click for more"/>
     </DockPanel>
