@@ -123,7 +123,11 @@ public sealed class StatusTests : IDisposable
     public void Missing_exe_reported() => Assert.Equal(Statuses.ExeNotFound, Row("Missing").Status);
 
     [Fact(DisplayName = "404 shows lookup failed")]
-    public void NotFound_lookup_failed() => Assert.Equal(Statuses.LookupFailed, Row("Broken").Status);
+    public void NotFound_lookup_failed()
+    {
+        Assert.Equal(Statuses.LookupFailed, Row("Broken").Status);
+        Assert.Equal("has no such release or project (404)", Row("Broken").Problem);
+    }
 
     [Fact(DisplayName = "403 shows rate limited")]
     public void Forbidden_rate_limited() => Assert.Equal(Statuses.RateLimited, Row("Limited").Status);

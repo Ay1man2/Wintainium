@@ -3,7 +3,12 @@
 ## Unreleased
 
 ### Changed
+- When a check fails, the log says what the site answered, such as "refused the check (403)", instead of always "didn't answer". **lookup failed** now comes with its reason.
 - **Scan** is a button in the toolbar again, next to **Get apps**, instead of an item under **More**. **Re-check all** and **Setup** stay under **More**.
+
+### Fixed
+- ES-DE can be checked again. The project moved and closed its release list on GitLab, so Wintainium reads the release file ES-DE publishes there instead. Entries you already have work without a change.
+- itch.io games can be checked again. Their pages now ask visitors to prove they aren't a bot, so Wintainium uses itch.io's public version check instead. It gives no release date, so a new version is dated when Wintainium first sees it, and counts as installed once the game's program has changed. Games whose Windows download has an unusual name, or no version, show "lookup failed" with the reason.
 
 ## v0.5.0 - 2026-12-25
 

@@ -48,7 +48,7 @@ How to use it:
 - [x] **S-03** GitHub `prerelease`: newest non-draft of the last 10 releases. Source: `Get-LatestRelease`. Proof: `ReleaseSourcesTests.GitHub_prerelease_takes_the_newest_non_draft`
 - [x] **S-04** Gitea / Forgejo / Codeberg via `api`. Source: `Get-LatestRelease`. Proof: `ReleaseSourcesTests.Gitea_Forgejo_source_resolves`
 - [x] **S-05** GitLab via `api`: tag, released date, page, asset links, description. Source: `Get-LatestRelease`. Proof: `ReleaseSourcesTests.GitLab_source_resolves`
-- [x] **S-06** itch.io: game page read with browser-like headers (identifies Wintainium), 20 s timeout; picks the upload matching `asset`, else the Windows one, else the first; version or file name as tag; UTC date; error when no downloads listed. Source: `Read-ItchPage`, `$itchHeaders`. Proof: `ItchPageTests` (all), `ReleaseSourcesTests.Itch_request_*`
+- [x] **S-06** itch.io: v0.3.0 read the game page with browser-like headers; the page is behind a bot check now, so the public version check is asked instead, see X-35. Source: `Read-ItchPage`, `$itchHeaders`. Proof: `ReleaseSourcesTests.Itch_*`
 - [x] **S-07** Dolphin feed: `shortrev` tag, Windows x64 artifacts, changelog HTML turned into text, fixed download page. Source: `Get-LatestRelease`. Proof: `ReleaseSourcesTests.Dolphin_feed_resolves`
 - [x] **S-08** `manual` source: no lookup, status "check manually". Source: `Get-AppRows`. Proof: `StatusTests.Manual_check_manually`, `ReleaseSourcesTests.Manual_source_is_not_looked_up`, `ReleaseLookupTests.Manual_apps_are_not_looked_up`
 - [x] **S-09** Lookup address must be https, else the lookup fails without a request. Source: `Get-LatestRelease`, `Test-HttpsUrl`. Proof: `ReleaseSourcesTests.Http_address_is_not_requested`, `ReleaseLookupTests.Http_address_is_lookup_failed`
@@ -290,6 +290,7 @@ CHANGELOG line. Numbers refer to SECURITY-REVIEW.md.
 - [x] **X-32** The Wintainium name as a title or label is gold with a soft glow in its own bundled font, a renamed Latin subset of Orbitron (`NameText` in `Ui/Font.xaml`, separate from `UiFont`; owner's request): the main window's title (28 instead of 22), its row in the list and "Welcome to Wintainium" in Setup. What's new, sentences, the log and the Windows title bar are unchanged. "Show Wintainium in gold" (K-06) covers the row. The summary line (M-02) starts with the running version, "v0.5.0  -  ". Proof: `SessionTests.Gold_is_saved_and_applied_to_the_self_row`; version line: window test (`Steps.List`); look: manual check of the published exe (all three places, gold off and on)
 - [x] **X-33** A zip update is all or nothing. Clashes, a file in the release where the app has a folder of that name or the reverse, are found before anything changes (v0.3.0 stopped there, half done): what was in the way is renamed to `<name>.old` (`.old-2`, ... when taken), never deleted (X-12), and reported with the leftover files; an empty folder is just replaced. When that would move the file the app is tracked by, the update is refused before the backup. If the copy still fails, every change is taken back: replaced files from the backup, new files and folders removed, renamed ones renamed back; the backup is kept. What can't be put back is listed with the backup's name. The app's own program is replaced last and in one step, so a failed or interrupted update keeps showing UPDATE. Unpacking with Add app into a folder with such a clash is refused before anything is written. Proof: `InstallTests.A_folder_that_became_a_file_is_kept_and_the_update_finishes`, `A_file_that_became_a_folder_is_kept_and_the_update_finishes`, `An_empty_folder_that_became_a_file_leaves_nothing_behind`, `A_clash_with_the_program_itself_changes_nothing`, `A_copy_that_fails_part_way_is_taken_back`, `A_copy_that_cannot_be_taken_back_names_the_backup`, `The_program_is_replaced_last`, `A_first_install_that_fails_part_way_removes_what_it_unpacked`, `A_file_in_use_stops_the_update_and_everything_is_put_back` (Windows), `Unpacking_into_a_folder_with_a_clash_writes_nothing`
 - [x] **X-34** Shorter and plainer messages. The box about leftover files (X-12) names 5 of them, where it named 15, and the log lists the rest after it; more than three items renamed to .old (X-33) share one log line. After adding an app, the log points to right-click > Edit instead of `wintainium-apps.json`. No to Windows' own question when a program is started (Launch, in-app, installer, EmuDeck) logs "Cancelled." instead of an error, and doesn't count as updated. Proof: `UndoTests.The_box_after_an_update_is_short`, `Answering_no_to_Windows_is_not_an_error`, `AddAppTests.An_installed_exe_is_tracked_by_download`
+- [x] **X-35** Lookups that sites closed. itch.io: its public version check is asked for the usual Windows channel names, never the game page; it gives a version only, so the same version keeps its saved date, and a new one is dated when first seen and shows UPDATE until the program's last-write time changes (kept as the optional `ExeWhenSeen` in the cache). Answers saved from the game page are not compared with it. `asset` has no effect for itch.io any more. ES-DE: the closed GitLab release list is replaced by the release file on the same mirror; entries keep their address. The log says what the site answered instead of "didn't answer", and gives a reason for "lookup failed". Proof: `ReleaseSourcesTests.Itch_*`, `EsDe_*`, `ReleaseLookupTests.Itch_update_clears_once_installed`, `Itch_same_version_keeps_its_date`, `Itch_answer_from_the_page_is_not_compared`, `Refusals_are_explained`, `LookupNotesTests.A_refusal_is_said`, `Lookup_failed_gives_its_reason`
 - [x] **X-38** Scan is back in the toolbar, between Get apps and Refresh, with the icon and tooltip it had before X-26 (owner's request). More keeps Re-check all and Setup. The texts that named More > Scan follow. Proof: window test steps "scan" and "menus and log"; `SetupAndScanTests.Wizard_texts`
 
 ## Dropped on purpose
@@ -371,14 +372,14 @@ longer applies says why instead of naming a test.
 
 ### Test-Itch.ps1
 
-- [x] itch: version read -> `ItchPageTests.Version_read`
-- [x] itch: exact UTC date read -> `ItchPageTests.Exact_utc_date_read`
-- [x] itch: page kept as link -> `ItchPageTests.Page_kept_as_link`
-- [x] itch: prefers the Windows upload -> `ItchPageTests.Prefers_the_windows_upload`
-- [x] itch: asset pattern overrides -> `ItchPageTests.Asset_pattern_overrides`
-- [x] itch: no version -> file name -> `ItchPageTests.No_version_uses_file_name`
-- [x] itch: empty page throws -> `ItchPageTests.Empty_page_throws`
-- [x] itch: empty page throws (shown as lookup failed) -> `ItchPageTests.Empty_page_throws`
+- [x] itch: version read -> no longer applies (the game page is not read, X-35)
+- [x] itch: exact UTC date read -> no longer applies (the game page is not read, X-35)
+- [x] itch: page kept as link -> no longer applies (the game page is not read, X-35)
+- [x] itch: prefers the Windows upload -> no longer applies (the game page is not read, X-35)
+- [x] itch: asset pattern overrides -> no longer applies (the game page is not read, X-35)
+- [x] itch: no version -> file name -> no longer applies (the game page is not read, X-35)
+- [x] itch: empty page throws -> no longer applies (the game page is not read, X-35)
+- [x] itch: empty page throws (shown as lookup failed) -> no longer applies (the game page is not read, X-35)
 - [x] add-app: itch URL -> itch source -> `AddAppTests.Links_are_recognised`, `AddAppTests.Itch_tracks_an_installed_copy`
 
 ### Test-Launch.ps1
@@ -419,7 +420,7 @@ longer applies says why instead of naming a test.
 - [x] no rate-limit message for an itch.io failure -> `LookupNotesTests.No_rate_limit_message_for_itch`
 - [x] site-busy note names itch.io -> `LookupNotesTests.Site_busy_names_itch`
 - [x] fallback note says when the saved answer is from -> `LookupNotesTests.Fallback_note_says_when`
-- [x] itch.io request looks like a browser and identifies Wintainium -> `ReleaseSourcesTests.Itch_request_looks_like_a_browser`
+- [x] itch.io request looks like a browser and identifies Wintainium -> replaced by `ReleaseSourcesTests.Itch_asks_the_version_check` (X-35)
 - [x] itch.io request never carries the GitHub token -> `ReleaseSourcesTests.Itch_request_never_carries_the_token`
 - [x] http release address is not requested -> `ReleaseSourcesTests.Http_address_is_not_requested`
 - [x] http release address shows "lookup failed" -> `ReleaseLookupTests.Http_address_is_lookup_failed`

@@ -205,8 +205,8 @@ It only reads files. You select what to add, can rename entries, and **Scan anot
 ## Notes and limits
 
 - Wintainium updates programs. It never downloads games, BIOS files, firmware or keys.
-- itch.io has no public release API, so the version is read from the game's page and updates open that page. itch.io sometimes refuses automated page requests for a few minutes.
-- **site busy** means a release site (anything other than GitHub) didn't answer; try Refresh later. If Wintainium checked that app before, it shows the last known version marked **(cached)** instead, with a note saying when it was fetched. **token rejected** and **rate limited** only ever refer to GitHub.
+- For itch.io games the version comes from itch.io's public version check, and updates open the game's page. The check gives no release date, so a new version is dated when Wintainium first sees it, and counts as installed once the game's program has changed. It works when the developer gave the Windows download a version and a usual name, such as `windows` or `win`.
+- **site busy** means a release site (anything other than GitHub) didn't answer or refused the check; the log says which. Try Refresh later. If Wintainium checked that app before, it shows the last known version marked **(cached)** instead, with a note saying when it was fetched. **token rejected** and **rate limited** only ever refer to GitHub.
 - The `emudeck` method calls EmuDeck's own scripts from `%APPDATA%\EmuDeck\backend`. Where EmuDeck pins an old build (ScummVM at the time of writing), use `zip` with the project's own releases.
 - `zip` updates replace the files a release contains. Your settings normally live outside those files, and the folder is backed up first. If an update fails part-way, the folder is put back as it was.
 - To track a mod, add its repo and either let Wintainium install it, or give the mod's folder when asked for the .exe. If the mod is loaded from another program's folder (an emulator's mod folder, say), set `installDir` to that folder so updates land where they are used.
