@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace Wintainium.App.Ui;
 
@@ -80,6 +82,39 @@ public class BoxWindow : Window
         {
             Owner = owner;
             Icon = owner.Icon;
+            if (owner is BoxWindow { BoxesBelow: true } box)
+            {
+                GoBelow(box);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Boxes over this one open below it instead of on top, so what they ask about stays in sight, and
+    /// this one is dimmed meanwhile.
+    /// </summary>
+    protected bool BoxesBelow { get; set; }
+
+    private void GoBelow(BoxWindow box)
+    {
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = box.Left;
+        Top = box.Top + box.ActualHeight;
+        Loaded += (_, _) =>
+        {
+            // too little room below: as low as the screen allows
+            Rect screen = ScreenArea.Of(this);
+            Top = Math.Max(screen.Top, Math.Min(Top, screen.Bottom - ActualHeight));
+            box.Dim(true);
+        };
+        Closed += (_, _) => box.Dim(false);
+    }
+
+    private void Dim(bool on)
+    {
+        if (VisualTreeHelper.GetChildrenCount(this) > 0 && VisualTreeHelper.GetChild(this, 0) is Decorator { Child: UIElement shown })
+        {
+            shown.Opacity = on ? 0.5 : 1;
         }
     }
 

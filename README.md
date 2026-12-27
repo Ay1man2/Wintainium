@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" alt="The Wintainium window listing tracked emulators and tools with their update status, and the menu of one app open" width="820">
+  <img src="assets/screenshot.png" alt="The Wintainium window listing tracked emulators and tools with their tags and update status" width="820">
 </p>
 
 > **Shared as-is.** Wintainium is a personal project I'm sharing for others to clone, fork and tinker with. I'm not maintaining it for others: issues are open, but they're my own backlog for developing it with Claude, and I'm not taking feature requests or pull requests (suggestions for apps to add to [Get apps](#get-apps) are the exception); see [Contributing](#contributing). It downloads and runs programs, so please review the code and use it at your own discretion; see [Before you run it](#before-you-run-it).
@@ -40,12 +40,13 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **One-click updates:** click **UPDATE** on a row, or **Update all** and deselect what you want to leave out. A progress bar shows the download, with **Cancel** until the backup starts.
 - **Skip and undo:** **Skip this version** hides an update until a newer one is out. **Undo last update...** goes back to the version before a zip update and keeps saves and settings changed since.
 - **Get apps:** select apps in a searchable list of known emulators and tools and press **Install**. See [Get apps](#get-apps).
-- **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have.
+- **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have. A setup file (`.msi`, or a setup `.exe`) is run, and the installed app is tracked.
 - **Edit window:** an app's name, folders, releases, file and update method in one place, almost all by clicking.
+- **Tags:** each app shows where its updates come from (GitHub, GitLab, itch.io and so on), and you can add tags of your own. Click a tag to filter the list, or right-click it to change its color. **Tags** next to the search lists them all, and **Manage tags** there changes colors and deletes the ones you no longer want.
 - **Clean window:** search, an "Only show updates" filter, a short toolbar, a menu on each row (right-click, or the **...** at its end) with What's new, Launch, Open folder and more, and a log that stays folded until you open it or something goes wrong. The list appears at once from the last check, then refreshes in place. The font is Montserrat, or Segoe UI if you choose it in Setup.
 - **Mods and data packs too:** a release with no program inside (a widescreen patch, a texture pack) is tracked by the release you installed, and flagged when a newer one is published.
 - **Easy start:** download one file, `Wintainium.exe`, and double-click it. It installs itself for your user (no admin rights), and a short setup wizard asks where new apps should go, walks you through an optional no-permission GitHub token, finds the apps you already have, and adds shortcuts.
-- **Scan your PC:** **More > Scan** finds emulators and tools Wintainium recognizes at their usual paths, plus programs whose files came from GitHub, GitLab, Codeberg or itch.io, and adds the ones you select in one go. Read-only until you click Add.
+- **Scan your PC:** **Scan** finds apps Wintainium recognizes, programs that came from GitHub, GitLab, Codeberg or itch.io, and the apps Windows lists as installed, and adds the ones you select in one go. Read-only until you click Add.
 - **Light on GitHub's rate limit:** lookups are cached for an hour, and an optional token is stored encrypted with Windows DPAPI. If a site is briefly down, the last known version is shown instead of an error.
 
 ## Contents
@@ -114,7 +115,7 @@ A build run this way always runs in place: it never installs itself.
 
 ## Updating and uninstalling
 
-**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **More > Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and asks before running it. Close Wintainium when asked, and it reopens updated.
+**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and asks before running it. Close Wintainium when asked, and it reopens updated.
 
 You can also update by hand: close Wintainium, then download and run the new [`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe). It replaces the installed version. Either way your app list, settings and token are kept, and an older exe never replaces a newer install.
 
@@ -146,7 +147,8 @@ In the window:
   - **Edit...** changes its name, program, folder, which releases and file to get, and how it updates. Nothing is written until **Save**.
   - **Skip this version** shows the app as "skipped" until a newer version is out. **Stop skipping** takes it back.
   - **Undo last update...** puts the version before the last zip update back from its backup. Saves, settings and other files changed since stay as they are. It works for zip updates made with v0.5.0 or newer.
-- **Scan, Re-check all and Setup** are under **More**.
+- **Scan** finds apps you already have; see [below](#find-what-you-have).
+- **Re-check all** and **Setup** are under **More**.
 - **Log** at the bottom left shows what Wintainium did.
 - **Keys:** F5 refreshes, and Delete removes the selected app from the list (asking first).
 
@@ -170,6 +172,7 @@ Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder
 | `url` | Page for `itch` and `manual` |
 | `prerelease` | `true` to track nightlies and betas (GitHub) |
 | `tag` | A rolling tag such as `latest` or `continuous`. The newest asset date is used |
+| `tags` | Your own tags for the app, such as `["Emulators", "Handheld"]` (set them in **Edit...**) |
 | `graceDays` | How much newer a release must be before it counts as an update (default 3; raise it for nightlies) |
 | `update` | Update methods, in order of preference (see the table above) |
 | `asset` | Regex that picks the right download from a release |
@@ -192,11 +195,13 @@ The token is saved to `wintainium-token.xml`, encrypted with Windows DPAPI so on
 
 ## Find what you have
 
-Click **More > Scan** (or use step 4 of the setup wizard). Wintainium looks for:
+Click **Scan** (or use step 4 of the setup wizard). Wintainium looks for:
 
-- **Recognized apps** at their usual install paths, such as EmuDeck's emulators, ES-DE, Steam ROM Manager and Playnite. These come with the right release source and update method already filled in; the list is [`known-apps.json`](known-apps.json).
+- **Recognized apps**, such as EmuDeck's emulators, ES-DE, Playnite, Notepad++ and 7-Zip, at their usual install paths or where Windows says they are. These come with the right release source and update method already filled in; the list is [`known-apps.json`](known-apps.json).
 - **Programs whose files came from a code-hosting site or an itch.io page**, using Windows' "downloaded from" mark on the files (or on the zip they were unpacked from).
 - **Downloads** from those sites where the installed program wasn't found. These have an amber edge: click **Locate .exe** (or select its box) to pick the installed program, or click **Don't show again** to leave it out of future scans. **Show hidden** brings those back. Files that can't be a Windows program (Android `.apk`, Linux and macOS builds) are skipped.
+- **Installed apps with a project page:** apps in Windows' list of installed apps that recorded their own GitHub, GitLab, Codeberg or itch.io link, or that you downloaded from one. These are never selected for you. Click **Open page** to look at the page, then select the app if it's the right one. Wintainium looks up its latest release before it can be added. A link doesn't prove an app is safe. Wintainium never searches for a page.
+- **Can't track updates**, a list of its own that you can skip: installed apps without such a page. **Add link...** takes a page you know. An app that only has an ordinary website can be added as **can't track**: your list then shows the version you have and opens its website, but can't tell when there is an update. Entries from Microsoft and Steam, drivers and runtimes are only counted, and Microsoft Store apps aren't in that list.
 - **Wintainium itself**, so you hear when a new Wintainium release is out. Its row is shown in gold; right-click it to turn that off.
 
 It only reads files. You select what to add, can rename entries, and **Scan another folder** covers places like `D:\Games`. Mods and texture packs it finds are mentioned but not added; use **Add app** with the mod's link for those.
@@ -204,8 +209,8 @@ It only reads files. You select what to add, can rename entries, and **Scan anot
 ## Notes and limits
 
 - Wintainium updates programs. It never downloads games, BIOS files, firmware or keys.
-- itch.io has no public release API, so the version is read from the game's page and updates open that page. itch.io sometimes refuses automated page requests for a few minutes.
-- **site busy** means a release site (anything other than GitHub) didn't answer; try Refresh later. If Wintainium checked that app before, it shows the last known version marked **(cached)** instead, with a note saying when it was fetched. **token rejected** and **rate limited** only ever refer to GitHub.
+- For itch.io games the version comes from itch.io's public version check, and updates open the game's page. The check gives no release date, so a new version is dated when Wintainium first sees it, and counts as installed once the game's program has changed. It works when the developer gave the Windows download a version and a usual name, such as `windows` or `win`.
+- **site busy** means a release site (anything other than GitHub) didn't answer or refused the check; the log says which. Try Refresh later. If Wintainium checked that app before, it shows the last known version marked **(cached)** instead, with a note saying when it was fetched. **token rejected** and **rate limited** only ever refer to GitHub.
 - The `emudeck` method calls EmuDeck's own scripts from `%APPDATA%\EmuDeck\backend`. Where EmuDeck pins an old build (ScummVM at the time of writing), use `zip` with the project's own releases.
 - `zip` updates replace the files a release contains. Your settings normally live outside those files, and the folder is backed up first. If an update fails part-way, the folder is put back as it was.
 - To track a mod, add its repo and either let Wintainium install it, or give the mod's folder when asked for the .exe. If the mod is loaded from another program's folder (an emulator's mod folder, say), set `installDir` to that folder so updates land where they are used.

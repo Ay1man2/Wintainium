@@ -40,6 +40,9 @@ public sealed partial class ScanOptions
     /// <summary>EmuDeck's backend (functions\all.ps1) exists, so the emudeck method can work.</summary>
     public bool EmuDeckBackend { get; init; }
 
+    /// <summary>What Windows lists as installed, with its shortcuts.</summary>
+    public IReadOnlyList<InstalledProgram> Installed { get; init; } = [];
+
     public Func<string, string> Expand { get; init; } = Environment.ExpandEnvironmentVariables;
 
     public IFileMark Marks { get; init; } = new ZoneIdentifierMark();
@@ -52,7 +55,7 @@ public sealed partial class ScanOptions
     /// The folders v0.3.0 searched: Downloads, Desktop, Documents, the Emulation folder, Programs,
     /// EmuDeck's emulators, the install folder from Setup, and any extra folders.
     /// </summary>
-    public static ScanOptions ForThisPc(Settings settings, IReadOnlyList<AppEntry> tracked, string selfFolder, IEnumerable<string> extraRoots, IRepoIdResolver? repoIds)
+    public static ScanOptions ForThisPc(Settings settings, IReadOnlyList<AppEntry> tracked, string selfFolder, IEnumerable<string> extraRoots, IRepoIdResolver? repoIds, IReadOnlyList<InstalledProgram>? installed = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -91,6 +94,7 @@ public sealed partial class ScanOptions
             SelfFolder = selfFolder,
             EmuDeckBackend = File.Exists(Path.Combine(emuDeck, "backend", "functions", "all.ps1")),
             RepoIds = repoIds,
+            Installed = installed ?? [],
         };
     }
 

@@ -9,6 +9,7 @@
       <ResourceDictionary Source="Ui/Font.xaml"/>
       <ResourceDictionary Source="Ui/Menus.xaml"/>
       <ResourceDictionary Source="Ui/Boxes.xaml"/>
+      <ResourceDictionary Source="Ui/Tags.xaml"/>
     </ResourceDictionary.MergedDictionaries>
     <!-- Styles and palette as in v0.3.0 (M-15). -->
     <Style TargetType="Button" x:Key="Btn">

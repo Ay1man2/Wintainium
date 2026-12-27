@@ -37,5 +37,8 @@ public sealed class WindowPrompts : IUserPrompts
     public IReadOnlyList<int>? ChooseSeveral(string title, IReadOnlyList<string> items) =>
         OnUi(() => TickDialog.Ask(owner, log.TakePromptContext(), title, items));
 
+    /// <summary>The box that waits for the setup. The answer goes to the log like any other.</summary>
+    public string? PickInstalled(InstalledQuestion question) => OnUi(() => InstalledDialog.Ask(owner, question));
+
     private T OnUi<T>(Func<T> ask) => owner.Dispatcher.CheckAccess() ? ask() : owner.Dispatcher.Invoke(ask);
 }

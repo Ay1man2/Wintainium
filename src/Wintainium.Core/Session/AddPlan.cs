@@ -49,6 +49,9 @@ public sealed class AddPlan
     /// <summary>The name as typed; empty means the project's own name.</summary>
     public string Name { get; set; } = "";
 
+    /// <summary>The user's own tags for the new entry.</summary>
+    public IReadOnlyList<string> Tags { get; set; } = [];
+
     public string AppName => Name.Trim() is { Length: > 0 } n ? n : Source.ShortName;
 
     /// <summary>itch.io downloads go through its website, so only an installed copy can be tracked (A-03).</summary>
@@ -74,8 +77,21 @@ public sealed class AddPlan
     public ReleaseAsset? File
     {
         get => file ?? Release.DefaultFile;
-        set => file = value;
+        set
+        {
+            file = value;
+            RunSetup = null;
+        }
     }
+
+    /// <summary>Whether the file is a setup program, as answered by the person; null goes by its name.</summary>
+    public bool? RunSetup { get; set; }
+
+    /// <summary>Only an .exe can be either: an .msi always installs, and an archive never does.</summary>
+    public bool CanBeEither => Path.GetExtension(File?.Name ?? "").Equals(".exe", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The file is run as a setup, which picks its own folder, instead of being put in <see cref="Folder"/> (X-36).</summary>
+    public bool IsSetup => (CanBeEither ? RunSetup : null) ?? SetupFiles.ByName(File?.Name) ?? false;
 
     /// <summary>Ask which program is the main one even when it seems clear.</summary>
     public bool AskMainProgram { get; set; }
@@ -113,8 +129,13 @@ public sealed class AddPlan
     /// <summary>Takes a new lookup's answer. A picked file is kept when the new release has it too.</summary>
     public void Take(AddRelease release)
     {
+        string before = File?.Name ?? "";
         Release = release ?? throw new ArgumentNullException(nameof(release));
         file = file is null ? null : release.Files.FirstOrDefault(f => f.Name == file.Name);
+        if (File?.Name != before)
+        {
+            RunSetup = null; // it was the answer for another file
+        }
     }
 
     /// <summary>What still stops this plan, in words for the window, or null when it can go ahead.</summary>
@@ -138,6 +159,11 @@ public sealed class AddPlan
         if (File is null)
         {
             return "Pick which file to download.";
+        }
+
+        if (IsSetup)
+        {
+            return null; // it asks for its folder itself
         }
 
         string dir = AppEntry.Expand(Folder);

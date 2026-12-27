@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.6.0 - 2026-12-27
+
+### Added
+- **Scan** finds more of the apps you have. It also reads Windows' own list of installed apps, so it finds apps wherever their setup put them.
+  - It recognizes 13 more apps: 7-Zip, Audacity, Git, HandBrake, Joplin, KeePassXC, LocalSend, Notepad++, OBS Studio, PowerToys, Prism Launcher, ShareX and WinMerge.
+  - When an installed app recorded its own GitHub, GitLab, Codeberg or itch.io page, or you downloaded it from one, Scan shows that link. Nothing is selected: open the page, and select the app if it's the right one. Before it's added, Wintainium looks up the page's latest release, and only accepts the page when it finds one. It never searches for a page.
+  - The window says what adding an app does: it only puts the app in your list, and updates that Wintainium downloads then come from the page shown with it.
+  - The rest have their own list, **Can't track updates**, with the version you have, so you can skip them without scrolling. **Add link...** takes a page you know. Entries from Microsoft and Steam, drivers and runtimes are only counted.
+- Apps that only have an ordinary website can be added too. Their status is **can't track**: the list shows the version you have, and **Open page** opens the website. They never show **UPDATE** or "up to date".
+- **Tags.** The list has a **Source and tags** column. The first tag says where an app's updates come from, such as GitHub, GitLab or itch.io; Wintainium sets it, and it can't be edited. After it come your own tags, such as "Emulators" or "Tools", as many per app as you like. Set them under **Tags** in right-click > **Edit...**, or behind **Edit** in **Add app**: click a tag you already use, or type a new one. The source tag is there too, with a lock.
+- Filter by tag: the **Tags** button next to "Only show updates" lists the tags in use, and a click on one shows only the apps that have it. A tag in a row does the same. Pick several to narrow the list down. The picked ones show next to the button, where a click lets go of them. It works together with the search and "Only show updates".
+- Tags can have another color, the source ones too: right-click a tag and choose **Change color**, or select it in **Tags** > **Manage tags**.
+- Delete tags of your own for good: right-click one under **Tags** and choose **Delete tag**, or select it in **Tags** > **Manage tags**. What you select there doesn't change the filter. Wintainium asks first and says how many apps have it. The apps stay in your list. Until you delete it, a tag stays there to pick from, also when no app has it.
+
+### Changed
+- The **Installed** and **Latest** columns now look the same for every app: `2.56.1`, without a "v" or extras such as commit codes. When there is no version number, they show the build's date instead, dimmed: `Build 2026-12-26`. Hover over it to see the original name. Only the list looks different; how updates are found hasn't changed.
+- The status "check manually" is now called **can't track**, in blue so it's easier to see.
+- When an installed program has no version number inside, Wintainium uses the version Windows lists for it. Before, it could only compare dates, and an old version installed recently could say "up to date".
+- When a check fails, the log says what the site answered, such as "refused the check (403)", instead of always "didn't answer". **lookup failed** now comes with its reason.
+- **Scan** is a button in the toolbar again, next to **Get apps**, instead of an item under **More**. **Re-check all** and **Setup** stay under **More**.
+
+### Fixed
+- When a project or its releases were deleted, the app now shows **lookup failed**. It kept the last version it knew, marked "(cached)", and could go on saying "up to date". A site that is only busy or can't be reached still shows the saved version.
+- Git for Windows builds such as 2.56.1.windows.1 and 2.56.1.windows.2 are told apart, so the second one shows as an update.
+- **Add app** with a setup file (an .msi, or an .exe such as `App-Setup-1.0.exe`) now runs that setup. It used to copy the setup file into the install folder and track it as if it were the app. While the setup is open Wintainium waits, then it looks for the installed app and asks you to check that it is the right one; **Browse** picks another program, and **Look again** searches once more. The entry then shows the installed app's version, opens the app, and updates through its installer. If a file's name doesn't say what it is but it looks like a setup inside, you are asked, and **Edit** in Add app has a check box to change it.
+- ES-DE can be checked again. The project moved and closed its release list on GitLab, so Wintainium reads the release file ES-DE publishes there instead. Entries you already have work without a change.
+- itch.io games can be checked again. Their pages now ask visitors to prove they aren't a bot, so Wintainium uses itch.io's public version check instead. It gives no release date, so a new version is dated when Wintainium first sees it, and counts as installed once the game's program has changed. Games whose Windows download has an unusual name, or no version, show "lookup failed" with the reason.
+
 ## v0.5.0 - 2026-12-25
 
 ### Added

@@ -28,7 +28,7 @@ public static class StatusEngine
         [Statuses.SiteBusy] = 1,
         [Statuses.LookupFailed] = 1,
         [Statuses.ExeNotFound] = 2,
-        [Statuses.CheckManually] = 3,
+        [Statuses.CantTrack] = 3,
         [Statuses.UpToDate] = 4,
         [Statuses.Skipped] = 4,
         [Statuses.Checking] = 4,
@@ -58,7 +58,7 @@ public static class StatusEngine
         string page = app.Url;
         if (string.Equals(app.Source, "manual", StringComparison.OrdinalIgnoreCase))
         {
-            status = Statuses.CheckManually;
+            status = Statuses.CantTrack;
         }
         else if (lookup is not null)
         {
@@ -102,6 +102,12 @@ public static class StatusEngine
                 // same numbering scheme on both sides (2.9.179 vs 2.9.181): the numbers decide
                 status = o ? Statuses.Update : Statuses.UpToDate;
             }
+            else if (latest.ExeWhenSeen is DateTime seen && exe.LastWriteUtc is DateTime written)
+            {
+                // no release date to go by: a program that changed since the release was first seen is
+                // the new one, whatever build date it carries (2 s: FAT and zip times are that coarse)
+                status = (written - seen).Duration() <= TimeSpan.FromSeconds(2) ? Statuses.Update : Statuses.UpToDate;
+            }
             else if (latest.Date is DateTime d && exe.LastWriteUtc is DateTime w && d > w.AddDays(grace))
             {
                 status = Statuses.Update;
@@ -123,6 +129,10 @@ public static class StatusEngine
             : exe.Exists && exe.LastWriteUtc is DateTime lw ? lw.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : "";
         StaleInfo? stale = latest is not null ? lookup?.Stale : null;
+        (VersionCell installedCell, VersionCell latestCell) = VersionText.Cells(
+            new VersionText.InstalledSide(installedVer, app.HasInstalledTag ? app.InstalledTag : "", exe.Exists ? exe.LastWriteUtc?.ToLocalTime() : null),
+            latest is null ? null : new VersionText.LatestSide(latest.Tag, latest.Date?.ToLocalTime(), stale is not null),
+            status);
         return new AppRow
         {
             Entry = app,
@@ -130,7 +140,10 @@ public static class StatusEngine
             Installed = installed,
             Latest = latest is null ? "" : latest.Tag + (stale is not null ? " (cached)" : ""),
             LatestTag = latest?.Tag ?? "",
+            InstalledCell = installedCell,
+            LatestCell = latestCell,
             Stale = stale,
+            Problem = latest is null ? lookup?.Problem ?? "" : "",
             Released = latest?.Date is DateTime rd ? rd.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "",
             Methods = methods,
             Page = page,

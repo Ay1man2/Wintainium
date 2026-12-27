@@ -11,6 +11,18 @@ namespace Wintainium.Core.Session;
 /// <summary>Where a pasted link points: the fields a new entry starts with (A-01).</summary>
 public sealed record AddSource(string Source, string Repo, string Url, string Api, string ShortName)
 {
+    /// <summary>The project's page, to show and to open.</summary>
+    public string Page => Source switch
+    {
+        "github" => $"https://github.com/{Repo}",
+        "gitlab" => "https://gitlab.com/" + Uri.UnescapeDataString(Api.Replace("https://gitlab.com/api/v4/projects/", "", StringComparison.Ordinal).Split('/')[0]),
+        "gitea" => Api.Replace("/api/v1/repos/", "/", StringComparison.Ordinal).Replace("/releases/latest", "", StringComparison.Ordinal),
+        _ => Url,
+    };
+
+    /// <summary>The tag the new entry will have for where its releases come from (X-40).</summary>
+    public AppTag SourceTag => AppTags.SourceOf(Source, Api, Url);
+
     /// <summary>A rolling release to follow; "" for the newest. Only known apps (Get apps) set this and the rest.</summary>
     public string Tag { get; init; } = "";
 
@@ -177,7 +189,7 @@ public sealed partial class AddApp
         return new AddRelease(prerelease, null, $"Could not read the releases: {why}");
     }
 
-    private static string Explain(Exception ex, AppEntry app, bool known)
+    internal static string Explain(Exception ex, AppEntry app, bool known)
     {
         if (ex is LookupException { Status: System.Net.HttpStatusCode.NotFound })
         {
@@ -231,6 +243,7 @@ public sealed partial class AddApp
 
         installed = null;
         AppEntry def = NewEntry(plan.Source, plan.AppName, plan.Prerelease);
+        def.Tags = plan.Tags;
         bool itch = plan.Source.Source == "itch";
         try
         {
@@ -282,7 +295,7 @@ public sealed partial class AddApp
         return def;
     }
 
-    private static AppEntry NewEntry(AddSource src, string name, bool prerelease)
+    internal static AppEntry NewEntry(AddSource src, string name, bool prerelease)
     {
         var def = new AppEntry { Name = name };
         def.Source = src.Source;
@@ -351,7 +364,7 @@ public sealed partial class AddApp
         ReleaseAsset chosen = plan.File!;
         log.Write($"  Latest release: {latest.Tag}", LogColor.Cyan);
         string dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppEntry.Expand(plan.Folder)));
-        if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any()
+        if (!plan.IsSetup && Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any()
             && !ask.Confirm($"{dir} already has files in it. Install into it anyway?"))
         {
             log.Write("  Cancelled.");
@@ -404,6 +417,34 @@ public sealed partial class AddApp
         if (file is null)
         {
             return false;
+        }
+
+        if (cancel.IsCancellationRequested)
+        {
+            Downloader.TryDelete(file);
+            cancel.ThrowIfCancellationRequested();
+        }
+
+        bool setup = plan.IsSetup;
+        if (!setup && plan.CanBeEither && plan.RunSetup is null && SetupFiles.ByName(chosen.Name) is null && SetupFiles.HasMarker(file))
+        {
+            int? what = ask.Choose(
+                $"{chosen.Name} looks like a setup program. What is it?",
+                ["A setup: run it, then pick the app it installed", "The app itself: keep it in the install folder"],
+                enterPicks: 0);
+            if (what is null)
+            {
+                Downloader.TryDelete(file);
+                log.Write("  Cancelled.");
+                return false;
+            }
+
+            setup = what == 0;
+        }
+
+        if (setup)
+        {
+            return RunSetup(def, plan, file);
         }
 
         // only files this add creates are taken away again; files already in the folder stay
@@ -523,6 +564,43 @@ public sealed partial class AddApp
             log.Write($"  Tracking it by release: {latest.Tag} is installed. Wintainium flags the next one.", LogColor.Cyan);
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// X-36: runs a setup file, waits for it, and asks which program it installed. The setup file is
+    /// never tracked itself. Once it was started nothing is taken away again: the setup did the installing.
+    /// </summary>
+    private bool RunSetup(AppEntry def, AddPlan plan, string file)
+    {
+        ILog log = ctx.Log;
+        IReadOnlyList<InstalledProgram> before = ctx.Installed?.List() ?? [];
+        log.Write($"  Starting {Path.GetFileName(file)}. Finish its setup.", LogColor.Cyan);
+        Task? ended = ctx.Shell.TryStartSetup(file, Path.GetDirectoryName(file) ?? "", log);
+        if (ended is null)
+        {
+            Downloader.TryDelete(file);
+            return false;
+        }
+
+        string? Check(string path) =>
+            EntryEdits.CheckExe(path)
+            ?? (Path.GetFileName(path.Trim().Trim('"')).Equals(Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+                ? "That is the setup file. Pick the app it installed." : null);
+
+        FoundPrograms Find() => InstalledFinder.Find(before, ctx.Installed?.List() ?? [], [plan.AppName, plan.Source.ShortName], EntryEdits.BroadFolders());
+
+        string? exe = ctx.Prompts.PickInstalled(new InstalledQuestion(plan.AppName, ended, Find, Check));
+        if (exe is null || Check(exe) is not null)
+        {
+            log.Write($"  Not adding {def.Name}. If its setup finished, add it again: choose Edit, then I already have it.", LogColor.Yellow);
+            return false;
+        }
+
+        def.Exe = Path.GetFullPath(exe.Trim().Trim('"'));
+        def.Asset = plan.Asset.Length > 0 ? plan.Asset : AssetPattern(Path.GetFileName(file), plan.Release.Latest!.Tag);
+        def.Update = ["installer", "page"];
+        log.Write($"  Main program: {def.Exe}");
         return true;
     }
 

@@ -44,11 +44,16 @@ public static class LookupNotes
             {
                 log.Write($"{r.App}: Wintainium only looks up releases over https, and its address ({u}) isn't one. Change it to https:// in wintainium-apps.json.", LogColor.Yellow);
             }
+            else if (r.Problem.Length > 0)
+            {
+                log.Write($"{r.App}: {ReleaseSources.SiteName(r.Entry)} {r.Problem}.", LogColor.Yellow);
+            }
         }
 
         foreach (AppRow r in rows.Where(r => r.Status == Statuses.SiteBusy))
         {
-            log.Write($"{r.App}: {ReleaseSources.SiteName(r.Entry)} didn't answer. It's usually busy for a few minutes; try Refresh later.", LogColor.Yellow);
+            string what = r.Problem.Length > 0 ? r.Problem : "didn't answer";
+            log.Write($"{r.App}: {ReleaseSources.SiteName(r.Entry)} {what}. Try Refresh later.", LogColor.Yellow);
         }
 
         foreach (AppRow r in rows.Where(r => r.Stale is not null))
@@ -59,6 +64,7 @@ public static class LookupNotes
             {
                 Statuses.TokenRejected => "rejected the GitHub token",
                 Statuses.RateLimited => "hit its hourly limit",
+                _ when s.Problem.Length > 0 => s.Problem,
                 Statuses.SiteBusy => "didn't answer",
                 _ => "gave an error",
             };
@@ -96,7 +102,7 @@ public static class StatusSummary
     {
         ArgumentNullException.ThrowIfNull(rows);
         int n = rows.Count(r => r.Status == Statuses.Update);
-        int bad = rows.Count(r => r.Status is not (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.CheckManually));
+        int bad = rows.Count(r => r.Status is not (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.CantTrack));
         int skipped = rows.Count(r => r.Status == Statuses.Skipped);
         string when = "checked " + localNow.ToString("HH:mm", CultureInfo.InvariantCulture);
         if (n == 0 && bad == 0 && skipped == 0)

@@ -95,6 +95,11 @@ public class StatusGoldenTests
             string name = w["App"]!.GetValue<string>();
             AppRow r = got[name];
             string status = w["Status"]!.GetValue<string>();
+            if (status == "check manually")
+            {
+                status = Statuses.CantTrack; // the new name of that status (X-39)
+            }
+
             if (Deviations.TryGetValue(name, out var dev))
             {
                 Assert.NotEqual(status, dev.Status);

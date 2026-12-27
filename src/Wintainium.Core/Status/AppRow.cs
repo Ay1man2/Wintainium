@@ -16,7 +16,10 @@ public sealed class AppRow : INotifyPropertyChanged
     private string installed = "";
     private string latest = "";
     private string latestTag = "";
+    private VersionCell installedCell = VersionCell.Empty;
+    private VersionCell latestCell = VersionCell.Empty;
     private StaleInfo? stale;
+    private string problem = "";
     private string released = "";
     private string page = "";
     private IReadOnlyList<ReleaseAsset> assets = [];
@@ -27,6 +30,12 @@ public sealed class AppRow : INotifyPropertyChanged
     public required AppEntry Entry { get; init; }
 
     public string App => Entry.Name;
+
+    /// <summary>The source's tag first, then the user's own.</summary>
+    public IReadOnlyList<AppTag> Tags => field ??= [AppTags.SourceOf(Entry), .. Entry.Tags.Select(AppTag.Own)];
+
+    /// <summary>All tags in one line: sorts the column, and shows the ones that don't fit.</summary>
+    public string TagsText => string.Join(", ", Tags);
 
     public required string Status { get => status; init => status = value; }
 
@@ -44,7 +53,16 @@ public sealed class AppRow : INotifyPropertyChanged
     /// <summary>The latest tag alone.</summary>
     public string LatestTag { get => latestTag; init => latestTag = value; }
 
+    /// <summary><see cref="Installed"/> as the list shows it.</summary>
+    public VersionCell InstalledCell { get => installedCell; init => installedCell = value; }
+
+    /// <summary><see cref="Latest"/> as the list shows it.</summary>
+    public VersionCell LatestCell { get => latestCell; init => latestCell = value; }
+
     public StaleInfo? Stale { get => stale; init => stale = value; }
+
+    /// <summary>Why the lookup failed, for the log, when there is no saved answer to show.</summary>
+    public string Problem { get => problem; init => problem = value; }
 
     /// <summary>Release date, local yyyy-MM-dd.</summary>
     public required string Released { get => released; init => released = value; }
@@ -80,7 +98,10 @@ public sealed class AppRow : INotifyPropertyChanged
         installed = fresh.installed;
         latest = fresh.latest;
         latestTag = fresh.latestTag;
+        installedCell = fresh.installedCell;
+        latestCell = fresh.latestCell;
         stale = fresh.stale;
+        problem = fresh.problem;
         released = fresh.released;
         page = fresh.page;
         assets = fresh.assets;

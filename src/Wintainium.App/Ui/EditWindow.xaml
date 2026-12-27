@@ -53,6 +53,12 @@
         </Grid>
 
         <Grid Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Label}" Text="Tags"/>
+          <ui:TagPicker x:Name="Tags" Grid.Column="1"/>
+        </Grid>
+
+        <Grid Style="{StaticResource Row}">
           <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <TextBlock Style="{StaticResource Label}" Text="Program"/>
           <TextBox x:Name="ExeBox" Grid.Column="1" Style="{StaticResource Field}" IsReadOnly="True" AutomationProperties.Name="Program"/>

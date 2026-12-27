@@ -61,6 +61,16 @@ internal sealed class SampleData : IDisposable
     /// <summary>The font in wintainium-settings.json, or null.</summary>
     public string? SavedFont => (string?)JsonNode.Parse(File.ReadAllText(SettingsFile))!["font"];
 
+    /// <summary>The colors picked for own tags, then for sources, in wintainium-settings.json.</summary>
+    public string SavedColors
+    {
+        get
+        {
+            JsonNode saved = JsonNode.Parse(File.ReadAllText(SettingsFile))!;
+            return $"{saved["tagColors"]?.ToJsonString()} {saved["sourceColors"]?.ToJsonString()}";
+        }
+    }
+
     private string SettingsFile => Path.Combine(Folder, "wintainium-settings.json");
 
     /// <summary>What wintainium-apps.json says about an app now, or null when it isn't in it.</summary>

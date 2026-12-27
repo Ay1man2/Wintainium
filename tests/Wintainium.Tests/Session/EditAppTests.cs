@@ -434,6 +434,22 @@ public sealed class EditAppTests : IDisposable
     }
 
     [Fact]
+    public void Tags_are_saved_and_the_field_goes_with_the_last_one()
+    {
+        EditApp edit = OpenA(""", "tags": "Old", "extra": 1""");
+        Assert.Equal(["Old"], edit.Start.Tags);
+        Assert.Equal(["Old"], edit.KnownTags);
+        Assert.True(edit.Save(edit.Start with { Tags = ["Old", "Emulators"] }));
+        Assert.Equal(["name", "custom", "exe", "source", "repo", "tags", "extra"], Saved().Select(kv => kv.Key));
+        Assert.Equal("""["Old","Emulators"]""", Saved()["tags"]!.ToJsonString());
+        Assert.Equal("v1.2.0", SavedCache().Get("A")!.Release.Tag);
+
+        edit = OpenA(""", "tags": ["Old", "Emulators"], "extra": 1""");
+        Assert.True(edit.Save(edit.Start with { Tags = [] }));
+        Assert.False(Saved().ContainsKey("tags"));
+    }
+
+    [Fact]
     public void A_failed_save_puts_the_entry_back()
     {
         EditApp edit = OpenA(""", "update": ["download"]""");

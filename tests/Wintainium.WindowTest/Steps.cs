@@ -20,11 +20,14 @@ internal static class Steps
         ("whats new", WhatsNew),
         ("add app", AddApp),
         ("get apps", GetApps),
+        ("scan", Scan),
         ("right-click menu", RightClickMenu),
         ("skip a version", SkipVersion),
         ("font choice", FontChoice),
         ("edit app", EditApp),
+        ("tags", Tags),
         ("menus and log", MenusAndLog),
+        ("switch away", SwitchAway),
         ("close", Close),
     ];
 
@@ -35,10 +38,10 @@ internal static class Steps
         Console.WriteLine($"      list shown {app.SinceStart.TotalSeconds:0.0} s after start");
         app.WaitUntilReady();
         app.Shot();
-        Row(app, SampleData.Updatable, "UPDATE", "v1.0.0", "v1.2.0", "2026-01-15", "zip install");
-        Row(app, SampleData.UpToDate, "up to date", "v3.1.0", "zip install");
+        Row(app, SampleData.Updatable, "UPDATE", "1.0.0", "1.2.0", "2026-01-15", "zip install");
+        Row(app, SampleData.UpToDate, "up to date", "3.1.0", "zip install");
         Row(app, SampleData.Missing, "exe not found");
-        Row(app, SampleData.Manual, "check manually");
+        Row(app, SampleData.Manual, "can't track");
         Contains(app.TextOf("Summary"), "1 update available  -  1 needs attention  -  5 apps");
         True(System.Text.RegularExpressions.Regex.IsMatch(app.TextOf("VersionText"), @"^v\d+\.\d+\.\d+$"), $"no version under the title: \"{app.TextOf("VersionText")}\"");
         True(!app.Has("LogScroll"), "the log should start folded away");
@@ -237,6 +240,21 @@ internal static class Steps
         True(data.ListUnchanged, "a failed install changed wintainium-apps.json");
     }
 
+    /// <summary>The toolbar's Scan opens the scan window; it lists what Windows says is installed, and closing it adds nothing.</summary>
+    private static void Scan(AppWindow app, SampleData data)
+    {
+        app.Click("BtnScan");
+        AutomationElement scan = app.Dialog("Find apps you already have");
+        app.WaitFor("the scan to finish and list this PC's installed apps", () => AppWindow.HasCantTrack(scan));
+        app.Shot("found");
+        AppWindow.OpenCantTrack(scan);
+        app.WaitFor("a place to paste a link", () => AppWindow.IsShown(scan, "Add link..."));
+        app.Shot("cannot track");
+        app.Answer(scan, "Close");
+        app.WaitUntilReady();
+        True(data.ListUnchanged, "closing Scan changed wintainium-apps.json");
+    }
+
     private static void RightClickMenu(AppWindow app, SampleData data)
     {
         app.Select(SampleData.Updatable);
@@ -341,7 +359,7 @@ internal static class Steps
         app.Shot("saved");
 
         // the row still knows its latest release, so nothing had to be looked up again
-        Row(app, renamed, "UPDATE", "v1.2.0", "zip install");
+        Row(app, renamed, "UPDATE", "1.2.0", "zip install");
         True(data.Saved(renamed)?["asset"]?.GetValue<string>() == @"^app-win-x64\.zip$", "the file was not saved as a pattern");
         string methods = data.Saved(renamed)!["update"]!.ToJsonString();
         True(methods == """["zip","page","download"]""", $"the update methods were saved as {methods}");
@@ -355,6 +373,108 @@ internal static class Steps
         app.Click("BtnRefresh");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>A tag made in Edit shows in the row and under the Tags button; tags filter, a double-click on one never updates, and colors are saved.</summary>
+    private static void Tags(AppWindow app, SampleData data)
+    {
+        const string tag = "Night Shift";
+        AutomationElement tags = app.OpenTags();
+        app.Shot("open");
+        IReadOnlyList<string> filters = AppWindow.TagFilters(tags);
+        True(filters.SequenceEqual(["Filter by GitHub", "Filter by Manual"]), $"the tags to pick are {string.Join(" | ", filters)}");
+        AppWindow.ToggleTag(tags, "Manual");
+        app.WaitForApps(SampleData.Manual);
+        AppWindow.ToggleTag(tags, "GitHub"); // an app has one source, so this takes its place
+        app.WaitForApps(SampleData.Updatable, SampleData.Missing, SampleData.AlsoUpToDate, SampleData.UpToDate);
+        app.Shot("picked");
+        app.ClearTags(tags);
+        app.WaitForApps(SampleData.InListOrder);
+
+        foreach (string name in new[] { SampleData.Updatable, SampleData.UpToDate })
+        {
+            AutomationElement edit = OpenEdit(app, name);
+            True(AppWindow.Texts(edit).Contains("GitHub"), "Edit doesn't show the source tag");
+            app.Type(edit, "NewBox", name == SampleData.Updatable ? tag : "night  shift");
+            app.Press(edit, "Add tag");
+            app.Shot("edit");
+            app.Answer(edit, "Save");
+            app.WaitUntilReady();
+            True(data.Saved(name)!["tags"]?.ToJsonString() == $"[\"{tag}\"]", $"{name}'s tags were saved as {data.Saved(name)!["tags"]?.ToJsonString()}");
+        }
+
+        Row(app, SampleData.UpToDate, "GitHub", tag);
+        app.DoubleClickRowButton(tag);
+        Thread.Sleep(1000); // time for a wrong second click to be handled
+        app.WaitForNoDialog();
+        app.WaitForApps(SampleData.Updatable, SampleData.UpToDate);
+        app.Shot("filtered");
+        app.DropTag(tag);
+        app.WaitForApps(SampleData.InListOrder);
+
+        foreach (string t in new[] { tag, "GitHub" })
+        {
+            if (t == tag)
+            {
+                AppWindow.Press(app.RightClickRowButton(t)[$"Change color of {t}..."]);
+            }
+            else
+            {
+                tags = app.OpenTags();
+                app.Press(tags, "Manage tags");
+                AutomationElement manage = app.Dialog("Which tag do you want to change?");
+                app.Pick(manage, t);
+                app.Shot("manage");
+                True(!AppWindow.IsOn(manage, "Delete tag"), "a source tag can be deleted");
+                app.Press(manage, "Change color");
+            }
+
+            AutomationElement color = app.Dialog($"Which color for {t}?");
+            app.Pick(color, "Green");
+            app.Shot("color");
+            app.Press(color, "Confirm");
+            app.WaitFor("the colors to close", () => !app.IsOpen($"Which color for {t}?"));
+            app.WaitForNoMenu();
+        }
+
+        app.WaitForApps(SampleData.InListOrder); // nothing in Manage tags filters
+        app.Answer(app.Dialog("Which tag do you want to change?"), "Close");
+
+        True(data.SavedColors == """{"Night Shift":"green"} {"GitHub":"green"}""", $"the colors were saved as {data.SavedColors}");
+        app.Shot("green");
+
+        // no app has it any more: it stays to pick from until it is deleted
+        data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        tags = app.OpenTags();
+        True(AppWindow.TagFilters(tags).Contains("Filter by " + tag), $"the unused tag is gone: {string.Join(" | ", AppWindow.TagFilters(tags))}");
+        app.Shot("unused");
+        app.Press(tags, "Manage tags");
+        AutomationElement tagWindow = app.Dialog("Which tag do you want to change?");
+        app.Pick(tagWindow, tag);
+        app.Press(tagWindow, "Delete tag");
+        AutomationElement delete = app.Dialog($"Delete the tag \"{tag}\"?");
+        app.Shot("delete");
+        app.Press(delete, "Yes");
+        app.WaitFor("the question to close", () => !app.IsOpen($"Delete the tag \"{tag}\"?"));
+        app.WaitUntilReady();
+        app.Answer(app.Dialog("Which tag do you want to change?"), "Close");
+        True(data.SavedColors.Trim() == """{"GitHub":"green"}""", $"after deleting, the colors are {data.SavedColors}");
+        True(!AppWindow.TagFilters(app.OpenTags()).Contains("Filter by " + tag), "the deleted tag is still there");
+        Native.PressEscape();
+        app.WaitFor("the list of tags to close", () => !app.TagsAreOpen);
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>Open lists and menus are drawn above every program, so they close when another one is active.</summary>
+    private static void SwitchAway(AppWindow app, SampleData data)
+    {
+        app.SwitchAway("the list of tags", () => app.OpenTags(), () => app.TagsAreOpen);
+        app.SwitchAway("the More menu", () => app.MoreMenu(), () => app.MenuIsOpen);
+        app.SwitchAway("a row's menu", () => app.RowMenu(SampleData.UpToDate), () => app.MenuIsOpen);
     }
 
     private static AutomationElement OpenEdit(AppWindow app, string name)
@@ -372,7 +492,7 @@ internal static class Steps
 
         IReadOnlyDictionary<string, AutomationElement> more = app.MoreMenu();
         app.Shot("more");
-        True(more.Keys.SequenceEqual(["Scan", "Re-check all", "Setup"]), $"More has: {string.Join(", ", more.Keys)}");
+        True(more.Keys.SequenceEqual(["Re-check all", "Setup"]), $"More has: {string.Join(", ", more.Keys)}");
         Native.PressEscape();
         app.WaitForNoMenu();
 

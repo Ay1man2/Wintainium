@@ -123,6 +123,12 @@ public sealed class GetAppsTests : IDisposable
     {
         foreach (JsonObject json in Catalog.LoadBuiltIn())
         {
+            if (json.ContainsKey("installed"))
+            {
+                Assert.Null(KnownApp.From(json)); // only Scan uses these
+                continue;
+            }
+
             KnownApp? a = KnownApp.From(json);
             Assert.NotNull(a);
             Assert.NotEmpty(a.About);
@@ -139,7 +145,7 @@ public sealed class GetAppsTests : IDisposable
     [MemberData(nameof(RealFiles))]
     public void Pattern_matches_only_the_file_to_install(string name, string file, string[] others)
     {
-        KnownApp a = Catalog.LoadBuiltIn().Select(KnownApp.From).Single(x => x!.Name == name)!;
+        KnownApp a = Catalog.LoadBuiltIn().Select(KnownApp.From).Single(x => x?.Name == name)!;
         Assert.Equal([file], others.Append(file).Where(f => Regex.IsMatch(f, a.Asset, RegexOptions.IgnoreCase)));
         Assert.EndsWith("." + a.How, file, StringComparison.Ordinal);
     }

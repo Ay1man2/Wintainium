@@ -59,7 +59,7 @@ public static partial class RowViews
             {
                 Statuses.Update => LogColor.Yellow,
                 Statuses.UpToDate or Statuses.Skipped => LogColor.DarkGray,
-                Statuses.CheckManually => LogColor.Gray,
+                Statuses.CantTrack => LogColor.Gray,
                 _ => LogColor.Red,
             };
             lines.Add((Line((i + 1).ToString(CultureInfo.InvariantCulture), Cut(r.App, 25), r.Status, Cut(r.Installed, 17), Cut(r.Latest, 25), r.Released, r.Via), color));

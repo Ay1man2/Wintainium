@@ -37,7 +37,7 @@ public sealed class SetupAndScanTests : IDisposable
         Assert.Contains("(no expiry date recorded)", SetupSteps.TokenStatus(true, null), StringComparison.Ordinal);
         Assert.Equal("Added 1 app to your list. Click Next.", SetupSteps.ScanResult(1));
         Assert.Equal("Added 3 apps to your list. Click Next.", SetupSteps.ScanResult(3));
-        Assert.Equal("Nothing added. You can scan again any time with More > Scan.", SetupSteps.ScanResult(0));
+        Assert.Equal("Nothing added. You can scan again any time with Scan in the main window.", SetupSteps.ScanResult(0));
     }
 
     [Fact]

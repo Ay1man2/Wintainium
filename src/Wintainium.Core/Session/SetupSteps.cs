@@ -42,7 +42,7 @@ public static class SetupSteps
     /// <summary>N-05: the line under Scan this PC once the scan window closed.</summary>
     public static string ScanResult(int added) => added > 0
         ? $"Added {added} app{(added != 1 ? "s" : "")} to your list. Click Next."
-        : "Nothing added. You can scan again any time with More > Scan.";
+        : "Nothing added. You can scan again any time with Scan in the main window.";
 
     /// <summary>
     /// N-07: saves the folders (empty boxes keep the current ones) and setupDone, and logs it.

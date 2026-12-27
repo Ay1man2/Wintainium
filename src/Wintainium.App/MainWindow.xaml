@@ -1,6 +1,7 @@
 <Window x:Class="Wintainium.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Wintainium.App.Ui"
         Title="Wintainium" Width="1120" Height="740" MinWidth="820" MinHeight="480"
         WindowStartupLocation="CenterScreen" Background="#1E1E2E" Foreground="#CDD6F4"
         FontFamily="{DynamicResource UiFont}" FontSize="13" Icon="/Assets/icon.ico">
@@ -39,16 +40,19 @@
               ToolTip="Pick from a list of known apps and install them">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE719;"/><TextBlock Text="Get apps"/></StackPanel>
       </Button>
+      <Button x:Name="BtnScan" Style="{StaticResource Btn}" Click="BtnScan_Click" AutomationProperties.Name="Scan"
+              ToolTip="Find apps already installed on this PC and add them">
+        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE721;"/><TextBlock Text="Scan"/></StackPanel>
+      </Button>
       <Button x:Name="BtnRefresh" Style="{StaticResource Btn}" Click="BtnRefresh_Click" AutomationProperties.Name="Refresh"
               ToolTip="Look for new releases (F5)">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;"/><TextBlock Text="Refresh"/></StackPanel>
       </Button>
       <Button x:Name="BtnMore" Style="{StaticResource Btn}" Click="BtnMore_Click" AutomationProperties.Name="More"
-              ToolTip="Scan, Re-check all and Setup">
+              ToolTip="Re-check all and Setup">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE712;"/><TextBlock Text="More"/></StackPanel>
         <Button.ContextMenu>
           <ContextMenu x:Name="MoreMenu">
-            <MenuItem Header="Scan" Click="MenuScan_Click" ToolTip="Find apps already installed on this PC and add them"/>
             <MenuItem Header="Re-check all" Click="MenuForce_Click" ToolTip="Ignore the 60-minute cache and ask every release source again"/>
             <Separator/>
             <MenuItem Header="Setup" Click="MenuSetup_Click" ToolTip="Folders, GitHub token, font and shortcuts"/>
@@ -65,8 +69,47 @@
                    VerticalAlignment="Center" IsHitTestVisible="False"/>
       </Grid>
       <CheckBox x:Name="OnlyUpdates" DockPanel.Dock="Left" Style="{StaticResource BoxTick}" Content="Only show updates"
-                Padding="10,4" Margin="8,0,16,0" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-      <TextBlock Foreground="#6C7086" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                Padding="10,4" Margin="8,0,0,0" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+      <Button x:Name="BtnTags" DockPanel.Dock="Left" Style="{StaticResource Btn}" Margin="8,0,12,0" Padding="12,4" Click="BtnTags_Click"
+              AutomationProperties.Name="Tags" ToolTip="Only show apps with certain tags">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Tags"/>
+          <Path Data="M 0,0 L 4,4 L 8,0" Stroke="#CDD6F4" StrokeThickness="1.5" VerticalAlignment="Center" Margin="8,1,0,0"/>
+        </StackPanel>
+      </Button>
+      <Popup x:Name="TagPopup" DockPanel.Dock="Left" PlacementTarget="{Binding ElementName=BtnTags}" Placement="Bottom" VerticalOffset="4"
+             StaysOpen="False" AllowsTransparency="True" PreviewKeyDown="TagPopup_PreviewKeyDown">
+        <Border Background="#181825" BorderBrush="#45475A" BorderThickness="1" CornerRadius="8" Padding="14,12,10,8" Width="500">
+          <DockPanel TextElement.Foreground="#A6ADC8" TextElement.FontFamily="{DynamicResource UiFont}" TextElement.FontSize="13">
+            <!-- buttons like the toolbar's, below a line, so they don't look like tags -->
+            <Border DockPanel.Dock="Bottom" BorderBrush="#313244" BorderThickness="0,1,0,0" Margin="0,6,4,0" Padding="0,10,0,2">
+              <DockPanel>
+                <Button x:Name="ClearTags" DockPanel.Dock="Left" Style="{StaticResource Btn}" Margin="0,0,8,0" Padding="10,5"
+                        AutomationProperties.Name="Clear filter" Click="ClearTags_Click">
+                  <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE894;"/><TextBlock Text="Clear filter"/></StackPanel>
+                </Button>
+                <Button x:Name="ManageTags" Style="{StaticResource Btn}" HorizontalAlignment="Right" Margin="0" Padding="10,5"
+                        AutomationProperties.Name="Manage tags" ToolTip="Change a tag's color or delete it" Click="ManageTags_Click">
+                  <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE70F;"/><TextBlock Text="Manage tags"/></StackPanel>
+                </Button>
+              </DockPanel>
+            </Border>
+            <!-- many tags scroll -->
+            <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" Focusable="False">
+              <StackPanel>
+                <TextBlock Text="Source" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="SourceTags" Margin="-2,0,0,6"/>
+                <TextBlock Text="Your tags" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="OwnTags" Margin="-2,0,0,0"/>
+                <TextBlock x:Name="NoOwnTags" Text="None yet. Right-click an app and choose Edit to add some." FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"/>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Popup>
+      <!-- the picked tags take the hint's place; a click lets go of one -->
+      <ui:TagLine x:Name="PickedTags" DockPanel.Dock="Left" VerticalAlignment="Center"/>
+      <TextBlock x:Name="Hint" Foreground="#6C7086" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                  Text="Double-click to update  -  right-click for more"/>
     </DockPanel>
 
@@ -75,7 +118,8 @@
               Background="#181825" RowBackground="#1E1E2E" AlternatingRowBackground="#232336"
               BorderThickness="0" Foreground="#CDD6F4" CanUserAddRows="False" CanUserResizeRows="False"
               RowHeight="34" FocusVisualStyle="{x:Null}"
-              MouseDoubleClick="Grid_MouseDoubleClick" PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown">
+              MouseDoubleClick="Grid_MouseDoubleClick" PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown"
+              PreviewMouseLeftButtonDown="Grid_PreviewMouseLeftButtonDown">
       <DataGrid.ColumnHeaderStyle>
         <Style TargetType="DataGridColumnHeader">
           <Setter Property="Background" Value="#181825"/>
@@ -116,10 +160,12 @@
           <MenuItem Header="What's new" Click="MenuNotes_Click"/>
           <MenuItem Header="Launch" Click="MenuLaunch_Click"/>
           <Separator/>
-          <MenuItem Header="Open release page" Click="MenuPage_Click"/>
+          <MenuItem x:Name="PageItem" Header="Open release page" Click="MenuPage_Click"/>
           <MenuItem Header="Open folder" Click="MenuFolder_Click"/>
           <Separator/>
-          <MenuItem Header="Edit..." Click="MenuEdit_Click" ToolTip="Name, program, folder, releases, file and how it updates"/>
+          <MenuItem Header="Edit..." Click="MenuEdit_Click" ToolTip="Name, tags, program, folder, releases, file and how it updates"/>
+          <!-- only on a right-click on a tag -->
+          <MenuItem x:Name="TagColorItem" Click="TagColor_Click" Visibility="Collapsed"/>
           <Separator/>
           <MenuItem Header="Remove from list..." Click="MenuRemove_Click" InputGestureText="Del"/>
           <Separator x:Name="GoldSep"/>
@@ -168,6 +214,10 @@
                   <Setter TargetName="pill" Property="Background" Value="#26352B"/>
                   <Setter TargetName="pt" Property="Foreground" Value="#A6E3A1"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="can't track">
+                  <Setter TargetName="pill" Property="Background" Value="#3F5178"/>
+                  <Setter TargetName="pt" Property="Foreground" Value="#D6E4FF"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="lookup failed">
                   <Setter TargetName="pill" Property="Background" Value="#3B2530"/>
                   <Setter TargetName="pt" Property="Foreground" Value="#F38BA8"/>
@@ -198,12 +248,47 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Installed" Binding="{Binding Installed}" Width="1.2*"/>
-        <DataGridTextColumn Header="Latest" Binding="{Binding Latest}" Width="1.5*">
+        <DataGridTemplateColumn Header="Source and tags" Width="2.8*" MinWidth="110" SortMemberPath="TagsText">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <!-- long names are cut off, and tags that don't fit are counted at the end; the tooltip names them all -->
+              <ItemsControl ItemsSource="{Binding Tags}" Focusable="False" ToolTip="{Binding TagsText}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><ui:TagLine/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Style="{StaticResource TagButton}" Content="{Binding Text}" Focusable="False" MaxWidth="112"
+                            AutomationProperties.Name="{Binding Text}" Click="RowTag_Click"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Installed" Binding="{Binding InstalledCell.Text}" Width="1.7*" MinWidth="84">
           <DataGridTextColumn.ElementStyle>
             <Style TargetType="TextBlock">
               <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-              <Setter Property="ToolTip" Value="{Binding Latest}"/>
+              <Setter Property="ToolTip" Value="{Binding InstalledCell.Tip}"/>
+              <Style.Triggers>
+                <!-- a build date, not a version number -->
+                <DataTrigger Binding="{Binding InstalledCell.Dim}" Value="True"><Setter Property="Foreground" Value="#7F849C"/></DataTrigger>
+                <DataTrigger Binding="{Binding InstalledCell.Tip}" Value=""><Setter Property="ToolTip" Value="{x:Null}"/></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DataGridTextColumn.ElementStyle>
+        </DataGridTextColumn>
+        <DataGridTextColumn Header="Latest" Binding="{Binding LatestCell.Text}" Width="1.7*" MinWidth="84">
+          <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock">
+              <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+              <Setter Property="ToolTip" Value="{Binding LatestCell.Tip}"/>
+              <Style.Triggers>
+                <!-- a build date, not a version number -->
+                <DataTrigger Binding="{Binding LatestCell.Dim}" Value="True"><Setter Property="Foreground" Value="#7F849C"/></DataTrigger>
+                <DataTrigger Binding="{Binding LatestCell.Tip}" Value=""><Setter Property="ToolTip" Value="{x:Null}"/></DataTrigger>
+              </Style.Triggers>
             </Style>
           </DataGridTextColumn.ElementStyle>
         </DataGridTextColumn>

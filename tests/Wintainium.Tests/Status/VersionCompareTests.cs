@@ -53,6 +53,21 @@ public class VersionCompareTests
     public void Older_by_number(string installed, string release, bool? older) =>
         Assert.Equal(older, VersionCompare.IsOlder(installed, release));
 
+    [Theory] // X-39: Git for Windows counts its own builds after ".windows."
+    [InlineData("2.56.1.windows.1", "v2.56.1.windows.2", false, true)]
+    [InlineData("2.56.1.1", "v2.56.1.windows.2", false, true)]
+    [InlineData("2.56.1", "v2.56.1.windows.2", false, true)]
+    [InlineData("2.52.0.windows.1", "v2.56.1.windows.2", false, true)]
+    [InlineData("2.56.1.windows.2", "v2.56.1.windows.2", true, false)]
+    [InlineData("2.56.1.2", "v2.56.1.windows.2", true, false)]
+    [InlineData("2.56.1", "v2.56.1.windows.1", true, false)]
+    [InlineData("2.56.1.windows.3", "v2.56.1.windows.2", false, false)]
+    public void Git_for_Windows_builds(string installed, string tag, bool same, bool older)
+    {
+        string number = VersionCompare.TagNumber(tag);
+        Assert.Equal((same, (bool?)older), (VersionCompare.IsSameRelease(installed, number), VersionCompare.IsOlder(installed, number)));
+    }
+
     [Theory]
     [InlineData("1.9.5", "2.0.0")]
     [InlineData("2.9.181", "2.10.0")]
