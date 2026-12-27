@@ -14,7 +14,7 @@ public sealed record VersionCell(string Text, bool Dim, string Tip)
 }
 
 /// <summary>
-/// The Installed and Latest columns in one format (X-41): "v1.2.3" when there is a version number, else a
+/// The Installed and Latest columns in one format (X-41): "1.2.3" when there is a version number, else a
 /// dimmed "Build 2026-12-26". For display only: statuses, updates and the log keep using the original text.
 /// </summary>
 public static partial class VersionText
@@ -101,14 +101,14 @@ public static partial class VersionText
                 string rest = text[(m.Groups["n"].Index + number.Length)..];
                 // "1.21-0.5.3" (a mod for version 1.21): which of the two is the version isn't known, so both stay
                 string shown = Number(rest).Success ? number + BuildInfo().Replace(rest, "") : PaddingZero().Replace(number, "$1") + KeptSuffix().Match(rest).Value;
-                return new Label("v" + shown, false, "v" + number + rest, null);
+                return new Label(shown, false, number + rest, null);
             }
 
             m = Single().Match(text);
             string whole = m.Groups["n"].Value + m.Groups["s"].Value;
             if (m.Success && !Commit().IsMatch(text) && !Commit().IsMatch(whole))
             {
-                return new Label("v" + whole, false, "v" + whole, null);
+                return new Label(whole, false, whole, null);
             }
         }
 

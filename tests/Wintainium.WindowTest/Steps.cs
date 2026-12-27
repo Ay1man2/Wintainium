@@ -38,8 +38,8 @@ internal static class Steps
         Console.WriteLine($"      list shown {app.SinceStart.TotalSeconds:0.0} s after start");
         app.WaitUntilReady();
         app.Shot();
-        Row(app, SampleData.Updatable, "UPDATE", "v1.0.0", "v1.2.0", "2026-01-15", "zip install");
-        Row(app, SampleData.UpToDate, "up to date", "v3.1.0", "zip install");
+        Row(app, SampleData.Updatable, "UPDATE", "1.0.0", "1.2.0", "2026-01-15", "zip install");
+        Row(app, SampleData.UpToDate, "up to date", "3.1.0", "zip install");
         Row(app, SampleData.Missing, "exe not found");
         Row(app, SampleData.Manual, "can't track");
         Contains(app.TextOf("Summary"), "1 update available  -  1 needs attention  -  5 apps");
@@ -359,7 +359,7 @@ internal static class Steps
         app.Shot("saved");
 
         // the row still knows its latest release, so nothing had to be looked up again
-        Row(app, renamed, "UPDATE", "v1.2.0", "zip install");
+        Row(app, renamed, "UPDATE", "1.2.0", "zip install");
         True(data.Saved(renamed)?["asset"]?.GetValue<string>() == @"^app-win-x64\.zip$", "the file was not saved as a pattern");
         string methods = data.Saved(renamed)!["update"]!.ToJsonString();
         True(methods == """["zip","page","download"]""", $"the update methods were saved as {methods}");

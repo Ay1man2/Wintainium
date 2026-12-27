@@ -14,7 +14,7 @@
 - Tags can have another color, the source ones too: right-click a tag, or pick it under **Tags**, and choose **Change color**.
 
 ### Changed
-- The **Installed** and **Latest** columns now look the same for every app: `v2.56.1`, without extras such as commit codes. When there is no version number, they show the build's date instead, dimmed: `Build 2026-12-26`. Hover over it to see the original name. Only the list looks different; how updates are found hasn't changed.
+- The **Installed** and **Latest** columns now look the same for every app: `2.56.1`, without a "v" or extras such as commit codes. When there is no version number, they show the build's date instead, dimmed: `Build 2026-12-26`. Hover over it to see the original name. Only the list looks different; how updates are found hasn't changed.
 - The status "check manually" is now called **can't track**, in blue so it's easier to see.
 - When an installed program has no version number inside, Wintainium uses the version Windows lists for it. Before, it could only compare dates, and an old version installed recently could say "up to date".
 - When a check fails, the log says what the site answered, such as "refused the check (403)", instead of always "didn't answer". **lookup failed** now comes with its reason.
