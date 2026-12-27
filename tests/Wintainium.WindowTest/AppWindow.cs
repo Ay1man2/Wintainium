@@ -326,7 +326,8 @@ internal sealed class AppWindow : IDisposable
     private static AutomationElement? Part(AutomationElement dialog, string id) =>
         dialog.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
 
-    private IEnumerable<AutomationElement> Rows() => All(ById("Grid"), ControlType.DataItem);
+    /// <summary>The list's own rows: the tags inside a row are data items too.</summary>
+    private IEnumerable<AutomationElement> Rows() => All(ById("Grid"), ControlType.DataItem, TreeScope.Children);
 
     private IEnumerable<AutomationElement> RowButtonElements() => Rows().SelectMany(r => All(r, ControlType.Button)).Where(b => !b.Current.IsOffscreen);
 
@@ -376,13 +377,13 @@ internal sealed class AppWindow : IDisposable
 
     private static List<string> Texts(AutomationElement e) => [.. All(e, ControlType.Text).Select(t => t.Current.Name).Where(t => t.Length > 0)];
 
-    private static IEnumerable<AutomationElement> All(AutomationElement e, ControlType type)
+    private static IEnumerable<AutomationElement> All(AutomationElement e, ControlType type, TreeScope scope = TreeScope.Descendants)
     {
         // the raw view: texts inside list rows are left out of the default one
         var raw = new CacheRequest { TreeFilter = Automation.RawViewCondition };
         using (raw.Activate())
         {
-            return e.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, type)).Cast<AutomationElement>();
+            return e.FindAll(scope, new PropertyCondition(AutomationElement.ControlTypeProperty, type)).Cast<AutomationElement>();
         }
     }
 }
