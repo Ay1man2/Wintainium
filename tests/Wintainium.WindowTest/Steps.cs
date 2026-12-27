@@ -453,6 +453,18 @@ internal static class Steps
         app.Press(tags, "Manage tags");
         AutomationElement tagWindow = app.Dialog("Which tag do you want to change?");
         app.Pick(tagWindow, tag);
+        app.Toggle(tagWindow, "Add tag"); // shows the row to type in
+        app.Type(tagWindow, "NewBox", "Left out");
+        app.Toggle(tagWindow, "Add tag"); // puts it away with what was typed
+        app.Toggle(tagWindow, "Add tag");
+        True(app.IsToggledOn(tagWindow, "Add tag"), "Add tag isn't on while its box is shown");
+        True(app.ValueOf(tagWindow, "NewBox").Length == 0, "the typed name is still in the box");
+        app.Type(tagWindow, "NewBox", "Arcade");
+        app.Press(tagWindow, "Add");
+        app.WaitFor("the new tag to be selected", () => app.IsPicked(tagWindow, "Arcade"));
+        True(!app.IsToggledOn(tagWindow, "Add tag"), "Add tag is still on after adding");
+        app.Shot("new");
+        app.Pick(tagWindow, tag);
         app.Press(tagWindow, "Delete tag");
         AutomationElement delete = app.Dialog($"Delete the tag \"{tag}\"?");
         app.Shot("delete");
@@ -461,7 +473,10 @@ internal static class Steps
         app.WaitUntilReady();
         app.Answer(app.Dialog("Which tag do you want to change?"), "Close");
         True(data.SavedColors.Trim() == """{"GitHub":"green"}""", $"after deleting, the colors are {data.SavedColors}");
-        True(!AppWindow.TagFilters(app.OpenTags()).Contains("Filter by " + tag), "the deleted tag is still there");
+        IReadOnlyList<string> left = AppWindow.TagFilters(app.OpenTags());
+        True(!left.Contains("Filter by " + tag), "the deleted tag is still there");
+        True(!left.Contains("Filter by Left out"), "the name typed before Add tag was turned off was added");
+        True(left.Contains("Filter by Arcade"), $"the new tag isn't there: {string.Join(" | ", left)}");
         Native.PressEscape();
         app.WaitFor("the list of tags to close", () => !app.TagsAreOpen);
         app.Click("BtnRefresh");

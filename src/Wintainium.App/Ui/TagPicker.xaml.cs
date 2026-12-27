@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using Wintainium.Core.Data;
 
 namespace Wintainium.App.Ui;
@@ -20,7 +19,7 @@ public partial class TagPicker : UserControl
     public event EventHandler? Changed;
 
     /// <summary>The picked tags, with one that was typed but not added yet.</summary>
-    public IReadOnlyList<string> Chosen => AppTags.Clean([.. Picked, .. AppTags.Typed(NewBox.Text, offered)]);
+    public IReadOnlyList<string> Chosen => AppTags.Clean([.. Picked, .. AppTags.Typed(New.Text, offered)]);
 
     private IEnumerable<string> Picked => Choices.Children.OfType<ToggleButton>().Where(b => b.IsChecked == true).Select(b => ((AppTag)b.DataContext).Text);
 
@@ -66,10 +65,10 @@ public partial class TagPicker : UserControl
         Choices.Children.Add(b);
     }
 
-    private void AddTyped()
+    private void New_Added(object? sender, EventArgs e)
     {
-        IReadOnlyList<string> typed = AppTags.Typed(NewBox.Text, offered);
-        NewBox.Clear();
+        IReadOnlyList<string> typed = AppTags.Typed(New.Text, offered);
+        New.Clear();
         foreach (string t in typed)
         {
             if (Choices.Children.OfType<ToggleButton>().FirstOrDefault(b => ((AppTag)b.DataContext).Text == t) is ToggleButton known)
@@ -83,38 +82,7 @@ public partial class TagPicker : UserControl
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
-        NewBox.Focus();
     }
 
-    private void Add_Click(object sender, RoutedEventArgs e) => AddTyped();
-
-    private void NewBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        // like MaxLength, but for each name when several are typed or pasted
-        string fits = AppTags.Limit(NewBox.Text);
-        if (fits != NewBox.Text)
-        {
-            int caret = NewBox.CaretIndex;
-            NewBox.Text = fits; // comes back here
-            NewBox.CaretIndex = Math.Min(caret, fits.Length);
-            return;
-        }
-
-        Hint.Visibility = NewBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        AddButton.IsEnabled = !string.IsNullOrWhiteSpace(NewBox.Text);
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    /// <summary>Enter adds the typed tag. With nothing typed it presses the window's main button, as anywhere else.</summary>
-    private void NewBox_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter && !string.IsNullOrWhiteSpace(NewBox.Text))
-        {
-            e.Handled = true;
-            if (!e.IsRepeat)
-            {
-                AddTyped();
-            }
-        }
-    }
+    private void New_TextChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
 }

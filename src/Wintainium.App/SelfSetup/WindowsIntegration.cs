@@ -51,7 +51,7 @@ internal static class WindowsIntegration
 
             try
             {
-                ShellLink.Write(Path.Combine(folder, "Wintainium.lnk"), exe, "", Path.GetDirectoryName(exe) ?? "", ShortcutDescription, exe, AppId);
+                ShellLink.Write(Path.Combine(folder, ShortcutRefresh.FileName), exe, "", Path.GetDirectoryName(exe) ?? "", ShortcutDescription, exe, AppId);
             }
 #pragma warning disable CA1031 // one failed shortcut must not stop the other, whatever the shell throws
             catch (Exception ex)
@@ -60,6 +60,83 @@ internal static class WindowsIntegration
                 log.Write($"Could not create a shortcut in {folder}: {ex.Message}", LogColor.Yellow);
             }
         }
+    }
+
+    /// <summary>
+    /// X-44: after an install or update, puts right the user's own Wintainium shortcuts that are old
+    /// or broken: Desktop, Start menu and taskbar pins. Never adds one, and never fails the update.
+    /// </summary>
+    public static void RefreshShortcuts(string exe)
+    {
+        foreach (string lnk in ExistingShortcuts())
+        {
+            try
+            {
+                if (ShortcutRefresh.Plan(ShellLink.Read(lnk), exe, AppId, ShortcutRefresh.IsGone) is ShortcutFix fix)
+                {
+                    ShellLink.Update(lnk, fix, exe, ShortcutDescription, AppId);
+                }
+            }
+#pragma warning disable CA1031 // Wintainium is installed either way, whatever the shell throws for one shortcut
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                // it stays as it was; Setup can write a new one
+            }
+        }
+    }
+
+    /// <summary>
+    /// The shortcuts that exist now. A test install (WINTAINIUM_INSTALL_DIR) never sees the real ones:
+    /// it gets the Desktop, Programs and TaskBar folders inside WINTAINIUM_SHORTCUT_DIR, or none.
+    /// </summary>
+    private static List<string> ExistingShortcuts()
+    {
+        string desktop, programs, pins;
+        if (SelfInstaller.IsTestInstall())
+        {
+            string? test = Environment.GetEnvironmentVariable("WINTAINIUM_SHORTCUT_DIR");
+            if (string.IsNullOrEmpty(test))
+            {
+                return [];
+            }
+
+            desktop = Path.Combine(test, "Desktop");
+            programs = Path.Combine(test, "Programs");
+            pins = Path.Combine(test, "TaskBar");
+        }
+        else
+        {
+            desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+            pins = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar");
+        }
+
+        var found = new List<string>();
+        foreach (string folder in new[] { desktop, programs })
+        {
+            string lnk = Path.Combine(folder, ShortcutRefresh.FileName);
+            if (folder.Length > 0 && File.Exists(lnk))
+            {
+                found.Add(lnk);
+            }
+        }
+
+        try
+        {
+            if (Directory.Exists(pins))
+            {
+                found.AddRange(Directory.GetFiles(pins, "*.lnk").Where(f => ShortcutRefresh.IsPinName(Path.GetFileName(f))));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // the other shortcuts are still looked at
+        }
+
+        return found;
     }
 
     /// <summary>I-06: deletes the Desktop and Start menu shortcuts that point into the install folder.</summary>
@@ -72,7 +149,7 @@ internal static class WindowsIntegration
                 continue;
             }
 
-            string lnk = Path.Combine(folder, "Wintainium.lnk");
+            string lnk = Path.Combine(folder, ShortcutRefresh.FileName);
             if (!File.Exists(lnk))
             {
                 continue;

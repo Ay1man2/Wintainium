@@ -67,7 +67,7 @@ internal static class SelfStart
         return installOnly ? 0 : StartInstalled(dir, args);
     }
 
-    /// <summary>The installed copy, replaced by hand with a newer exe, updates its marker and Settings > Apps entry.</summary>
+    /// <summary>The installed copy, replaced by hand with a newer exe, updates its marker, Settings > Apps entry and shortcuts.</summary>
     private static bool RefreshInstalledCopy(string here, string dir, string? ownExe, bool quiet)
     {
         if (ownExe is null || !SelfInstaller.SameFolder(here, dir))
@@ -86,6 +86,11 @@ internal static class SelfStart
             File.WriteAllText(Path.Combine(here, SelfInstaller.Marker), Own.ToString());
             SelfInstaller.RemoveLegacyFiles(here);
             WindowsIntegration.Register(here, ownExe, Own);
+            if (SingleFile)
+            {
+                WindowsIntegration.RefreshShortcuts(ownExe);
+            }
+
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -125,6 +130,7 @@ internal static class SelfStart
         {
             string exe = SelfInstaller.Install(ownExe, dir, Own);
             WindowsIntegration.Register(dir, exe, Own);
+            WindowsIntegration.RefreshShortcuts(exe);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
