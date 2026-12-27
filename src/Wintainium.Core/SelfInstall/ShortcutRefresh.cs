@@ -24,7 +24,7 @@ public static partial class ShortcutRefresh
     /// What to change, or null to leave the shortcut alone: it is fine, isn't Wintainium's, opens
     /// another copy that is still there, or starts a deleted copy with options the user added.
     /// </summary>
-    /// <param name="isGone">True only when a file is certainly missing, see <see cref="IsGone"/>.</param>
+    /// <param name="isGone">True when a file is missing, see <see cref="IsGone"/>.</param>
     public static ShortcutFix? Plan(ShortcutState now, string installedExe, string appId, Func<string, bool> isGone)
     {
         ArgumentNullException.ThrowIfNull(now);
@@ -37,14 +37,15 @@ public static partial class ShortcutRefresh
 
         var fix = new ShortcutFix(
             Target: !ours,
-            Icon: now.IconFile.Length > 0 && isGone(now.IconFile),
+            Icon: now.IconFile.Length > 0 && (isGone(now.IconFile) || (!ours && IsStandIn(now.IconFile))),
             AppId: !string.Equals(now.AppId, appId, StringComparison.Ordinal));
         return fix is { Target: false, Icon: false, AppId: false } ? null : fix;
     }
 
     /// <summary>
     /// True when a file is missing from one of this PC's own drives. A drive that isn't there now, a
-    /// removable one and a network folder say nothing about whether the copy still exists.
+    /// removable one and a network folder say nothing about whether the copy still exists. A file in a
+    /// folder this user may not open counts as missing too: the shortcut can't start it either way.
     /// </summary>
     public static bool IsGone(string file)
     {
@@ -91,6 +92,9 @@ public static partial class ShortcutRefresh
             && NameOf(script).Equals(SelfInstaller.StubScript, StringComparison.OrdinalIgnoreCase)
             && (Same(FolderOf(script), installDir) || isGone(script));
     }
+
+    /// <summary>The Windows icon that v0.2.0 and v0.3.0 put on a shortcut when they found none of their own.</summary>
+    private static bool IsStandIn(string icon) => NameOf(icon).Equals("shell32.dll", StringComparison.OrdinalIgnoreCase);
 
     private static bool Same(string a, string b) => a.Length > 0 && b.Length > 0 && SelfInstaller.SameFolder(a, b);
 

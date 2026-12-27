@@ -78,6 +78,15 @@ public sealed class ShortcutRefreshTests
     }
 
     [Fact]
+    public void The_stand_in_icon_of_an_old_PowerShell_shortcut_is_replaced()
+    {
+        const string standIn = @"C:\Windows\System32\shell32.dll";
+        Assert.Equal(new ShortcutFix(true, true, true), Plan(new(PowerShell, Runs(InstalledScript), standIn, "")));
+        Assert.Null(Plan(Good with { IconFile = standIn }));
+        Assert.Equal(new ShortcutFix(true, false, true), Plan(new(PowerShell, Runs(InstalledScript), @"C:\Pictures\mine.ico", "")));
+    }
+
+    [Fact]
     public void A_shortcut_to_something_else_is_left_alone()
     {
         const string other = @"C:\Games\Other.exe";

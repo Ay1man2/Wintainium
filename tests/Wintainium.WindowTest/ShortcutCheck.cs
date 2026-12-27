@@ -15,6 +15,7 @@ internal static class ShortcutCheck
     public static void Run(string exe)
     {
         string root = Directory.CreateTempSubdirectory("wintainium-shortcut-test-").FullName;
+        string readOnly = Path.Combine(root, "links", "TaskBar", "Wintainium (4).lnk");
         try
         {
             string install = Path.Combine(root, "install");
@@ -41,6 +42,11 @@ internal static class ShortcutCheck
             Write(pin, Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
                 $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Path.Combine(install, "Wintainium.ps1")}\" gui", "");
             Write(otherPin, otherCopy, "", otherCopy);
+
+            // one that isn't a shortcut and one that can't be written must not stop the update or the others
+            File.WriteAllText(Path.Combine(links, "TaskBar", "Wintainium (3).lnk"), "not a shortcut");
+            Write(readOnly, installed, "", installed);
+            File.SetAttributes(readOnly, FileAttributes.ReadOnly);
             byte[] otherBefore = File.ReadAllBytes(otherPin);
             Same("", AppId(start), "taskbar ID before the update");
 
@@ -81,6 +87,11 @@ internal static class ShortcutCheck
         {
             try
             {
+                if (File.Exists(readOnly))
+                {
+                    File.SetAttributes(readOnly, FileAttributes.Normal);
+                }
+
                 Directory.Delete(root, recursive: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
