@@ -425,6 +425,7 @@ internal static class Steps
                 AutomationElement manage = app.Dialog("Which tag do you want to change?");
                 app.Pick(manage, t);
                 app.Shot("manage");
+                True(!AppWindow.IsOn(manage, "Delete tag"), "a source tag can be deleted");
                 app.Press(manage, "Change color");
             }
 
