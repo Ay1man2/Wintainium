@@ -143,6 +143,28 @@ public sealed class TagTests
     }
 
     [Fact]
+    public void A_new_tag_or_color_that_was_not_saved_can_be_tried_again()
+    {
+        using var dir = new TempDir();
+        using AppSession s = Open(dir);
+        string file = dir.File("wintainium-settings.json");
+        AppTag tag = AppTag.Own("Arcade");
+        File.Delete(file);
+        Directory.CreateDirectory(Path.Combine(file, "x")); // a folder in its place: nothing can be written
+        Assert.ThrowsAny<Exception>(() => s.CreateTags("Arcade"));
+        Assert.DoesNotContain("Arcade", s.OwnTags);
+        Assert.ThrowsAny<Exception>(() => s.Settings.SetTagColor(tag, "green"));
+        Assert.Equal("purple", s.Settings.TagColor(tag));
+
+        Directory.Delete(file, recursive: true);
+        Assert.Equal(["Arcade"], s.CreateTags("Arcade"));
+        s.Settings.SetTagColor(tag, "green");
+        Settings saved = Settings.Load(file);
+        Assert.Contains("Arcade", saved.Tags);
+        Assert.Equal("green", saved.TagColor(tag));
+    }
+
+    [Fact]
     public void A_new_tag_is_not_written_over_settings_that_cannot_be_read()
     {
         using var dir = new TempDir();
