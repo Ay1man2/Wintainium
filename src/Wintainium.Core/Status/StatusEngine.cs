@@ -129,6 +129,10 @@ public static class StatusEngine
             : exe.Exists && exe.LastWriteUtc is DateTime lw ? lw.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : "";
         StaleInfo? stale = latest is not null ? lookup?.Stale : null;
+        (VersionCell installedCell, VersionCell latestCell) = VersionText.Cells(
+            new VersionText.InstalledSide(installedVer, app.HasInstalledTag ? app.InstalledTag : "", exe.Exists ? exe.LastWriteUtc?.ToLocalTime() : null),
+            latest is null ? null : new VersionText.LatestSide(latest.Tag, latest.Date?.ToLocalTime(), stale is not null),
+            status);
         return new AppRow
         {
             Entry = app,
@@ -136,6 +140,8 @@ public static class StatusEngine
             Installed = installed,
             Latest = latest is null ? "" : latest.Tag + (stale is not null ? " (cached)" : ""),
             LatestTag = latest?.Tag ?? "",
+            InstalledCell = installedCell,
+            LatestCell = latestCell,
             Stale = stale,
             Problem = latest is null ? lookup?.Problem ?? "" : "",
             Released = latest?.Date is DateTime rd ? rd.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "",

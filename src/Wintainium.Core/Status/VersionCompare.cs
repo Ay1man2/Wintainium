@@ -100,7 +100,7 @@ public static partial class VersionCompare
     /// Git for Windows numbers its own builds after a word: 2.56.1.windows.2. Its files call that one 2.56.1.2,
     /// and 2.56.1.windows.1 is plain 2.56.1 (X-39).
     /// </summary>
-    private static string WithoutWindowsWord(string? version) =>
+    internal static string WithoutWindowsWord(string? version) =>
         WindowsWord().Replace(version ?? "", m => m.Groups[2].Value == "1" ? m.Groups[1].Value : $"{m.Groups[1].Value}.{m.Groups[2].Value}");
 
     private static bool IsDateStyle(Version v) => v.Major >= 1000;
