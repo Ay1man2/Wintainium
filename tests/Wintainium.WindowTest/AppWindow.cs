@@ -110,7 +110,7 @@ internal sealed class AppWindow : IDisposable
     /// <summary>Lets go of every tag, which closes the list.</summary>
     public void ClearTags(AutomationElement tags)
     {
-        Press(tags, "Clear tags");
+        Press(tags, "Clear filter");
         WaitFor("the list of tags to close", () => !TagsAreOpen);
     }
 
