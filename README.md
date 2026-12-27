@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" alt="The Wintainium window listing tracked emulators and tools with their update status, and the menu of one app open" width="820">
+  <img src="assets/screenshot.png" alt="The Wintainium window listing tracked emulators and tools with their tags and update status" width="820">
 </p>
 
 > **Shared as-is.** Wintainium is a personal project I'm sharing for others to clone, fork and tinker with. I'm not maintaining it for others: issues are open, but they're my own backlog for developing it with Claude, and I'm not taking feature requests or pull requests (suggestions for apps to add to [Get apps](#get-apps) are the exception); see [Contributing](#contributing). It downloads and runs programs, so please review the code and use it at your own discretion; see [Before you run it](#before-you-run-it).
@@ -40,7 +40,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **One-click updates:** click **UPDATE** on a row, or **Update all** and deselect what you want to leave out. A progress bar shows the download, with **Cancel** until the backup starts.
 - **Skip and undo:** **Skip this version** hides an update until a newer one is out. **Undo last update...** goes back to the version before a zip update and keeps saves and settings changed since.
 - **Get apps:** select apps in a searchable list of known emulators and tools and press **Install**. See [Get apps](#get-apps).
-- **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have.
+- **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have. A setup file (`.msi`, or a setup `.exe`) is run, and the installed app is tracked.
 - **Edit window:** an app's name, folders, releases, file and update method in one place, almost all by clicking.
 - **Tags:** each app shows where its updates come from (GitHub, GitLab, itch.io and so on), and you can add tags of your own. Click a tag to filter the list, or right-click it to change its color. **Tags** next to the search lists them all, and **Manage tags** there changes colors and deletes the ones you no longer want.
 - **Clean window:** search, an "Only show updates" filter, a short toolbar, a menu on each row (right-click, or the **...** at its end) with What's new, Launch, Open folder and more, and a log that stays folded until you open it or something goes wrong. The list appears at once from the last check, then refreshes in place. The font is Montserrat, or Segoe UI if you choose it in Setup.
