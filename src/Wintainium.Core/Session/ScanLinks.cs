@@ -56,7 +56,7 @@ public static class ScanLinks
                     return new LinkCheck(null, null, false, source.Url, "");
                 }
 
-                none = ex is LookupException { Status: HttpStatusCode.NotFound };
+                none = LookupStatus.IsGone(ex);
                 maybeWebsite &= ex is LookupException { Unreachable: false };
                 if (!none)
                 {
@@ -71,9 +71,10 @@ public static class ScanLinks
             : new LinkCheck(null, null, false, "", none ? "That page has no releases to follow." : $"Could not read the releases: {why}");
     }
 
-    /// <summary>itch.io answered, but knows no version for a Windows build. Being unreachable or busy isn't that.</summary>
+    /// <summary>itch.io answered, but knows no version for a Windows build. Being unreachable or busy isn't that, and neither is a page that is gone.</summary>
     private static bool GivesNoVersion(Exception ex) =>
-        ex is LookupException { Unreachable: false, InnerException: null, Status: null or HttpStatusCode.OK or HttpStatusCode.BadRequest or HttpStatusCode.NotFound };
+        ex is LookupException { Unreachable: false, InnerException: null, Status: null or HttpStatusCode.OK or HttpStatusCode.BadRequest }
+        && !LookupStatus.IsGone(ex);
 
     /// <summary>
     /// The entry for an installed app that follows <paramref name="check"/>. When its release has exactly one

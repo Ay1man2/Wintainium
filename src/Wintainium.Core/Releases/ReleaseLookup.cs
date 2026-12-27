@@ -101,9 +101,10 @@ public sealed class ReleaseLookup
             string reason = LookupStatus.For(ex, app);
             if (c is not null && LookupStatus.IsGone(ex))
             {
+                // forgotten, or a later check that fails for another reason would show it again
                 lock (gate)
                 {
-                    cache.Outdate(app.Name);
+                    cache.Remove(app.Name);
                 }
             }
             else if (c is not null && c.Release.Tag.Length > 0)

@@ -87,9 +87,7 @@ public class ReleaseLookupTests
         {
             LookupResult r = await lookup.LookupAsync(ItchCached, force: true);
             Assert.Equal((gone, gone ? Statuses.LookupFailed : null), (r.Release is null, r.FailureStatus));
-            // and the next refresh asks again instead of using the saved answer
-            Assert.False(lookup.Saved(ItchCached, force: false).Recent);
-            Assert.Equal("2.1.0", cache.Get(ItchCached.Name)!.Release.Tag);
+            Assert.Equal(gone, cache.Get(ItchCached.Name) is null);
         }
     }
 
@@ -111,6 +109,10 @@ public class ReleaseLookupTests
                 LookupResult r = await later.LookupAsync(app, force);
                 Assert.Equal((null, Statuses.LookupFailed, "has no such release or project (404)"), (r.Release, r.FailureStatus, r.Problem));
             }
+
+            // nor when the site is only busy the next time
+            using HttpClient busy = new FakeHttp().OnStatus(Url, System.Net.HttpStatusCode.Forbidden).Client();
+            Assert.Null((await new ReleaseLookup(new ReleaseSources(busy), cache, 60, () => Now).LookupAsync(app, force: true)).Release);
         }
     }
 

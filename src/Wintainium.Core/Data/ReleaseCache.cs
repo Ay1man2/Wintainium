@@ -74,15 +74,6 @@ public sealed class ReleaseCache
         items[appName] = new CachedRelease(release with { Notes = notes }, fetchedUtc);
     }
 
-    /// <summary>Keeps the answer, but the source is asked again at the next check, however recent it is.</summary>
-    public void Outdate(string appName)
-    {
-        if (items.TryGetValue(appName, out CachedRelease? saved))
-        {
-            items[appName] = saved with { FetchedUtc = null };
-        }
-    }
-
     public bool Remove(string appName) => items.Remove(appName);
 
     /// <summary>Moves a saved answer to the app's new name, replacing what was saved under that name.</summary>

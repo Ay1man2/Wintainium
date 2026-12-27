@@ -330,6 +330,15 @@ public sealed class InstalledAppsTests : IDisposable
         Assert.Equal(ScanPicker.NoItchVersionNote, ScanPicker.LinkResult(none));
         Assert.Equal(("manual", Page), (ScanLinks.Entry(none, "Kite", "k.exe", true).Source, ScanLinks.Entry(none, "Kite", "k.exe", true).Url));
 
+        var deleted = new FakeHttp();
+        foreach (string address in ItchVersion.Addresses(Page))
+        {
+            deleted.OnJson(address, """{"errors":["invalid game"]}""");
+        }
+
+        using HttpClient gone = deleted.Client();
+        Assert.Equal("That page has no releases to follow.", (await ScanLinks.CheckAsync(Page, async (e, c) => await new ReleaseSources(gone).GetLatestAsync(e, c))).Problem);
+
         LinkCheck busy = await ScanLinks.CheckAsync(Page, (_, _) => throw new LookupException("busy", HttpStatusCode.Forbidden, "", false));
         Assert.StartsWith("Could not read the releases: ", busy.Problem, StringComparison.Ordinal);
     }
