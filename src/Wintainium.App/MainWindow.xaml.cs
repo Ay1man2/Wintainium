@@ -632,6 +632,7 @@ public partial class MainWindow : Window
         DependencyPropertyDescriptor.FromProperty(Popup.IsOpenProperty, typeof(Popup)).AddValueChanged(TagPopup, (_, _) =>
             tagsJustClosed = !TagPopup.IsOpen && Mouse.LeftButton == MouseButtonState.Pressed && new Rect(BtnTags.RenderSize).Contains(Mouse.GetPosition(BtnTags)));
         BtnTags.MouseLeave += (_, _) => tagsJustClosed = false;
+        OpenLists.CloseWithApp(Application.Current, TagPopup);
     }
 
     private void TagPopup_PreviewKeyDown(object sender, KeyEventArgs e)

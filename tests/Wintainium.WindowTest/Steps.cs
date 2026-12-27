@@ -27,6 +27,7 @@ internal static class Steps
         ("edit app", EditApp),
         ("tags", Tags),
         ("menus and log", MenusAndLog),
+        ("switch away", SwitchAway),
         ("close", Close),
     ];
 
@@ -438,6 +439,14 @@ internal static class Steps
         app.Click("BtnRefresh");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>Open lists and menus are drawn above every program, so they close when another one is active.</summary>
+    private static void SwitchAway(AppWindow app, SampleData data)
+    {
+        app.SwitchAway("the list of tags", () => app.OpenTags(), () => app.TagsAreOpen);
+        app.SwitchAway("the More menu", () => app.MoreMenu(), () => app.MenuIsOpen);
+        app.SwitchAway("a row's menu", () => app.RowMenu(SampleData.UpToDate), () => app.MenuIsOpen);
     }
 
     private static AutomationElement OpenEdit(AppWindow app, string name)

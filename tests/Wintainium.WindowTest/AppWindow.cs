@@ -111,8 +111,30 @@ internal sealed class AppWindow : IDisposable
     public void ClearTags(AutomationElement tags)
     {
         Press(tags, "Clear tags");
-        WaitFor("the list of tags to close", () => !OtherWindows(titled: false).Any(w => TagButtons(w).Any()));
+        WaitFor("the list of tags to close", () => !TagsAreOpen);
     }
+
+    /// <summary>Opens something, makes another program's window the active one, and comes back.</summary>
+    public void SwitchAway(string what, Action open, Func<bool> isOpen)
+    {
+        using var other = new System.Windows.Forms.Form { Text = "Another program", Width = 300, Height = 200 };
+        WaitFor("Wintainium to be the active window", () => Native.Activate(main));
+        open();
+        if (!Native.IsActive(main) || !isOpen())
+        {
+            throw new StepFailedException($"{what} is not open in the active window");
+        }
+
+        other.Show();
+        WaitFor("the other program to be the active window", () => Native.Activate(other.Handle));
+        WaitFor($"{what} to close when another program is active", () => !isOpen());
+        other.Close();
+        WaitFor("Wintainium to be the active window again", () => Native.Activate(main));
+    }
+
+    public bool TagsAreOpen => OtherWindows(titled: false).Any(w => TagButtons(w).Any());
+
+    public bool MenuIsOpen => OtherWindows(titled: false).Any(w => All(w, ControlType.MenuItem).Any());
 
     /// <summary>Lets go of a picked tag with its button next to the Tags button.</summary>
     public void DropTag(string tag) => Press(Main, "Stop filtering by " + tag);
@@ -269,7 +291,7 @@ internal sealed class AppWindow : IDisposable
         return items;
     }
 
-    public void WaitForNoMenu() => WaitFor("the menu to close", () => !OtherWindows(titled: false).Any(w => All(w, ControlType.MenuItem).Any()));
+    public void WaitForNoMenu() => WaitFor("the menu to close", () => !MenuIsOpen);
 
     public static void Press(AutomationElement e) => ((InvokePattern)e.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
 
