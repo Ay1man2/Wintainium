@@ -2,11 +2,22 @@
 
 ## Unreleased
 
+### Added
+- **Scan** finds more of the apps you have. It also reads Windows' own list of installed apps, so it finds apps wherever their setup put them.
+  - It recognizes 13 more apps: 7-Zip, Audacity, Git, HandBrake, Joplin, KeePassXC, LocalSend, Notepad++, OBS Studio, PowerToys, Prism Launcher, ShareX and WinMerge.
+  - When an installed app recorded its own GitHub, GitLab, Codeberg or itch.io page, or you downloaded it from one, Scan shows that link. Nothing is selected: open the page, and select the app if it's the right one. Before it's added, Wintainium looks up the page's latest release, and only accepts the page when it finds one. It never searches for a page.
+  - The rest have their own list, **Can't track updates**, with the version you have, so you can skip them without scrolling. **Add link...** takes a page you know. Entries from Microsoft and Steam, drivers and runtimes are only counted.
+- Apps that only have an ordinary website can be added too. Their status is **can't track**: the list shows the version you have, and **Open page** opens the website. They never show **UPDATE** or "up to date".
+
 ### Changed
+- The status "check manually" is now called **can't track**, in blue so it's easier to see.
+- When an installed program has no version number inside, Wintainium uses the version Windows lists for it. Before, it could only compare dates, and an old version installed recently could say "up to date".
 - When a check fails, the log says what the site answered, such as "refused the check (403)", instead of always "didn't answer". **lookup failed** now comes with its reason.
 - **Scan** is a button in the toolbar again, next to **Get apps**, instead of an item under **More**. **Re-check all** and **Setup** stay under **More**.
 
 ### Fixed
+- When a project or its releases were deleted, the app now shows **lookup failed**. It kept the last version it knew, marked "(cached)", and could go on saying "up to date". A site that is only busy or can't be reached still shows the saved version.
+- Git for Windows builds such as 2.56.1.windows.1 and 2.56.1.windows.2 are told apart, so the second one shows as an update.
 - **Add app** with a setup file (an .msi, or an .exe such as `App-Setup-1.0.exe`) now runs that setup. It used to copy the setup file into the install folder and track it as if it were the app. While the setup is open Wintainium waits, then it looks for the installed app and asks you to check that it is the right one; **Browse** picks another program, and **Look again** searches once more. The entry then shows the installed app's version, opens the app, and updates through its installer. If a file's name doesn't say what it is but it looks like a setup inside, you are asked, and **Edit** in Add app has a check box to change it.
 - ES-DE can be checked again. The project moved and closed its release list on GitLab, so Wintainium reads the release file ES-DE publishes there instead. Entries you already have work without a change.
 - itch.io games can be checked again. Their pages now ask visitors to prove they aren't a bot, so Wintainium uses itch.io's public version check instead. It gives no release date, so a new version is dated when Wintainium first sees it, and counts as installed once the game's program has changed. Games whose Windows download has an unusual name, or no version, show "lookup failed" with the reason.

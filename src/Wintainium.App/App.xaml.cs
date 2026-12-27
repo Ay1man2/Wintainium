@@ -80,7 +80,7 @@ public partial class App : Application
         {
             log.Write("");
             log.Write($"{AppInfo.Name} {AppInfo.Version}", LogColor.Cyan);
-            using AppSession s = AppSession.Open(data, log, SecretProtector.ForCurrentUser(), self: new StatusEngine.SelfInfo(AppContext.BaseDirectory, AppInfo.Version));
+            using AppSession s = AppSession.Open(data, log, SecretProtector.ForCurrentUser(), self: new StatusEngine.SelfInfo(AppContext.BaseDirectory, AppInfo.Version), installed: new SelfSetup.InstalledPrograms());
             IReadOnlyList<AppRow> rows = await Task.Run(() => s.RefreshAsync(false, new Ui.DirectProgress(log.Progress)));
             log.EndProgress();
             foreach ((string text, LogColor color) in RowViews.Table(rows))

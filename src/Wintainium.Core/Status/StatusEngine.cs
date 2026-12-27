@@ -28,7 +28,7 @@ public static class StatusEngine
         [Statuses.SiteBusy] = 1,
         [Statuses.LookupFailed] = 1,
         [Statuses.ExeNotFound] = 2,
-        [Statuses.CheckManually] = 3,
+        [Statuses.CantTrack] = 3,
         [Statuses.UpToDate] = 4,
         [Statuses.Skipped] = 4,
         [Statuses.Checking] = 4,
@@ -58,7 +58,7 @@ public static class StatusEngine
         string page = app.Url;
         if (string.Equals(app.Source, "manual", StringComparison.OrdinalIgnoreCase))
         {
-            status = Statuses.CheckManually;
+            status = Statuses.CantTrack;
         }
         else if (lookup is not null)
         {

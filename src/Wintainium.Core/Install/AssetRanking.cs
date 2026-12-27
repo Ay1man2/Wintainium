@@ -39,6 +39,9 @@ public static class AssetRanking
     /// <summary>True when the file looks like a Windows download for this PC. <see cref="Suggested"/> also needs it to beat the others.</summary>
     public static bool IsLikelyMatch(string name, Architecture os) => Score(name, os) >= 1000 + (2 * 100);
 
+    /// <summary>False for a file that can't run on this PC: made for another system, or for Arm64 on an x64 PC.</summary>
+    public static bool RunsHere(string name, Architecture os) => Score(name, os) >= 1000 + 100;
+
     /// <summary>
     /// The one file to suggest, or null when none is a likely match or two or more share the best score.
     /// The names don't say which of those is wanted: they may be variants (screen shapes, languages), or an

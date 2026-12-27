@@ -68,6 +68,54 @@ public class ReleaseLookupTests
         }
     }
 
+    [Theory]
+    [InlineData(410, "", true)]
+    [InlineData(451, "", true)]
+    [InlineData(400, """{"errors":["invalid game"]}""", true)]
+    [InlineData(500, "", false)]
+    public async Task A_page_that_is_gone_is_not_up_to_date(int status, string body, bool gone)
+    {
+        var http = new FakeHttp();
+        foreach (string address in ItchVersion.Addresses(ItchCached.Url))
+        {
+            http.OnJson(address, body, (System.Net.HttpStatusCode)status);
+        }
+
+        using HttpClient client = http.Client();
+        (ReleaseLookup lookup, ReleaseCache cache, TempDir dir) = Make(client, Now);
+        using (dir)
+        {
+            LookupResult r = await lookup.LookupAsync(ItchCached, force: true);
+            Assert.Equal((gone, gone ? Statuses.LookupFailed : null), (r.Release is null, r.FailureStatus));
+            Assert.Equal(gone, cache.Get(ItchCached.Name) is null);
+        }
+    }
+
+    [Fact]
+    public async Task A_recent_answer_is_not_used_after_the_page_was_gone()
+    {
+        const string Url = "https://api.github.com/repos/o/kite/releases/latest";
+        AppEntry app = new(System.Text.Json.Nodes.JsonNode.Parse("""{ "name": "Kite", "source": "github", "repo": "o/kite" }""")!.AsObject());
+        using HttpClient ok = new FakeHttp().OnJson(Url, """{ "tag_name": "v1", "assets": [] }""").Client();
+        (ReleaseLookup first, ReleaseCache cache, TempDir dir) = Make(ok, Now);
+        using (dir)
+        {
+            Assert.Equal("v1", (await first.LookupAsync(app, force: false)).Release!.Tag);
+            Assert.True(first.Saved(app, force: false).Recent);
+            using HttpClient none = new FakeHttp().Client(); // answers 404
+            var later = new ReleaseLookup(new ReleaseSources(none), cache, 60, () => Now);
+            foreach (bool force in new[] { true, false })
+            {
+                LookupResult r = await later.LookupAsync(app, force);
+                Assert.Equal((null, Statuses.LookupFailed, "has no such release or project (404)"), (r.Release, r.FailureStatus, r.Problem));
+            }
+
+            // nor when the site is only busy the next time
+            using HttpClient busy = new FakeHttp().OnStatus(Url, System.Net.HttpStatusCode.Forbidden).Client();
+            Assert.Null((await new ReleaseLookup(new ReleaseSources(busy), cache, 60, () => Now).LookupAsync(app, force: true)).Release);
+        }
+    }
+
     private static readonly ExeInfo OldBuild = new(true, "", new DateTime(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc));
 
     /// <summary>One check of ItchCached (saved: 2.1.0) that answers <paramref name="latest"/>, and the status it gives.</summary>

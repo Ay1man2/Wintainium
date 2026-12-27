@@ -113,7 +113,7 @@ public sealed class RefreshDisplayTests : IDisposable
             [
                 ("Beta", "UPDATE ...", "v2.0.0", true),
                 ("Gone", "exe not found ...", "v1.2.0", true),
-                ("Manual", "check manually", "", false),
+                ("Manual", "can't track", "", false),
                 ("Alpha", "up to date ...", "v1.2.0", true),
                 ("New", "checking...", "", true),
                 ("Recent", "up to date", "v1.2.0", false),

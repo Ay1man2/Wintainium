@@ -9,22 +9,54 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
     <TextBlock Grid.Row="0" Text="Find apps you already have" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
     <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="#BAC2DE" LineHeight="19"
-               Text="Wintainium looks for emulators and tools it recognizes, and for programs whose files came from GitHub, GitLab, Codeberg or itch.io. It only reads your files; nothing is changed. Deselect anything you don't want, rename entries if you like, then click Add selected."/>
+               Text="Wintainium looks for apps it recognizes, programs that came from GitHub, GitLab, Codeberg or itch.io, and apps Windows lists as installed. It only reads; nothing is changed. Select what you want in your list, then click Add selected."/>
     <TextBlock x:Name="SStatus" Grid.Row="2" Foreground="#F9E2AF" Margin="0,12,0,8" TextWrapping="Wrap"/>
-    <Border Grid.Row="3" Background="#181825" CornerRadius="8">
-      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel x:Name="SList" Margin="8"/>
-      </ScrollViewer>
+    <!-- what Wintainium can check for updates, and what it can't: two lists, so nobody has to scroll past the other -->
+    <UniformGrid x:Name="STabs" Grid.Row="3" Columns="2" Margin="0,2,0,8" Visibility="Collapsed">
+      <RadioButton x:Name="STrack" Style="{StaticResource BoxOption}" Margin="0,0,4,0" IsChecked="True" Checked="Tab_Checked"/>
+      <RadioButton x:Name="SNoTrack" Style="{StaticResource BoxOption}" Margin="4,0,0,0" Checked="Tab_Checked"/>
+    </UniformGrid>
+    <Border Grid.Row="4" Background="#181825" CornerRadius="8">
+      <Grid>
+        <ScrollViewer x:Name="STrackPage" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="8">
+            <StackPanel x:Name="SKnown" Visibility="Collapsed">
+              <TextBlock Text="Ready to add" FontWeight="SemiBold" FontSize="14" Margin="4,2,0,2"/>
+              <TextBlock TextWrapping="Wrap" Foreground="#A6ADC8" FontSize="12" Margin="4,0,4,8"
+                         Text="Wintainium knows these apps, or Windows noted which page their files were downloaded from."/>
+            </StackPanel>
+            <StackPanel x:Name="SList"/>
+            <StackPanel x:Name="SLinked" Visibility="Collapsed">
+              <TextBlock Text="Is this the right page?" FontWeight="SemiBold" FontSize="14" Margin="4,8,0,2"/>
+              <TextBlock TextWrapping="Wrap" Foreground="#A6ADC8" FontSize="12" Margin="4,0,4,8"
+                         Text="Wintainium doesn't know these apps. The link comes from the app itself or from your download, never from a search, and doesn't prove that the app is safe. Look at the page, then select the app if it's the right one."/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="SNoTrackPage" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+          <StackPanel Margin="8">
+            <TextBlock TextWrapping="Wrap" Foreground="#A6ADC8" FontSize="12" Margin="4,2,4,8"
+                       Text="Wintainium can't tell when these have an update, so you can skip them. If you know an app's GitHub, GitLab, Codeberg or itch.io page, add its link."/>
+            <StackPanel x:Name="SSites" Visibility="Collapsed">
+              <TextBlock Text="Only a website" FontWeight="SemiBold" FontSize="14" Margin="4,2,0,6"/>
+            </StackPanel>
+            <StackPanel x:Name="SNoSource" Visibility="Collapsed">
+              <TextBlock Text="No update source" FontWeight="SemiBold" FontSize="14" Margin="4,8,0,6"/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
     </Border>
-    <TextBlock x:Name="SExtra" Grid.Row="4" Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,10,0,0"/>
+    <TextBlock x:Name="SExtra" Grid.Row="5" Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,10,0,0"/>
     <!-- the same buttons as the question boxes -->
-    <DockPanel Grid.Row="5" Margin="-2,10,-2,-2" LastChildFill="False">
+    <DockPanel Grid.Row="6" Margin="-2,10,-2,-2" LastChildFill="False">
       <Button x:Name="SFolder" DockPanel.Dock="Left" Style="{StaticResource BoxButton}" Content="Scan another folder..." Margin="0"
               ToolTip="Also look in a folder of your own, such as D:\Games" Click="SFolder_Click"/>
       <Button x:Name="SHidden" DockPanel.Dock="Left" Style="{StaticResource BoxButton}" Content="Show hidden" Visibility="Collapsed"

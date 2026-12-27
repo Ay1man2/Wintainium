@@ -11,6 +11,15 @@ namespace Wintainium.Core.Session;
 /// <summary>Where a pasted link points: the fields a new entry starts with (A-01).</summary>
 public sealed record AddSource(string Source, string Repo, string Url, string Api, string ShortName)
 {
+    /// <summary>The project's page, to show and to open.</summary>
+    public string Page => Source switch
+    {
+        "github" => $"https://github.com/{Repo}",
+        "gitlab" => "https://gitlab.com/" + Uri.UnescapeDataString(Api.Replace("https://gitlab.com/api/v4/projects/", "", StringComparison.Ordinal).Split('/')[0]),
+        "gitea" => Api.Replace("/api/v1/repos/", "/", StringComparison.Ordinal).Replace("/releases/latest", "", StringComparison.Ordinal),
+        _ => Url,
+    };
+
     /// <summary>A rolling release to follow; "" for the newest. Only known apps (Get apps) set this and the rest.</summary>
     public string Tag { get; init; } = "";
 
@@ -177,7 +186,7 @@ public sealed partial class AddApp
         return new AddRelease(prerelease, null, $"Could not read the releases: {why}");
     }
 
-    private static string Explain(Exception ex, AppEntry app, bool known)
+    internal static string Explain(Exception ex, AppEntry app, bool known)
     {
         if (ex is LookupException { Status: System.Net.HttpStatusCode.NotFound })
         {
@@ -282,7 +291,7 @@ public sealed partial class AddApp
         return def;
     }
 
-    private static AppEntry NewEntry(AddSource src, string name, bool prerelease)
+    internal static AppEntry NewEntry(AddSource src, string name, bool prerelease)
     {
         var def = new AppEntry { Name = name };
         def.Source = src.Source;

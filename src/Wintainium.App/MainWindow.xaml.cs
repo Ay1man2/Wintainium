@@ -114,7 +114,7 @@ public partial class MainWindow : Window
         try
         {
             AppSession opened = await Task.Run(() => AppSession.Open(
-                dataFolder, log, SecretProtector.ForCurrentUser(), self: new StatusEngine.SelfInfo(AppContext.BaseDirectory, AppInfo.Version)));
+                dataFolder, log, SecretProtector.ForCurrentUser(), self: new StatusEngine.SelfInfo(AppContext.BaseDirectory, AppInfo.Version), installed: new SelfSetup.InstalledPrograms()));
             if (closed)
             {
                 opened.Dispose();
@@ -476,7 +476,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (ScanWindow.Run(this, session, scanExtra) > 0)
+        if (ScanWindow.Run(this, session, shell, scanExtra) > 0)
         {
             await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
         }
@@ -504,7 +504,7 @@ public partial class MainWindow : Window
                 scanExtra.Add(f);
             }
 
-            return ScanWindow.Run(owner, session!, scanExtra);
+            return ScanWindow.Run(owner, session!, shell, scanExtra);
         },
         (desktop, start) => SelfSetup.WindowsIntegration.CreateShortcuts(desktop, start, log));
 
@@ -571,6 +571,7 @@ public partial class MainWindow : Window
         GoldSep.Visibility = show;
         GoldItem.Visibility = show;
         GoldItem.IsChecked = session?.Settings.GoldSelf ?? true;
+        PageItem.Header = r?.Status == Statuses.CantTrack ? "Open page" : "Open release page";
         ShowSkipItem(r);
         await ShowUndoItemAsync(r);
     }

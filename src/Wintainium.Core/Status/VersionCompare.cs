@@ -16,6 +16,8 @@ public static partial class VersionCompare
     /// </summary>
     public static bool IsSameRelease(string installed, string tagNumber)
     {
+        installed = WithoutWindowsWord(installed);
+        tagNumber = WithoutWindowsWord(tagNumber);
         if (string.IsNullOrEmpty(installed) || string.IsNullOrEmpty(tagNumber))
         {
             return false;
@@ -43,8 +45,8 @@ public static partial class VersionCompare
     /// </summary>
     public static bool? IsOlder(string installed, string release)
     {
-        string a = VersionPrefix().Match(installed ?? "").Value;
-        string b = VersionPrefix().Match(release ?? "").Value;
+        string a = VersionPrefix().Match(WithoutWindowsWord(installed)).Value;
+        string b = VersionPrefix().Match(WithoutWindowsWord(release)).Value;
         if (a.Length == 0 || b.Length == 0)
         {
             return null;
@@ -94,12 +96,22 @@ public static partial class VersionCompare
     /// <summary>Largest major-version step still treated as the same numbering scheme.</summary>
     public const int MaxMajorGap = 3;
 
+    /// <summary>
+    /// Git for Windows numbers its own builds after a word: 2.56.1.windows.2. Its files call that one 2.56.1.2,
+    /// and 2.56.1.windows.1 is plain 2.56.1 (X-39).
+    /// </summary>
+    private static string WithoutWindowsWord(string? version) =>
+        WindowsWord().Replace(version ?? "", m => m.Groups[2].Value == "1" ? m.Groups[1].Value : $"{m.Groups[1].Value}.{m.Groups[2].Value}");
+
     private static bool IsDateStyle(Version v) => v.Major >= 1000;
 
     private static Version Pad(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
 
     [GeneratedRegex(@"^\d+(\.\d+){1,3}")]
     private static partial Regex VersionPrefix();
+
+    [GeneratedRegex(@"^(\d+\.\d+\.\d+)\.windows\.(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex WindowsWord();
 
     [GeneratedRegex(@"^[^\d]*")]
     private static partial Regex LeadingNonDigits();

@@ -102,7 +102,7 @@ public static class StatusSummary
     {
         ArgumentNullException.ThrowIfNull(rows);
         int n = rows.Count(r => r.Status == Statuses.Update);
-        int bad = rows.Count(r => r.Status is not (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.CheckManually));
+        int bad = rows.Count(r => r.Status is not (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.CantTrack));
         int skipped = rows.Count(r => r.Status == Statuses.Skipped);
         string when = "checked " + localNow.ToString("HH:mm", CultureInfo.InvariantCulture);
         if (n == 0 && bad == 0 && skipped == 0)
