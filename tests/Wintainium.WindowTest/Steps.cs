@@ -453,8 +453,9 @@ internal static class Steps
         app.Press(tags, "Manage tags");
         AutomationElement tagWindow = app.Dialog("Which tag do you want to change?");
         app.Pick(tagWindow, tag);
+        app.Press(tagWindow, "Add tag"); // shows the row to type in
         app.Type(tagWindow, "NewBox", "Arcade");
-        app.Press(tagWindow, "Add tag");
+        app.Press(tagWindow, "Add");
         app.WaitFor("the new tag to be selected", () => app.IsPicked(tagWindow, "Arcade"));
         app.Shot("new");
         app.Pick(tagWindow, tag);

@@ -67,6 +67,21 @@ public partial class ManageTagsWindow : BoxWindow
         NoOwnTags.Visibility = OwnTags.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>"Add tag" shows the row to type a name in, or puts it away again with what was typed.</summary>
+    private void AddTag_Click(object sender, RoutedEventArgs e) => ShowNewTag(NewTag.Visibility != Visibility.Visible);
+
+    private void ShowNewTag(bool show)
+    {
+        NewTag.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        UpdateLayout(); // the first time, the box only takes the focus once it is laid out
+        NewTag.Clear();
+        if (!show)
+        {
+            AddTag.Focus();
+            ShowSelected(); // an error about the typed name goes with it
+        }
+    }
+
     /// <summary>The new tag is selected, so its color can be changed right away. One that was there already is selected too.</summary>
     private void NewTag_Added(object? sender, EventArgs e)
     {
@@ -82,7 +97,7 @@ public partial class ManageTagsWindow : BoxWindow
             return; // the name stays in the box
         }
 
-        NewTag.Clear();
+        ShowNewTag(false);
         foreach (string name in names)
         {
             AppTag tag = AppTag.Own(name);

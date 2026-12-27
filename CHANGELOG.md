@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- Add new tags in **Tags** > **Manage tags**: type a name and click **Add tag**. Before, that was only possible in **Edit** and **Add app**.
+- Add new tags in **Tags** > **Manage tags**: click **Add tag** and type a name. Before, that was only possible in **Edit** and **Add app**.
 
 ### Fixed
 - Clicking the **Installed** or **Latest** header sorts by version number, so 2.6.3 comes before 2.18.9. Apps with only a build date are sorted by date below the numbered ones, whichever way you sort.

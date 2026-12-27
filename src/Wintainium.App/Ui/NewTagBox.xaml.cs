@@ -20,6 +20,13 @@ public partial class NewTagBox : UserControl
 
     public string Text => NewBox.Text;
 
+    /// <summary>What the button says, where the window has an "Add tag" button of its own.</summary>
+    public string ButtonText
+    {
+        get => (string)AddButton.Content;
+        set => AddButton.Content = value;
+    }
+
     /// <summary>Empties the box for the next tag.</summary>
     public void Clear()
     {
