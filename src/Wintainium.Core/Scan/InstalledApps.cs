@@ -16,20 +16,22 @@ internal sealed record InstalledApp(string Name, string Version, string Publishe
 internal static partial class InstalledApps
 {
     /// <summary>The apps, and how many entries were left out (Microsoft's, Steam games, drivers, runtimes). Parts of other apps aren't counted.</summary>
-    public static (IReadOnlyList<InstalledApp> Apps, int LeftOut) Read(IReadOnlyList<InstalledProgram> list)
+    /// <param name="known">Names of apps Wintainium recognizes, which stay in even when they are Microsoft's.</param>
+    public static (IReadOnlyList<InstalledApp> Apps, int LeftOut) Read(IReadOnlyList<InstalledProgram> list, IEnumerable<string>? known = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         IReadOnlyList<string> broad = EntryEdits.BroadFolders();
         InstalledProgram[] shortcuts = [.. list.Where(p => !p.IsApp)];
         var apps = new List<InstalledApp>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var keep = new HashSet<string>(known ?? [], StringComparer.OrdinalIgnoreCase);
         int leftOut = 0;
         foreach (InstalledProgram p in list.Where(p => p.IsApp && !p.IsPart))
         {
             string name = PlainName(p.Name);
             (RepoInfo? source, string page) = LinkOf(p.Links);
             if (SteamKey().IsMatch(p.Key) || NotAnApp().IsMatch(p.Name)
-                || (source is null && p.Publisher.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase)))
+                || (source is null && !keep.Contains(name) && p.Publisher.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase)))
             {
                 leftOut++;
                 continue;
@@ -39,7 +41,9 @@ internal static partial class InstalledApps
             // the same app can be listed for this user and for everyone
             if (seen.Add(name + "|" + exe))
             {
-                apps.Add(new InstalledApp(name, p.Version.Trim(), p.Publisher.Trim(), exe, source, page));
+                // some setups leave a placeholder such as "%version%"
+                string version = p.Version.Any(char.IsAsciiDigit) ? p.Version.Trim() : "";
+                apps.Add(new InstalledApp(name, version, p.Publisher.Trim(), exe, source, page));
             }
         }
 

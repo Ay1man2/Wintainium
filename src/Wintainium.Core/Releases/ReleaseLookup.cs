@@ -25,7 +25,7 @@ public sealed record LookupResult
 /// <summary>
 /// Release lookups with the cache (Get-LatestCached): answers are reused for the cache window,
 /// Re-check all asks every source again, and a source that is briefly down falls back to its
-/// last answer instead of turning a known app red. Lookups run in parallel, a few at a time.
+/// last answer instead of turning a known app red; a page that is gone doesn't. Lookups run in parallel, a few at a time.
 /// </summary>
 public sealed class ReleaseLookup
 {
@@ -99,7 +99,14 @@ public sealed class ReleaseLookup
             // Any failure is this app's alone, as in v0.3.0: it shows a status, and the other
             // lookups and the cache save go on.
             string reason = LookupStatus.For(ex, app);
-            if (c is not null && c.Release.Tag.Length > 0)
+            if (c is not null && LookupStatus.IsGone(ex))
+            {
+                lock (gate)
+                {
+                    cache.Outdate(app.Name);
+                }
+            }
+            else if (c is not null && c.Release.Tag.Length > 0)
             {
                 return new LookupResult
                 {

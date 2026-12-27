@@ -199,7 +199,7 @@
   {
     "name": "PowerToys",
     "exe": ["%LOCALAPPDATA%\\PowerToys\\PowerToys.exe", "%ProgramFiles%\\PowerToys\\PowerToys.exe"],
-    "installed": ["PowerToys", "PowerToys (Preview)"],
+    "installed": ["PowerToys", "PowerToys (Preview)", "PowerToys (Preview) x64"],
     "source": "github", "repo": "microsoft/PowerToys",
     "update": ["inapp", "page"], "hint": "Settings > General > Check for updates"
   },

@@ -11,7 +11,11 @@ namespace Wintainium.Core.Session;
 /// <param name="Release">Its latest release, found with the same lookup that a refresh does later.</param>
 /// <param name="Website">The https page to open when its version can't be checked; "" otherwise.</param>
 /// <param name="Problem">Why the link can't be used; "" when it can.</param>
-public sealed record LinkCheck(AddSource? Source, ReleaseInfo? Release, bool Prerelease, string Website, string Problem);
+public sealed record LinkCheck(AddSource? Source, ReleaseInfo? Release, bool Prerelease, string Website, string Problem)
+{
+    /// <summary>The https page that was accepted, however the link was typed; "" when it can't be used.</summary>
+    public string Page => Source?.Page ?? Website;
+}
 
 /// <summary>Checks the link of an installed app before it is used: a page is only accepted as a source when its latest release was really found.</summary>
 public static class ScanLinks
@@ -44,8 +48,7 @@ public static class ScanLinks
                     return new LinkCheck(source, found, pre, "", "");
                 }
             }
-            catch (Exception ex) when (ex is LookupException or HttpRequestException or IOException or System.Text.Json.JsonException or InvalidOperationException
-                                       || (ex is OperationCanceledException && !cancel.IsCancellationRequested))
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancel.IsCancellationRequested)
             {
                 why = AddApp.Explain(ex, entry, known: true);
                 if (source.Source == "itch" && GivesNoVersion(ex))
@@ -76,7 +79,7 @@ public static class ScanLinks
     /// The entry for an installed app that follows <paramref name="check"/>. When its release has exactly one
     /// setup for this PC, updates run that; otherwise the person picks the file at the first update.
     /// </summary>
-    internal static AppEntry Entry(LinkCheck check, string name, string exe, bool hasSetup)
+    internal static AppEntry Entry(LinkCheck check, string name, string exe, bool hasSetup, Architecture? os = null)
     {
         if (check.Source is not AddSource source)
         {
@@ -91,8 +94,9 @@ public static class ScanLinks
             return def;
         }
 
-        ReleaseAsset[] setups = [.. (check.Release?.Assets ?? []).Where(a => a.Url.Length > 0 && SetupFiles.ByName(a.Name) == true && AssetPicker.Matches(a.Name, AddApp.WindowsFiles))];
-        if (hasSetup && (setups.Length == 1 ? setups[0] : AssetRanking.Suggested(setups, RuntimeInformation.OSArchitecture)) is ReleaseAsset setup)
+        Architecture pc = os ?? RuntimeInformation.OSArchitecture;
+        ReleaseAsset[] setups = [.. (check.Release?.Assets ?? []).Where(a => a.Url.Length > 0 && AssetRanking.RunsHere(a.Name, pc) && SetupFiles.ByName(a.Name) == true && AssetPicker.Matches(a.Name, AddApp.WindowsFiles))];
+        if (hasSetup && (setups.Length == 1 ? setups[0] : AssetRanking.Suggested(setups, pc)) is ReleaseAsset setup)
         {
             def.Asset = AddApp.AssetPattern(setup.Name, check.Release!.Tag);
             def.Update = ["installer", "page"];

@@ -138,6 +138,52 @@ public sealed class InstalledAppsTests : IDisposable
     }
 
     [Fact]
+    public void A_recognized_app_is_not_listed_twice()
+    {
+        const string Known = """[{ "name": "Kite", "exe": ["{EmulationPath}/kite.exe"], "installed": ["Kite"], "source": "github", "repo": "o/kite", "update": ["page"] }]""";
+        string known = Known.Replace("{EmulationPath}", dir.File("P/Kite").Replace('\\', '/'), StringComparison.Ordinal);
+        dir.Write("P/Kite/kite.exe", "x");
+        // its entry only names an icon, so nothing says where the program is
+        ScanCandidate c = Assert.Single(Scan([App("Kite", links: "https://kite.example/")], known).Candidates);
+        Assert.Equal(CandidateKind.Known, c.Kind);
+        // a copy somewhere else is another one, and so is an app with another name
+        Assert.Equal(["Kite", "Kite", "Kite LFS"], Scan([App("Kite", "Else/kite.exe"), App("Kite LFS")], known).Candidates.Select(x => x.Name));
+    }
+
+    [Fact]
+    public void Two_apps_that_share_a_page_or_a_name_both_get_a_row()
+    {
+        InstalledProgram[] apps =
+        [
+            App("Kite", "P/Kite/kite.exe", "https://github.com/o/kite"),
+            App("Kite Studio", "P/Studio/studio.exe", "https://github.com/o/kite"),
+            App("Boat", "P/Boat/boat.exe"),
+            App("Boat", "Q/Boat/boat.exe", key: "other"),
+            App("Boat", key: "no program"),
+        ];
+        ScanCandidate[] all = [.. Scan(apps).Candidates];
+        Assert.Equal(["Kite", "Kite Studio", "Boat", "Boat"], all.Select(c => c.Name));
+        Assert.Equal(4, all.Select(c => c.Key).Distinct().Count());
+        Assert.Equal("o/kite", all[0].Key);
+        // each is hidden on its own
+        ScanResult hidden = Scan(apps, ignore: [all[0].Key, all[3].Key]);
+        Assert.Equal((2, all[1].Key + all[2].Key), (hidden.Hidden, string.Concat(hidden.Candidates.Select(c => c.Key))));
+    }
+
+    [Fact]
+    public void Microsoft_apps_that_are_known_stay_in()
+    {
+        string known = """[{ "name": "PowerToys", "exe": ["%ProgramFiles%\\Nowhere\\PowerToys.exe"], "installed": INSTALLED, "source": "github", "repo": "microsoft/PowerToys", "update": ["page"] }]"""
+            .Replace("INSTALLED", Catalog.LoadBuiltIn().Single(k => k.GetString("name") == "PowerToys").GetField("installed")!.ToJsonString(), StringComparison.Ordinal);
+        ScanCandidate c = Assert.Single(Scan([App("PowerToys (Preview) x64", "D/PowerToys.exe", publisher: "Microsoft Corporation")], known).Candidates);
+        Assert.Equal((CandidateKind.Known, dir.File("D/PowerToys.exe")), (c.Kind, c.Exe));
+    }
+
+    [Fact]
+    public void A_version_without_a_number_is_unknown() =>
+        Assert.Equal(["", "2.1"], Scan([App("Boat", version: "%version%"), App("Kite", version: " 2.1 ")]).Candidates.Select(c => c.Version));
+
+    [Fact]
     public void A_download_is_joined_with_the_app_it_installed()
     {
         marks.Mark(dir.Write("Downloads/kite-setup-2.1.exe", "x"), "https://github.com/o/kite/releases/download/v2.1/kite-setup-2.1.exe");
@@ -192,6 +238,38 @@ public sealed class InstalledAppsTests : IDisposable
         p.Locate(@"D:\kite.exe");
         var e = new AppEntry(p.Def);
         Assert.Equal((@"D:\kite.exe", "download,page", ""), (e.Exe, string.Join(',', e.Update), e.Asset));
+    }
+
+    [Theory]
+    [InlineData("kite-arm64-setup.exe", "download")] // the zip next to it is for x64
+    [InlineData("kite-x64-setup.exe", "installer")]
+    [InlineData("kite-win32-setup.exe", "installer")]
+    [InlineData("kite-setup.exe", "installer")]
+    public async Task A_setup_for_another_kind_of_pc_is_not_used(string setup, string method)
+    {
+        LinkCheck c = await ScanLinks.CheckAsync("o/kite", Releases(setup, "kite-x64.zip"));
+        Assert.Equal(method, ScanLinks.Entry(c, "Kite", "k.exe", true, System.Runtime.InteropServices.Architecture.X64).Update[0]);
+        Assert.Equal("installer", ScanLinks.Entry(c, "Kite", "k.exe", true, System.Runtime.InteropServices.Architecture.Arm64).Update[0]);
+    }
+
+    [Theory]
+    [InlineData("o/kite", "https://github.com/o/kite")]
+    [InlineData("github.com/o/kite", "https://github.com/o/kite")]
+    [InlineData("http://github.com/o/kite?tab=readme-ov-file", "https://github.com/o/kite")]
+    [InlineData("https://gitlab.com/grp/sub/kite", "https://gitlab.com/grp/sub/kite")]
+    [InlineData("https://codeberg.org/o/kite/releases", "https://codeberg.org/o/kite")]
+    [InlineData("https://dev.itch.io/kite", "https://dev.itch.io/kite")]
+    public async Task The_accepted_page_is_an_https_address(string typed, string page) =>
+        Assert.Equal(page, (await ScanLinks.CheckAsync(typed, Releases("kite.zip"))).Page);
+
+    [Fact]
+    public async Task Any_failure_is_explained_and_only_a_cancel_throws()
+    {
+        LinkCheck c = await ScanLinks.CheckAsync("o/kite", (_, _) => throw new FormatException("odd answer"));
+        Assert.Equal(("", false), (c.Page, c.Problem.Length == 0));
+        using var stop = new CancellationTokenSource();
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ScanLinks.CheckAsync("o/kite", (_, t) => Task.FromCanceled<ReleaseInfo?>(t), stop.Token));
     }
 
     [Fact]

@@ -392,6 +392,15 @@ public partial class ScanWindow : Window
             return true;
         }
 
+        // selects the app when its program is known, and says what it will do, or what is missing
+        void TickIfComplete()
+        {
+            bool complete = HasProgram();
+            string text = pick.Link is LinkCheck link ? ScanPicker.LinkResult(link) : ScanPicker.CantTrackNote;
+            Say(result, complete ? text : $"{text}\n{ScanPicker.ProgramNeeded}", complete && !pick.CantTrack ? Palette.Green : Amber);
+            Tick(complete);
+        }
+
         async Task UseAsync(string link)
         {
             grid.IsEnabled = false;
@@ -424,10 +433,9 @@ public partial class ScanWindow : Window
                 return;
             }
 
-            page = link.Trim();
+            page = got.Page;
             pick.Use(got);
-            Say(from, $"{(page == c.Link ? c.From : "Your link")}: {page}", Palette.Muted);
-            Say(result, ScanPicker.LinkResult(got), pick.CantTrack ? Amber : Palette.Green);
+            Say(from, $"{(link == c.Link ? c.From : "Your link")}: {page}", Palette.Muted);
             typed.Visibility = Visibility.Collapsed;
             foreach (Button? b in new[] { addLink, hide })
             {
@@ -442,7 +450,7 @@ public partial class ScanWindow : Window
                 open.Visibility = Visibility.Visible;
             }
 
-            Tick(HasProgram());
+            TickIfComplete();
             check.Focus();
         }
 
@@ -494,11 +502,7 @@ public partial class ScanWindow : Window
                 return;
             }
 
-            Tick(HasProgram());
-            if (pick.Checked && pick.Link is null)
-            {
-                Say(result, ScanPicker.CantTrackNote, Amber);
-            }
+            TickIfComplete();
         };
         check.Unchecked += (_, _) =>
         {

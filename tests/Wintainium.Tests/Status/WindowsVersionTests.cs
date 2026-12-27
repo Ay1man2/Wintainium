@@ -17,7 +17,7 @@ public sealed class WindowsVersionTests : IDisposable
     private static InstalledProgram Listed(string version, string program = "", string folder = "", string date = "", bool part = false) =>
         new("HKLM/" + version + program, "Copper Lantern", program, folder, "") { IsApp = true, IsPart = part, Version = version, Date = date };
 
-    private static string Of(string exe, params InstalledProgram[] apps) => WindowsVersion.Of(exe, new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc), apps);
+    private static string Of(string exe, params InstalledProgram[] apps) => WindowsVersion.Of(exe, "Copper Lantern", new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc), apps);
 
     [Fact]
     public void Version_of_exactly_this_program()
@@ -33,6 +33,20 @@ public sealed class WindowsVersionTests : IDisposable
         Assert.Equal("", Of(exe, Listed("5.0", exe, part: true)));
         Assert.Equal("", Of(exe, Listed("build 12", exe)));
         Assert.Equal("", Of("", Listed("5.0")));
+    }
+
+    [Fact]
+    public void A_plugin_in_the_same_folder_is_not_the_app()
+    {
+        string exe = dir.Write("lantern/lantern.exe", "x");
+        string folder = Path.GetDirectoryName(exe)!;
+        InstalledProgram plugin = Listed("9.0", dir.Write("lantern/unins000.exe", "x"), folder) with { Name = "Moth Plugin" };
+        Assert.Equal("", Of(exe, plugin));
+        InstalledProgram app = Listed("5.0", dir.Write("lantern/unins001.exe", "x"), folder) with { Name = "Copper Lantern 5.0 (x64)" };
+        Assert.Equal("5.0", Of(exe, plugin, app));
+        Assert.Equal("5.0", Of(exe, plugin with { Program = "" }, app));
+        // another name, but nothing says it is another program
+        Assert.Equal("5.0", Of(exe, Listed("5.0", folder: folder) with { Name = "CL Suite" }));
     }
 
     [Fact]

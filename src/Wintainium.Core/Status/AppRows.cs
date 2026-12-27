@@ -73,7 +73,7 @@ public sealed class AppRows
     {
         ExeInfo exe = probe.Probe(app.ExpandedExe);
         return exe.Exists && string.IsNullOrWhiteSpace(exe.ProductVersion) && !app.HasInstalledTag
-            ? exe with { ProductVersion = WindowsVersion.Of(app.ExpandedExe, exe.LastWriteUtc, windows.Value) }
+            ? exe with { ProductVersion = WindowsVersion.Of(app.ExpandedExe, app.Name, exe.LastWriteUtc, windows.Value) }
             : exe;
     }
 

@@ -71,6 +71,15 @@ public static partial class LookupStatus
     }
 
     /// <summary>
+    /// The site answered that the project or its release isn't there (any more). That isn't a passing
+    /// problem, so a saved answer must not go on saying "up to date".
+    /// </summary>
+    public static bool IsGone(Exception error) =>
+        error is LookupException { Unreachable: false } lx
+        && (lx.Status is HttpStatusCode.NotFound or HttpStatusCode.Gone or HttpStatusCode.UnavailableForLegalReasons
+            || lx.Body.Contains("invalid game", StringComparison.OrdinalIgnoreCase)); // itch.io's words
+
+    /// <summary>
     /// What went wrong, for the log, to be read after the site's name: "refused the check (403)". A site
     /// that couldn't be reached "didn't answer"; without an HTTP status it is the error's own text.
     /// </summary>

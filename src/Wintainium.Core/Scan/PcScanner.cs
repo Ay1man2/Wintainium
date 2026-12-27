@@ -61,7 +61,7 @@ public sealed partial class PcScanner
     /// <summary>Runs the scan. Slow on big folders: call it off the UI thread.</summary>
     public ScanResult Run(CancellationToken cancel = default)
     {
-        (installed, int leftOut) = InstalledApps.Read(o.Installed);
+        (installed, int leftOut) = InstalledApps.Read(o.Installed, o.Catalog.SelectMany(k => k.GetStringList("installed")));
         ScanKnown();
         ScanSelf();
         ScanDownloads(cancel);
@@ -239,7 +239,7 @@ public sealed partial class PcScanner
             string source = repo.Length > 0 ? $"{repo} (GitHub)"
                 : k.GetString("source") == "gitlab" ? $"{repoKey} (GitLab)"
                 : k.GetString("source");
-            rows.Add(new ScanRow(ScanKind.Known, name, source, repoKey, isTracked, fullPath, "recognized", "", def));
+            rows.Add(new ScanRow(ScanKind.Known, name, source, repoKey, isTracked, fullPath, "recognized", "", def) { InstalledNames = [.. k.GetStringList("installed")] });
         }
     }
 
@@ -499,7 +499,7 @@ public sealed partial class PcScanner
     private (List<ScanCandidate> List, int Hidden) Candidates()
     {
         var list = new List<ScanCandidate>();
-        var keys = new HashSet<string>(StringComparer.Ordinal);
+        var keys = new Dictionary<string, (CandidateKind Kind, string Name, string Exe)>(StringComparer.Ordinal);
         var ignore = new HashSet<string>(o.ScanIgnore.Select(s => s.ToLowerInvariant()), StringComparer.Ordinal);
         var exeDirs = new List<string>();
         int hidden = 0;
@@ -511,9 +511,19 @@ public sealed partial class PcScanner
 
         void Add(CandidateKind kind, string name, string from, string exe, JsonObject def, bool selected, string note, string key, InstalledApp? app = null, string link = "")
         {
-            if (key.Length > 0 && !keys.Add(key))
+            if (key.Length > 0 && !keys.TryAdd(key, (kind, name, exe)))
             {
-                return;
+                // a second app with the same page, or a second copy in another folder, gets a row of its own
+                if (kind is not (CandidateKind.Linked or CandidateKind.Website or CandidateKind.Unknown) || IsSame(keys[key], name, exe))
+                {
+                    return;
+                }
+
+                key += $"|{MainProgram.Plain(name)}|{Key(Parent(exe))}";
+                if (!keys.TryAdd(key, (kind, name, exe)))
+                {
+                    return;
+                }
             }
 
             if (key.Length > 0 && ignore.Contains(key))
@@ -534,6 +544,18 @@ public sealed partial class PcScanner
                 Link = link,
                 HasSetup = app is not null && kind != CandidateKind.Known,
             });
+        }
+
+        static bool IsSame((CandidateKind Kind, string Name, string Exe) first, string name, string exe)
+        {
+            // without a program there is no telling it apart from an app that was recognized or found
+            if (exe.Length == 0 && first.Kind is CandidateKind.Known or CandidateKind.Found)
+            {
+                return true;
+            }
+
+            return MainProgram.Plain(first.Name) == MainProgram.Plain(name)
+                && (exe.Length == 0 || first.Exe.Length == 0 || Key(Parent(first.Exe)) == Key(Parent(exe)));
         }
 
         // 1. recognized apps: complete entries, ticked
@@ -562,7 +584,7 @@ public sealed partial class PcScanner
 
         // 3. installed apps that recorded a project page themselves, or that were downloaded from one.
         //    Never ticked: the person looks at the page first.
-        ScanRow[] apps = [.. rows.Where(r => r.Kind == ScanKind.Installed && !r.Tracked && !Listed(r.Path)).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
+        ScanRow[] apps = [.. rows.Where(r => r.Kind == ScanKind.Installed && !r.Tracked && !Listed(r.Path) && !IsRecognized(r)).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
         var shown = new HashSet<ScanRow>();
         foreach (ScanRow r in apps.Where(r => r.Repo.Length > 0 || r.Url.Length > 0))
         {
@@ -606,6 +628,10 @@ public sealed partial class PcScanner
 
         return (list, hidden);
     }
+
+    /// <summary>Windows' entry of an app that was recognized already, when it doesn't say where its program is.</summary>
+    private bool IsRecognized(ScanRow r) =>
+        r.Path.Length == 0 && rows.Exists(k => k.Kind == ScanKind.Known && k.InstalledNames.Contains(r.Name, StringComparer.OrdinalIgnoreCase));
 
     private static string Id(ScanRow r) => (r.Repo.Length > 0 ? r.Repo : r.Url).ToLowerInvariant();
 

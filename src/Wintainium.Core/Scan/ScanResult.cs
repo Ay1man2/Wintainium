@@ -17,6 +17,9 @@ public enum ScanKind
 public sealed record ScanRow(ScanKind Kind, string Name, string Source, string Repo, bool Tracked, string Path, string Detail, string Url = "", JsonObject? Def = null)
 {
     internal InstalledApp? App { get; init; }
+
+    /// <summary>What Windows calls a recognized app in its list.</summary>
+    internal IReadOnlyList<string> InstalledNames { get; init; } = [];
 }
 
 public enum CandidateKind

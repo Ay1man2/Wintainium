@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
+using Wintainium.Core.Scan;
 using Wintainium.Core.Session;
 
 namespace Wintainium.Core.Status;
@@ -13,8 +14,9 @@ namespace Wintainium.Core.Status;
 internal static partial class WindowsVersion
 {
     /// <summary>The version, or "" when Windows doesn't say it clearly for exactly this program.</summary>
+    /// <param name="name">What the app is called in Wintainium's list.</param>
     /// <param name="written">When the program was last changed. Later than its setup ran means it updated itself since, so the list may be behind.</param>
-    public static string Of(string exe, DateTime? written, IReadOnlyList<InstalledProgram> apps)
+    public static string Of(string exe, string name, DateTime? written, IReadOnlyList<InstalledProgram> apps)
     {
         ArgumentNullException.ThrowIfNull(apps);
         if (string.IsNullOrEmpty(exe) || !Path.IsPathFullyQualified(exe))
@@ -31,7 +33,15 @@ internal static partial class WindowsVersion
                 return "";
             }
 
-            own = [.. apps.Where(p => p.IsApp && !p.IsPart && EntryEdits.SamePath(AppEntry.Expand(p.Folder.Trim().Trim('"')), folder))];
+            // a plugin can be installed into the same folder: the entry with the app's name goes first, and
+            // one that names another program is never this app's
+            InstalledProgram[] here = [.. apps.Where(p => p.IsApp && !p.IsPart && EntryEdits.SamePath(AppEntry.Expand(p.Folder.Trim().Trim('"')), folder))];
+            string[] names = [MainProgram.Plain(InstalledApps.PlainName(name)), MainProgram.Plain(Path.GetFileNameWithoutExtension(exe))];
+            own = [.. here.Where(p => names.Contains(MainProgram.Plain(InstalledApps.PlainName(p.Name))))];
+            if (own.Length == 0)
+            {
+                own = [.. here.Where(p => !InstalledFinder.ProgramIn(p.Program).EndsWith(".exe", StringComparison.OrdinalIgnoreCase))];
+            }
         }
 
         string[] versions = [.. own.Select(p => Number().Match(p.Version.Trim()).Groups[1].Value).Distinct(StringComparer.OrdinalIgnoreCase)];

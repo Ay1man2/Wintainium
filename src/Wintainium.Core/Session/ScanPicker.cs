@@ -143,6 +143,9 @@ public static class ScanPicker
         return $"Updates will be checked at {from}. Latest {(link.Prerelease ? "pre-release" : "release")}: {link.Release?.Tag}";
     }
 
+    /// <summary>The link was accepted, but no program was picked for the app.</summary>
+    public const string ProgramNeeded = "Not selected yet: select the app again and pick its program (.exe).";
+
     public const string NoItchVersionNote = "Can't track updates: itch.io gives no version for this app. In your list it shows the version you have and opens this page.";
 
     public const string CantTrackNote = "Can't track updates: this is an ordinary website. In your list it shows the version you have and opens this page.";
