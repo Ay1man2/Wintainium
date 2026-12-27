@@ -43,6 +43,24 @@ internal static class Native
     /// <summary>Keeps the window above everything else on the desktop, so mouse clicks land on it.</summary>
     public static void KeepOnTop(IntPtr window) => SetWindowPos(window, -1, 0, 0, 0, 0, 0x0001 | 0x0002); // no size, no move
 
+    /// <summary>Makes a window the active one, without a click: what Alt+Tab does. False when Windows refuses.</summary>
+    public static bool Activate(IntPtr window)
+    {
+        // Windows only lets the active window's thread pass that on
+        uint active = GetWindowThreadProcessId(GetForegroundWindow(), out _);
+        uint own = GetCurrentThreadId();
+        bool joined = active != own && AttachThreadInput(own, active, true);
+        SetForegroundWindow(window);
+        if (joined)
+        {
+            AttachThreadInput(own, active, false);
+        }
+
+        return IsActive(window);
+    }
+
+    public static bool IsActive(IntPtr window) => GetForegroundWindow() == window;
+
     public static void DoubleClick(System.Windows.Point at) => DoubleClick(at, TimeSpan.Zero);
 
     /// <summary>A double-click with a pause between its two clicks, as a hand makes it.</summary>
@@ -160,4 +178,20 @@ internal static class Native
     [DllImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool SetForegroundWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool AttachThreadInput(uint thread, uint to, bool attach);
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint GetCurrentThreadId();
 }

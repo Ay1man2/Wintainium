@@ -495,6 +495,20 @@ public sealed class AddAppTests : IDisposable
     }
 
     [Fact]
+    public async Task Tags_are_saved_with_the_new_app()
+    {
+        latest = Release("v1", "tool.zip");
+        string exe = rig.Dir.Write("Have/tool.exe", "x");
+        AppEntry? e = await AddAsync("o/tool", p =>
+        {
+            Have(exe)(p);
+            p.Tags = ["Tools", "tools", " My  mods "];
+        });
+        Assert.Equal(["Tools", "My mods"], e!.Tags);
+        Assert.Equal(["Tools", "My mods"], Saved().Tags);
+    }
+
+    [Fact]
     public async Task Files_that_look_alike_are_left_to_the_person()
     {
         latest = Release("v1", "tool-16x9-win-x64.zip", "tool-4x3-win-x64.zip");

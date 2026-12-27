@@ -2,6 +2,7 @@ using System.IO;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -35,6 +36,10 @@ public partial class MainWindow : Window
     private bool closeConfirmed;
     private bool closed;
     private readonly RowFilter filter = new();
+    private bool showingTags;
+    private bool tagClicked;
+    private bool tagsJustClosed;
+    private AppTag? menuTag;
     private CancellationTokenSource? updating;
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
@@ -53,6 +58,7 @@ public partial class MainWindow : Window
         rowMenu = new MenuOpener(RowMenu);
         moreMenu = new MenuOpener(MoreMenu);
         buttons = [BtnAll, BtnAdd, BtnGet, BtnScan, BtnRefresh, BtnMore];
+        WatchTagPopup();
         PreviewKeyDown += Window_PreviewKeyDown;
         ContentRendered += Window_ContentRendered;
         Closing += Window_Closing;
@@ -270,6 +276,7 @@ public partial class MainWindow : Window
         string? keep = Selected?.App;
         Grid.ItemsSource = rows;
         ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
+        ShowTags(rows);
         view.Filter = o => o is AppRow r && filter.Shows(r);
         if (keep is not null)
         {
@@ -453,6 +460,7 @@ public partial class MainWindow : Window
         {
             if (AddWindow.Run(this, session!, log, shell, threats) is not null)
             {
+                filter.Tags.Clear(); // or the new app could be hidden
                 await RefreshGridAsync(force: false);
             }
         });
@@ -462,6 +470,7 @@ public partial class MainWindow : Window
         {
             if (GetAppsWindow.Run(this, session!, log, shell, threats) > 0)
             {
+                filter.Tags.Clear();
                 await RefreshGridAsync(force: false);
             }
         });
@@ -478,6 +487,7 @@ public partial class MainWindow : Window
 
         if (ScanWindow.Run(this, session, shell, scanExtra) > 0)
         {
+            filter.Tags.Clear();
             await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
         }
     }
@@ -504,7 +514,13 @@ public partial class MainWindow : Window
                 scanExtra.Add(f);
             }
 
-            return ScanWindow.Run(owner, session!, shell, scanExtra);
+            int added = ScanWindow.Run(owner, session!, shell, scanExtra);
+            if (added > 0)
+            {
+                filter.Tags.Clear();
+            }
+
+            return added;
         },
         (desktop, start) => SelfSetup.WindowsIntegration.CreateShortcuts(desktop, start, log));
 
@@ -519,6 +535,175 @@ public partial class MainWindow : Window
         filter.Change(Search.Text, OnlyUpdates.IsChecked == true);
         SearchHint.Visibility = string.IsNullOrEmpty(Search.Text) ? Visibility.Visible : Visibility.Collapsed;
         RefreshView();
+    }
+
+    /// <summary>Fills the Tags button's list with the tags in use.</summary>
+    private void ShowTags(IEnumerable<AppRow> rows)
+    {
+        TagColors.Current.Use(session!); // a refresh reads the settings again
+        IReadOnlyList<TagCount> offer = filter.Tags.Offer(rows);
+        if (!offer.SequenceEqual(TagToggles.Select(b => (TagCount)b.Tag)))
+        {
+            SourceTags.Children.Clear();
+            OwnTags.Children.Clear();
+            foreach (TagCount c in offer)
+            {
+                var b = new ToggleButton
+                {
+                    Style = (Style)FindResource("TagToggle"),
+                    DataContext = c.Tag,
+                    Tag = c,
+                    Content = $"{c.Tag.Text}  {c.Apps}",
+                    ToolTip = "Right-click to change its color",
+                };
+                System.Windows.Automation.AutomationProperties.SetName(b, $"Filter by {c.Tag.Text}");
+                TagColorMenu.Add(b, c.Tag);
+                b.Checked += TagToggle_Changed;
+                b.Unchecked += TagToggle_Changed;
+                (c.Tag.IsSource ? SourceTags : OwnTags).Children.Add(b);
+            }
+
+            NoOwnTags.Visibility = OwnTags.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        MarkPickedTags();
+    }
+
+    private IEnumerable<ToggleButton> TagToggles => SourceTags.Children.OfType<ToggleButton>().Concat(OwnTags.Children.OfType<ToggleButton>());
+
+    private void MarkPickedTags()
+    {
+        IReadOnlyList<AppTag> picked = [.. filter.Tags.Picked];
+        showingTags = true;
+        foreach (ToggleButton b in TagToggles)
+        {
+            b.IsChecked = picked.Contains(((TagCount)b.Tag).Tag);
+        }
+
+        showingTags = false;
+        ClearTags.IsEnabled = picked.Count > 0;
+        ChangeColor.Visibility = picked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ColorHint.Visibility = picked.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (picked.Count > 0)
+        {
+            ChangeColorText.Text = $"Change color of {picked[^1].Text}";
+            ChangeColor.ToolTip = ChangeColorText.Text; // a long name is cut off on the button
+            System.Windows.Automation.AutomationProperties.SetName(ChangeColor, ChangeColorText.Text);
+        }
+
+        PickedTags.Children.Clear();
+        foreach (AppTag tag in picked)
+        {
+            PickedTags.Children.Add(PickedTag(tag));
+        }
+
+        PickedTags.Visibility = picked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Hint.Visibility = picked.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ShowPickedTags()
+    {
+        filter.TagsChanged();
+        MarkPickedTags();
+        RefreshView();
+    }
+
+    private void ToggleTag(AppTag tag)
+    {
+        filter.Tags.Toggle(tag);
+        ShowPickedTags();
+    }
+
+    private void BtnTags_Click(object sender, RoutedEventArgs e)
+    {
+        // the press on the button closed the open list already
+        if (!tagsJustClosed)
+        {
+            TagPopup.IsOpen = true;
+            TagToggles.FirstOrDefault()?.Focus();
+        }
+
+        tagsJustClosed = false;
+    }
+
+    /// <summary>As in <see cref="MenuOpener"/>: a press on the button while its list is open only closes it.</summary>
+    private void WatchTagPopup()
+    {
+        DependencyPropertyDescriptor.FromProperty(Popup.IsOpenProperty, typeof(Popup)).AddValueChanged(TagPopup, (_, _) =>
+            tagsJustClosed = !TagPopup.IsOpen && Mouse.LeftButton == MouseButtonState.Pressed && new Rect(BtnTags.RenderSize).Contains(Mouse.GetPosition(BtnTags)));
+        BtnTags.MouseLeave += (_, _) => tagsJustClosed = false;
+    }
+
+    private void TagPopup_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            TagPopup.IsOpen = false;
+            BtnTags.Focus();
+        }
+    }
+
+    private void TagToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!showingTags)
+        {
+            ToggleTag(((TagCount)((ToggleButton)sender).Tag).Tag);
+        }
+    }
+
+    /// <summary>The color of the tag picked last, for those who don't think of a right-click.</summary>
+    private void ChangeColor_Click(object sender, RoutedEventArgs e)
+    {
+        TagPopup.IsOpen = false;
+        if (filter.Tags.Picked.Count > 0)
+        {
+            TagColors.Current.Change(this, filter.Tags.Picked[^1]);
+        }
+    }
+
+    private void ClearTags_Click(object sender, RoutedEventArgs e)
+    {
+        filter.Tags.Clear();
+        ShowPickedTags();
+        TagPopup.IsOpen = false;
+    }
+
+    /// <summary>A picked tag next to the Tags button; a click lets go of it.</summary>
+    private Button PickedTag(AppTag tag)
+    {
+        var b = new Button
+        {
+            Style = (Style)FindResource("TagButton"),
+            DataContext = tag,
+            Content = $"{tag.Text}  ×",
+            Padding = new Thickness(9, 5, 9, 5),
+            MaxWidth = double.PositiveInfinity, // a cut-off text would lose its ×
+            ToolTip = "Click to stop filtering by this tag",
+        };
+        System.Windows.Automation.AutomationProperties.SetName(b, $"Stop filtering by {tag.Text}");
+        b.Click += (_, _) => ToggleTag(tag);
+        return b;
+    }
+
+    /// <summary>A tag in a row filters by it too.</summary>
+    private void RowTag_Click(object sender, RoutedEventArgs e)
+    {
+        tagClicked = true;
+        ToggleTag((AppTag)((FrameworkElement)sender).DataContext);
+    }
+
+    /// <summary>After a click on a tag another row may be under the mouse: a second quick click must not update it.</summary>
+    private void Grid_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 1)
+        {
+            tagClicked = false;
+        }
+        else if (tagClicked)
+        {
+            e.Handled = true;
+        }
     }
 
     private async void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -536,6 +721,7 @@ public partial class MainWindow : Window
         if (Under<DataGridRow>(e.OriginalSource) is DataGridRow row)
         {
             row.IsSelected = true;
+            menuTag = Under<Button>(e.OriginalSource)?.DataContext as AppTag;
         }
     }
 
@@ -571,6 +757,10 @@ public partial class MainWindow : Window
         GoldSep.Visibility = show;
         GoldItem.Visibility = show;
         GoldItem.IsChecked = session?.Settings.GoldSelf ?? true;
+        TagColorItem.Tag = menuTag;
+        TagColorItem.Visibility = menuTag is null ? Visibility.Collapsed : Visibility.Visible;
+        TagColorItem.Header = $"Change color of {menuTag?.Text.Replace("_", "__", StringComparison.Ordinal)}..."; // one _ marks a shortcut key
+        menuTag = null;
         PageItem.Header = r?.Status == Statuses.CantTrack ? "Open page" : "Open release page";
         ShowSkipItem(r);
         await ShowUndoItemAsync(r);
@@ -651,6 +841,14 @@ public partial class MainWindow : Window
         if (EditWindow.Run(this, session, r))
         {
             await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
+        }
+    }
+
+    private void TagColor_Click(object sender, RoutedEventArgs e)
+    {
+        if (!busy && TagColorItem.Tag is AppTag tag)
+        {
+            TagColors.Current.Change(this, tag);
         }
     }
 

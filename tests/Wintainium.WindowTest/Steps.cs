@@ -25,7 +25,9 @@ internal static class Steps
         ("skip a version", SkipVersion),
         ("font choice", FontChoice),
         ("edit app", EditApp),
+        ("tags", Tags),
         ("menus and log", MenusAndLog),
+        ("switch away", SwitchAway),
         ("close", Close),
     ];
 
@@ -371,6 +373,81 @@ internal static class Steps
         app.Click("BtnRefresh");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>A tag made in Edit shows in the row and under the Tags button; tags filter, a double-click on one never updates, and colors are saved.</summary>
+    private static void Tags(AppWindow app, SampleData data)
+    {
+        const string tag = "Night Shift";
+        AutomationElement tags = app.OpenTags();
+        app.Shot("open");
+        IReadOnlyList<string> filters = AppWindow.TagFilters(tags);
+        True(filters.SequenceEqual(["Filter by GitHub", "Filter by Manual"]), $"the tags to pick are {string.Join(" | ", filters)}");
+        AppWindow.ToggleTag(tags, "Manual");
+        app.WaitForApps(SampleData.Manual);
+        AppWindow.ToggleTag(tags, "GitHub"); // an app has one source, so this takes its place
+        app.WaitForApps(SampleData.Updatable, SampleData.Missing, SampleData.AlsoUpToDate, SampleData.UpToDate);
+        app.Shot("picked");
+        app.ClearTags(tags);
+        app.WaitForApps(SampleData.InListOrder);
+
+        foreach (string name in new[] { SampleData.Updatable, SampleData.UpToDate })
+        {
+            AutomationElement edit = OpenEdit(app, name);
+            True(AppWindow.Texts(edit).Contains("GitHub"), "Edit doesn't show the source tag");
+            app.Type(edit, "NewBox", name == SampleData.Updatable ? tag : "night  shift");
+            app.Press(edit, "Add tag");
+            app.Shot("edit");
+            app.Answer(edit, "Save");
+            app.WaitUntilReady();
+            True(data.Saved(name)!["tags"]?.ToJsonString() == $"[\"{tag}\"]", $"{name}'s tags were saved as {data.Saved(name)!["tags"]?.ToJsonString()}");
+        }
+
+        Row(app, SampleData.UpToDate, "GitHub", tag);
+        app.DoubleClickRowButton(tag);
+        Thread.Sleep(1000); // time for a wrong second click to be handled
+        app.WaitForNoDialog();
+        app.WaitForApps(SampleData.Updatable, SampleData.UpToDate);
+        app.Shot("filtered");
+        app.DropTag(tag);
+        app.WaitForApps(SampleData.InListOrder);
+
+        foreach (string t in new[] { tag, "GitHub" })
+        {
+            if (t == tag)
+            {
+                AppWindow.Press(app.RightClickRowButton(t)[$"Change color of {t}..."]);
+            }
+            else
+            {
+                tags = app.OpenTags();
+                AppWindow.ToggleTag(tags, t);
+                app.Shot("change");
+                app.Press(tags, $"Change color of {t}");
+            }
+
+            AutomationElement color = app.Dialog($"Which color for {t}?");
+            app.Pick(color, "Green");
+            app.Shot("color");
+            app.Answer(color, "Confirm");
+            app.WaitForNoMenu();
+        }
+
+        True(data.SavedColors == """{"Night Shift":"green"} {"GitHub":"green"}""", $"the colors were saved as {data.SavedColors}");
+        app.Shot("green");
+        app.DropTag("GitHub");
+        data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>Open lists and menus are drawn above every program, so they close when another one is active.</summary>
+    private static void SwitchAway(AppWindow app, SampleData data)
+    {
+        app.SwitchAway("the list of tags", () => app.OpenTags(), () => app.TagsAreOpen);
+        app.SwitchAway("the More menu", () => app.MoreMenu(), () => app.MenuIsOpen);
+        app.SwitchAway("a row's menu", () => app.RowMenu(SampleData.UpToDate), () => app.MenuIsOpen);
     }
 
     private static AutomationElement OpenEdit(AppWindow app, string name)

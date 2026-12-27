@@ -18,23 +18,7 @@
       <Setter Property="Foreground" Value="#A6ADC8"/>
       <Setter Property="Margin" Value="0,0,0,4"/>
     </Style>
-    <!-- the shared text box, without WPF's white background while it is off -->
-    <Style TargetType="TextBox" x:Key="Field" BasedOn="{StaticResource BoxInput}">
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="TextBox">
-            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2">
-              <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#CBA6F7"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.5"/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
+    <Style TargetType="TextBox" x:Key="Field" BasedOn="{StaticResource BoxField}"/>
     <!-- takes no room while it has nothing to say -->
     <Style TargetType="TextBlock" x:Key="Message">
       <Setter Property="TextWrapping" Value="Wrap"/>
@@ -114,6 +98,8 @@
             <TextBlock x:Name="EVersion" Foreground="#A6ADC8" Margin="0,0,0,10"/>
             <TextBlock Style="{StaticResource Head}" Text="Name in the list"/>
             <TextBox x:Name="NameBox" Style="{StaticResource Field}" Margin="0,0,0,12" TextChanged="NameBox_TextChanged" AutomationProperties.Name="Name in the list"/>
+            <TextBlock Style="{StaticResource Head}" Text="Tags"/>
+            <ui:TagPicker x:Name="Tags" Margin="0,0,0,12" Changed="Tags_Changed"/>
             <CheckBox x:Name="PreCheck" Style="{StaticResource Tick}" Content="Include pre-releases and nightlies" Checked="PreCheck_Changed" Unchecked="PreCheck_Changed"/>
             <UniformGrid x:Name="HavePanel" Columns="2" Margin="-2,0,-2,12">
               <RadioButton x:Name="InstallNow" Style="{StaticResource BoxOption}" Margin="0,0,4,0" Content="Install it now" Checked="Have_Checked"/>

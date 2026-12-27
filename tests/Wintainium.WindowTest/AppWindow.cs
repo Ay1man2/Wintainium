@@ -93,6 +93,62 @@ internal sealed class AppWindow : IDisposable
 
     public void Toggle(string id) => ((TogglePattern)ById(id).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
 
+    /// <summary>Opens the list under the Tags button.</summary>
+    public AutomationElement OpenTags()
+    {
+        Click("BtnTags");
+        return Wait("the list of tags", () => OtherWindows(titled: false).FirstOrDefault(w => TagButtons(w).Any()));
+    }
+
+    /// <summary>The tags in that list, by their names for screen readers.</summary>
+    public static IReadOnlyList<string> TagFilters(AutomationElement tags) => [.. TagButtons(tags).Select(b => b.Current.Name)];
+
+    /// <summary>Picks a tag in that list, or lets go of it.</summary>
+    public static void ToggleTag(AutomationElement tags, string tag) =>
+        ((TogglePattern)TagButtons(tags).First(b => b.Current.Name == "Filter by " + tag).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+
+    /// <summary>Lets go of every tag, which closes the list.</summary>
+    public void ClearTags(AutomationElement tags)
+    {
+        Press(tags, "Clear tags");
+        WaitFor("the list of tags to close", () => !TagsAreOpen);
+    }
+
+    /// <summary>Opens something, makes another program's window the active one, and comes back.</summary>
+    public void SwitchAway(string what, Action open, Func<bool> isOpen)
+    {
+        using var other = new System.Windows.Forms.Form { Text = "Another program", Width = 300, Height = 200 };
+        WaitFor("Wintainium to be the active window", () => Native.Activate(main));
+        open();
+        if (!Native.IsActive(main) || !isOpen())
+        {
+            throw new StepFailedException($"{what} is not open in the active window");
+        }
+
+        other.Show();
+        WaitFor("the other program to be the active window", () => Native.Activate(other.Handle));
+        WaitFor($"{what} to close when another program is active", () => !isOpen());
+        other.Close();
+        WaitFor("Wintainium to be the active window again", () => Native.Activate(main));
+    }
+
+    public bool TagsAreOpen => OtherWindows(titled: false).Any(w => TagButtons(w).Any());
+
+    public bool MenuIsOpen => OtherWindows(titled: false).Any(w => All(w, ControlType.MenuItem).Any());
+
+    /// <summary>Lets go of a picked tag with its button next to the Tags button.</summary>
+    public void DropTag(string tag) => Press(Main, "Stop filtering by " + tag);
+
+    private static IEnumerable<AutomationElement> TagButtons(AutomationElement tags) =>
+        All(tags, ControlType.Button).Where(b => b.Current.Name.StartsWith("Filter by ", StringComparison.Ordinal));
+
+    /// <summary>Right-clicks a button in a row and returns the menu's items by text.</summary>
+    public IReadOnlyDictionary<string, AutomationElement> RightClickRowButton(string name)
+    {
+        Native.RightClick(Middle(RowButtonElements().First(b => b.Current.Name == name)));
+        return OpenMenu("Remove from list...");
+    }
+
     /// <summary>Waits for a dialog that has this text and is drawn on screen.</summary>
     public AutomationElement Dialog(string text)
     {
@@ -235,7 +291,7 @@ internal sealed class AppWindow : IDisposable
         return items;
     }
 
-    public void WaitForNoMenu() => WaitFor("the menu to close", () => !OtherWindows(titled: false).Any(w => All(w, ControlType.MenuItem).Any()));
+    public void WaitForNoMenu() => WaitFor("the menu to close", () => !MenuIsOpen);
 
     public static void Press(AutomationElement e) => ((InvokePattern)e.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
 
@@ -323,7 +379,8 @@ internal sealed class AppWindow : IDisposable
     private static AutomationElement? Part(AutomationElement dialog, string id) =>
         dialog.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
 
-    private IEnumerable<AutomationElement> Rows() => All(ById("Grid"), ControlType.DataItem);
+    /// <summary>The list's own rows: the tags inside a row are data items too.</summary>
+    private IEnumerable<AutomationElement> Rows() => All(ById("Grid"), ControlType.DataItem, TreeScope.Children);
 
     private IEnumerable<AutomationElement> RowButtonElements() => Rows().SelectMany(r => All(r, ControlType.Button)).Where(b => !b.Current.IsOffscreen);
 
@@ -371,15 +428,15 @@ internal sealed class AppWindow : IDisposable
         .Where(w => w.Handle != main && w.Title.Length > 0 == titled)
         .Select(w => AutomationElement.FromHandle(w.Handle));
 
-    private static List<string> Texts(AutomationElement e) => [.. All(e, ControlType.Text).Select(t => t.Current.Name).Where(t => t.Length > 0)];
+    public static List<string> Texts(AutomationElement e) => [.. All(e, ControlType.Text).Select(t => t.Current.Name).Where(t => t.Length > 0)];
 
-    private static IEnumerable<AutomationElement> All(AutomationElement e, ControlType type)
+    private static IEnumerable<AutomationElement> All(AutomationElement e, ControlType type, TreeScope scope = TreeScope.Descendants)
     {
         // the raw view: texts inside list rows are left out of the default one
         var raw = new CacheRequest { TreeFilter = Automation.RawViewCondition };
         using (raw.Activate())
         {
-            return e.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, type)).Cast<AutomationElement>();
+            return e.FindAll(scope, new PropertyCondition(AutomationElement.ControlTypeProperty, type)).Cast<AutomationElement>();
         }
     }
 }

@@ -19,7 +19,8 @@ public sealed class Settings
     /// <summary>The font of v0.4.1 and earlier.</summary>
     public const string OriginalFont = "Segoe UI";
 
-    private readonly JsonObject json;
+    /// <summary>Never changed, only replaced: a check reads it on other threads while the user picks a tag's colour.</summary>
+    private volatile JsonObject json;
 
     private Settings(string path, JsonObject json)
     {
@@ -116,18 +117,81 @@ public sealed class Settings
     /// <summary>Folder of EmuDeck.exe, when the user moved it (replaces -EmuDeckExe, L-07).</summary>
     public string? EmuDeckExe => json.IsTruthy("emuDeckExe") ? json.GetString("emuDeckExe") : null;
 
+    /// <summary>The colour picked for a tag, one of <see cref="AppTags.Colors"/>. Missing or broken means the tag's default.</summary>
+    public string TagColor(AppTag tag)
+    {
+        ArgumentNullException.ThrowIfNull(tag);
+        try
+        {
+            string named = json.GetField(ColorKey(tag)) is JsonObject colors ? colors.GetString(tag.Text) : "";
+            return AppTags.Colors.FirstOrDefault(c => c.Equals(named, StringComparison.OrdinalIgnoreCase)) ?? AppTags.DefaultColor(tag);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            // as with Font: a key that is there twice, or text that isn't valid Unicode
+            return AppTags.DefaultColor(tag);
+        }
+    }
+
+    /// <summary>Saves a tag's colour. The default one is not written, and the key goes with the last colour.</summary>
+    public void SetTagColor(AppTag tag, string color)
+    {
+        ArgumentNullException.ThrowIfNull(tag);
+        string key = ColorKey(tag);
+        var next = (JsonObject)json.DeepClone();
+        JsonObject colors = CopyOf(next.GetField(key));
+        if (color == AppTags.DefaultColor(tag))
+        {
+            colors.RemoveField(tag.Text);
+        }
+        else
+        {
+            colors.SetField(tag.Text, color);
+        }
+
+        if (colors.Count > 0)
+        {
+            next.SetField(key, colors);
+        }
+        else
+        {
+            next.RemoveField(key);
+        }
+
+        json = next;
+        JsonFiles.WriteFileAtomic(FilePath, next);
+
+        // colours with a tag in them twice can't be read, so every tag had its default already: start over
+        static JsonObject CopyOf(JsonNode? saved)
+        {
+            try
+            {
+                return saved is JsonObject o ? new JsonObject(o.Select(kv => KeyValuePair.Create(kv.Key, kv.Value?.DeepClone()))) : [];
+            }
+            catch (ArgumentException)
+            {
+                return [];
+            }
+        }
+    }
+
+    /// <summary>Apart, so an own tag called "GitHub" can have another colour than the source.</summary>
+    private static string ColorKey(AppTag tag) => tag.IsSource ? "sourceColors" : "tagColors";
+
     public JsonNode? this[string key] => json.GetField(key);
 
     /// <summary>Sets values and writes the file (Save-Settings).</summary>
     public void Save(IReadOnlyDictionary<string, JsonNode?> values)
     {
         ArgumentNullException.ThrowIfNull(values);
+        var next = (JsonObject)json.DeepClone();
         foreach (KeyValuePair<string, JsonNode?> kv in values)
         {
-            json.SetField(kv.Key, kv.Value?.DeepClone());
+            next.SetField(kv.Key, kv.Value?.DeepClone());
         }
 
-        JsonFiles.WriteFileAtomic(FilePath, json);
+        json = next;
+        JsonFiles.WriteFileAtomic(FilePath, next);
     }
 
     public void Save(string key, JsonNode? value) => Save(new Dictionary<string, JsonNode?> { [key] = value });

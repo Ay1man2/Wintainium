@@ -31,6 +31,12 @@ public sealed class AppRow : INotifyPropertyChanged
 
     public string App => Entry.Name;
 
+    /// <summary>The source's tag first, then the user's own.</summary>
+    public IReadOnlyList<AppTag> Tags => field ??= [AppTags.SourceOf(Entry), .. Entry.Tags.Select(AppTag.Own)];
+
+    /// <summary>All tags in one line: sorts the column, and shows the ones that don't fit.</summary>
+    public string TagsText => string.Join(", ", Tags);
+
     public required string Status { get => status; init => status = value; }
 
     /// <summary>The row shows its saved answer (or none yet) and its source is being asked.</summary>

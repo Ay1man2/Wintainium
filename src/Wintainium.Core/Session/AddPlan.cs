@@ -49,6 +49,9 @@ public sealed class AddPlan
     /// <summary>The name as typed; empty means the project's own name.</summary>
     public string Name { get; set; } = "";
 
+    /// <summary>The user's own tags for the new entry.</summary>
+    public IReadOnlyList<string> Tags { get; set; } = [];
+
     public string AppName => Name.Trim() is { Length: > 0 } n ? n : Source.ShortName;
 
     /// <summary>itch.io downloads go through its website, so only an installed copy can be tracked (A-03).</summary>

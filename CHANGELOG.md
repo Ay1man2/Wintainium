@@ -6,8 +6,12 @@
 - **Scan** finds more of the apps you have. It also reads Windows' own list of installed apps, so it finds apps wherever their setup put them.
   - It recognizes 13 more apps: 7-Zip, Audacity, Git, HandBrake, Joplin, KeePassXC, LocalSend, Notepad++, OBS Studio, PowerToys, Prism Launcher, ShareX and WinMerge.
   - When an installed app recorded its own GitHub, GitLab, Codeberg or itch.io page, or you downloaded it from one, Scan shows that link. Nothing is selected: open the page, and select the app if it's the right one. Before it's added, Wintainium looks up the page's latest release, and only accepts the page when it finds one. It never searches for a page.
+  - The window says what adding an app does: it only puts the app in your list, and updates that Wintainium downloads then come from the page shown with it.
   - The rest have their own list, **Can't track updates**, with the version you have, so you can skip them without scrolling. **Add link...** takes a page you know. Entries from Microsoft and Steam, drivers and runtimes are only counted.
 - Apps that only have an ordinary website can be added too. Their status is **can't track**: the list shows the version you have, and **Open page** opens the website. They never show **UPDATE** or "up to date".
+- **Tags.** The list has a **Source and tags** column. The first tag says where an app's updates come from, such as GitHub, GitLab or itch.io; Wintainium sets it, and it can't be edited. After it come your own tags, such as "Emulators" or "Tools", as many per app as you like. Set them under **Tags** in right-click > **Edit...**, or behind **Edit** in **Add app**: click a tag you already use, or type a new one. The source tag is there too, with a lock.
+- Filter by tag: the **Tags** button next to "Only show updates" lists the tags in use, and a click on one shows only the apps that have it. A tag in a row does the same. Pick several to narrow the list down. The picked ones show next to the button, where a click lets go of them. It works together with the search and "Only show updates".
+- Tags can have another color, the source ones too: right-click a tag, or pick it under **Tags**, and choose **Change color**.
 
 ### Changed
 - The **Installed** and **Latest** columns now look the same for every app: `v2.56.1`, without extras such as commit codes. When there is no version number, they show the build's date instead, dimmed: `Build 2026-12-26`. Hover over it to see the original name. Only the list looks different; how updates are found hasn't changed.
