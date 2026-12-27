@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.6.5 - 2026-12-27
 
 ### Added
 - Add new tags in **Tags** > **Manage tags**: click **Add tag** and type a name. Before, that was only possible in **Edit** and **Add app**.
