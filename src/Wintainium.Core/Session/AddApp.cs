@@ -177,7 +177,7 @@ public sealed partial class AddApp
         return new AddRelease(prerelease, null, $"Could not read the releases: {why}");
     }
 
-    private static string Explain(Exception ex, AppEntry app, bool known)
+    internal static string Explain(Exception ex, AppEntry app, bool known)
     {
         if (ex is LookupException { Status: System.Net.HttpStatusCode.NotFound })
         {
@@ -282,7 +282,7 @@ public sealed partial class AddApp
         return def;
     }
 
-    private static AppEntry NewEntry(AddSource src, string name, bool prerelease)
+    internal static AppEntry NewEntry(AddSource src, string name, bool prerelease)
     {
         var def = new AppEntry { Name = name };
         def.Source = src.Source;

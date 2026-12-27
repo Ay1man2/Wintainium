@@ -14,7 +14,8 @@ public static class Statuses
     public const string SiteBusy = "site busy";
     public const string LookupFailed = "lookup failed";
     public const string ExeNotFound = "exe not found";
-    public const string CheckManually = "check manually";
+    /// <summary>A "manual" app: nothing tells its latest version, so it is never an update and never "up to date" (X-39).</summary>
+    public const string CantTrack = "can't track";
 
     /// <summary>There is an update, but the user skipped that version (X-28).</summary>
     public const string Skipped = "skipped";

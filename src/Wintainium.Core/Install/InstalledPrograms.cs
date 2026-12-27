@@ -5,7 +5,22 @@ namespace Wintainium.Core.Install;
 /// <param name="Program">The program it opens or takes its icon from; "" when it doesn't say.</param>
 /// <param name="Folder">The folder it says it is installed in; "" when it doesn't say.</param>
 /// <param name="Stamp">Changes when a setup writes the entry again.</param>
-public sealed record InstalledProgram(string Key, string Name, string Program, string Folder, string Stamp);
+public sealed record InstalledProgram(string Key, string Name, string Program, string Folder, string Stamp)
+{
+    /// <summary>The version it says it is; "" when it doesn't say.</summary>
+    public string Version { get; init; } = "";
+
+    public string Publisher { get; init; } = "";
+
+    /// <summary>The web addresses it recorded about itself (about, updates, help), one per line.</summary>
+    public string Links { get; init; } = "";
+
+    /// <summary>Hidden from Settings > Apps, or a part or an update of another entry.</summary>
+    public bool IsPart { get; init; }
+
+    /// <summary>An entry of Settings > Apps, not a shortcut.</summary>
+    public bool IsApp { get; init; }
+}
 
 /// <summary>Reads what is installed on this PC. Nothing is changed.</summary>
 public interface IInstalledPrograms

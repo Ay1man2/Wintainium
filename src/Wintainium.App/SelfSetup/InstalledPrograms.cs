@@ -52,7 +52,14 @@ internal sealed class InstalledPrograms : IInstalledPrograms
                 if (Text("DisplayName").Length > 0)
                 {
                     found.Add(new InstalledProgram(
-                        $@"{hive}\{view}\{name}", Text("DisplayName"), Text("DisplayIcon"), Text("InstallLocation"), Text("DisplayVersion") + "|" + Text("InstallDate")));
+                        $@"{hive}\{view}\{name}", Text("DisplayName"), Text("DisplayIcon"), Text("InstallLocation"), Text("DisplayVersion") + "|" + Text("InstallDate"))
+                    {
+                        IsApp = true,
+                        Version = Text("DisplayVersion"),
+                        Publisher = Text("Publisher"),
+                        Links = string.Join('\n', new[] { Text("URLInfoAbout"), Text("URLUpdateInfo"), Text("HelpLink") }.Where(l => l.Length > 0)),
+                        IsPart = app?.GetValue("SystemComponent") is 1 || Text("ParentKeyName").Length > 0 || Text("ReleaseType").Length > 0,
+                    });
                 }
             });
         }

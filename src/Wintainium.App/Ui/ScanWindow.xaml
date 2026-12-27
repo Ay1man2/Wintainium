@@ -4,6 +4,33 @@
         Title="Find apps you already have" Width="820" Height="660" MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterOwner" Background="#1E1E2E" Foreground="#CDD6F4"
         FontFamily="{DynamicResource UiFont}" FontSize="13" ShowInTaskbar="False">
+  <Window.Resources>
+    <!-- a heading that folds the rows below it -->
+    <Style TargetType="ToggleButton" x:Key="Fold">
+      <Setter Property="Foreground" Value="#CDD6F4"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource BoxFocus}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="b" Background="#313244" CornerRadius="6" Padding="12,9">
+              <DockPanel>
+                <Path x:Name="arrow" DockPanel.Dock="Left" Data="M 0,0 L 5,5 L 0,10" Stroke="#BAC2DE" StrokeThickness="2" Margin="2,0,12,0"
+                      VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
   <Grid Margin="22,18,22,22">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
@@ -15,11 +42,23 @@
     </Grid.RowDefinitions>
     <TextBlock Grid.Row="0" Text="Find apps you already have" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
     <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="#BAC2DE" LineHeight="19"
-               Text="Wintainium looks for emulators and tools it recognizes, and for programs whose files came from GitHub, GitLab, Codeberg or itch.io. It only reads your files; nothing is changed. Deselect anything you don't want, rename entries if you like, then click Add selected."/>
+               Text="Wintainium looks for apps it recognizes, programs that came from GitHub, GitLab, Codeberg or itch.io, and apps Windows lists as installed. It only reads; nothing is changed. Select what you want in your list, then click Add selected."/>
     <TextBlock x:Name="SStatus" Grid.Row="2" Foreground="#F9E2AF" Margin="0,12,0,8" TextWrapping="Wrap"/>
     <Border Grid.Row="3" Background="#181825" CornerRadius="8">
-      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel x:Name="SList" Margin="8"/>
+      <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="8">
+          <StackPanel x:Name="SList"/>
+          <StackPanel x:Name="SLinked" Visibility="Collapsed">
+            <TextBlock Text="Is this the right page?" FontWeight="SemiBold" FontSize="14" Margin="4,8,0,2"/>
+            <TextBlock TextWrapping="Wrap" Foreground="#A6ADC8" FontSize="12" Margin="4,0,4,8"
+                       Text="These links come from the apps themselves or from your downloads; Wintainium never searches for one. A link doesn't prove an app is safe, so look at the page before you use it."/>
+          </StackPanel>
+          <ToggleButton x:Name="SOther" Style="{StaticResource Fold}" Margin="0,8,0,6" Visibility="Collapsed" Checked="SOther_Changed" Unchecked="SOther_Changed"/>
+          <StackPanel x:Name="SOthers" Visibility="Collapsed">
+            <TextBlock TextWrapping="Wrap" Foreground="#A6ADC8" FontSize="12" Margin="4,0,4,8"
+                       Text="Wintainium doesn't know where to check these for updates. If you know an app's GitHub, GitLab, Codeberg or itch.io page, add its link."/>
+          </StackPanel>
+        </StackPanel>
       </ScrollViewer>
     </Border>
     <TextBlock x:Name="SExtra" Grid.Row="4" Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,10,0,0"/>

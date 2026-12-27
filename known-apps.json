@@ -153,5 +153,96 @@
     "source": "github", "repo": "JosefNemec/Playnite",
     "update": ["inapp", "page"], "hint": "Menu > Check for updates",
     "get": { "about": "One library for all your PC games", "how": "installer", "site": "https://playnite.link/" }
+  },
+  {
+    "name": "Notepad++",
+    "exe": ["%ProgramFiles%\\Notepad++\\notepad++.exe"],
+    "installed": ["Notepad++"],
+    "source": "github", "repo": "notepad-plus-plus/notepad-plus-plus",
+    "update": ["installer", "page"], "asset": "^npp\\.[\\d.]+\\.Installer\\.x64\\.exe$"
+  },
+  {
+    "name": "7-Zip",
+    "exe": ["%ProgramFiles%\\7-Zip\\7zFM.exe"],
+    "installed": ["7-Zip"],
+    "source": "github", "repo": "ip7z/7zip",
+    "update": ["installer", "page"], "asset": "^7z\\d+-x64\\.exe$"
+  },
+  {
+    "name": "OBS Studio",
+    "exe": ["%ProgramFiles%\\obs-studio\\bin\\64bit\\obs64.exe"],
+    "installed": ["OBS Studio"],
+    "source": "github", "repo": "obsproject/obs-studio",
+    "update": ["installer", "page"], "asset": "^OBS-Studio-[\\d.]+-Windows-x64-Installer\\.exe$"
+  },
+  {
+    "name": "ShareX",
+    "exe": ["%ProgramFiles%\\ShareX\\ShareX.exe"],
+    "installed": ["ShareX"],
+    "source": "github", "repo": "ShareX/ShareX",
+    "update": ["installer", "page"], "asset": "^ShareX-[\\d.]+-setup-x64\\.exe$"
+  },
+  {
+    "name": "Audacity",
+    "exe": ["%ProgramFiles%\\Audacity\\Audacity.exe"],
+    "installed": ["Audacity"],
+    "source": "github", "repo": "audacity/audacity",
+    "update": ["installer", "page"], "asset": "^audacity-win-[\\d.]+-64bit\\.exe$"
+  },
+  {
+    "name": "HandBrake",
+    "exe": ["%ProgramFiles%\\HandBrake\\HandBrake.exe"],
+    "installed": ["HandBrake"],
+    "source": "github", "repo": "HandBrake/HandBrake",
+    "update": ["installer", "page"], "asset": "^HandBrake-[\\d.]+-x86_64-Win_GUI\\.exe$"
+  },
+  {
+    "name": "PowerToys",
+    "exe": ["%LOCALAPPDATA%\\PowerToys\\PowerToys.exe", "%ProgramFiles%\\PowerToys\\PowerToys.exe"],
+    "installed": ["PowerToys", "PowerToys (Preview)"],
+    "source": "github", "repo": "microsoft/PowerToys",
+    "update": ["inapp", "page"], "hint": "Settings > General > Check for updates"
+  },
+  {
+    "name": "KeePassXC",
+    "exe": ["%ProgramFiles%\\KeePassXC\\KeePassXC.exe"],
+    "installed": ["KeePassXC"],
+    "source": "github", "repo": "keepassxreboot/keepassxc",
+    "update": ["installer", "page"], "asset": "^KeePassXC-[\\d.]+-x64\\.msi$"
+  },
+  {
+    "name": "WinMerge",
+    "exe": ["%ProgramFiles%\\WinMerge\\WinMergeU.exe"],
+    "installed": ["WinMerge"],
+    "source": "github", "repo": "WinMerge/winmerge",
+    "update": ["installer", "page"], "asset": "^WinMerge-[\\d.]+-x64-Setup\\.exe$"
+  },
+  {
+    "name": "Git",
+    "exe": ["%ProgramFiles%\\Git\\git-bash.exe"],
+    "installed": ["Git"],
+    "source": "github", "repo": "git-for-windows/git",
+    "update": ["installer", "page"], "asset": "^Git-[\\d.]+-64-bit\\.exe$"
+  },
+  {
+    "name": "Joplin",
+    "exe": ["%LOCALAPPDATA%\\Programs\\Joplin\\Joplin.exe", "%ProgramFiles%\\Joplin\\Joplin.exe"],
+    "installed": ["Joplin"],
+    "source": "github", "repo": "laurent22/joplin",
+    "update": ["installer", "page"], "asset": "^Joplin-Setup-[\\d.]+\\.exe$"
+  },
+  {
+    "name": "LocalSend",
+    "exe": ["%LOCALAPPDATA%\\Programs\\LocalSend\\localsend_app.exe", "%ProgramFiles%\\LocalSend\\localsend_app.exe"],
+    "installed": ["LocalSend"],
+    "source": "github", "repo": "localsend/localsend",
+    "update": ["installer", "page"], "asset": "^LocalSend-[\\d.]+-windows-x86-64\\.exe$"
+  },
+  {
+    "name": "Prism Launcher",
+    "exe": ["%LOCALAPPDATA%\\Programs\\PrismLauncher\\prismlauncher.exe"],
+    "installed": ["Prism Launcher"],
+    "source": "github", "repo": "PrismLauncher/PrismLauncher",
+    "update": ["installer", "page"], "asset": "^PrismLauncher-Windows-MSVC-Setup-[\\d.]+\\.exe$"
   }
 ]

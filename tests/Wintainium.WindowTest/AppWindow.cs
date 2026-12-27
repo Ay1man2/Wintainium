@@ -137,6 +137,14 @@ internal sealed class AppWindow : IDisposable
     public static bool IsShown(AutomationElement dialog, string button) =>
         All(dialog, ControlType.Button).Any(b => b.Current.Name == button && !b.Current.IsOffscreen);
 
+    /// <summary>The Scan window's folded heading, shown when the scan is done and found such apps.</summary>
+    public static bool HasOtherApps(AutomationElement scan) => OtherApps(scan) is AutomationElement e && !e.Current.BoundingRectangle.IsEmpty;
+
+    public static void OpenOtherApps(AutomationElement scan) => ((TogglePattern)OtherApps(scan)!.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+
+    private static AutomationElement? OtherApps(AutomationElement scan) =>
+        All(scan, ControlType.Button).FirstOrDefault(b => b.Current.Name.StartsWith("Other apps on this PC", StringComparison.Ordinal));
+
     public void WaitForText(AutomationElement dialog, string text) =>
         WaitFor($"\"{text}\"", () => Texts(dialog).Any(t => t.Contains(text, StringComparison.Ordinal)));
 

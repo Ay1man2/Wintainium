@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using Wintainium.Core.Install;
 using Wintainium.Core.Scan;
 using Wintainium.Core.Session;
 
@@ -19,6 +20,8 @@ public partial class ScanWindow : Window
     private static readonly Brush FieldEdge = (Brush)new BrushConverter().ConvertFromString("#45475A")!;
 
     private readonly AppSession session;
+    private readonly IShell shell;
+    private readonly List<ScanPick> others = [];
     private readonly List<string> extraRoots;
     private readonly List<(ScanPick Pick, CheckBox Check, TextBox Name, TextBlock Path, Border Border)> rows = [];
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(300) };
@@ -27,12 +30,13 @@ public partial class ScanWindow : Window
     private int hidden;
     private bool settingCheck;
 
-    private ScanWindow(Window owner, AppSession session, List<string> extraRoots)
+    private ScanWindow(Window owner, AppSession session, IShell shell, List<string> extraRoots)
     {
         InitializeComponent();
         Owner = owner;
         Icon = owner.Icon;
         this.session = session;
+        this.shell = shell;
         this.extraRoots = extraRoots;
         timer.Tick += (_, _) => ShowScanning();
         ContentRendered += async (_, _) => await StartScanAsync();
@@ -49,9 +53,9 @@ public partial class ScanWindow : Window
 
     /// <summary>Opens the scan window and returns how many apps were added.</summary>
     /// <param name="extraRoots">Folders added with Scan another folder...; kept for the next scan.</param>
-    public static int Run(Window owner, AppSession session, List<string> extraRoots)
+    public static int Run(Window owner, AppSession session, IShell shell, List<string> extraRoots)
     {
-        var w = new ScanWindow(owner, session, extraRoots);
+        var w = new ScanWindow(owner, session, shell, extraRoots);
         w.ShowDialog();
         return w.Added;
     }
@@ -65,6 +69,20 @@ public partial class ScanWindow : Window
 
         SList.Children.Clear();
         rows.Clear();
+        others.Clear();
+        while (SLinked.Children.Count > 2)
+        {
+            SLinked.Children.RemoveAt(2);
+        }
+
+        while (SOthers.Children.Count > 1)
+        {
+            SOthers.Children.RemoveAt(1);
+        }
+
+        SLinked.Visibility = Visibility.Collapsed;
+        SOther.Visibility = Visibility.Collapsed;
+        SOther.IsChecked = false;
         SFolder.IsEnabled = false;
         SHidden.IsEnabled = false;
         SAdd.IsEnabled = false;
@@ -80,7 +98,7 @@ public partial class ScanWindow : Window
         string? why = null;
         try
         {
-            res = await session.ScanAsync(extraRoots, AppContext.BaseDirectory, cancel.Token);
+            res = await session.ScanAsync(extraRoots, AppContext.BaseDirectory, new SelfSetup.InstalledPrograms(), cancel.Token);
         }
         catch (OperationCanceledException)
         {
@@ -114,11 +132,26 @@ public partial class ScanWindow : Window
 
         foreach (ScanCandidate c in res.Candidates)
         {
-            AddRow(new ScanPick(c));
+            var pick = new ScanPick(c);
+            switch (c.Kind)
+            {
+                case CandidateKind.Linked:
+                    AddAppRow(pick, SLinked);
+                    break;
+                case CandidateKind.Website or CandidateKind.Unknown:
+                    others.Add(pick);
+                    break;
+                default:
+                    AddRow(pick);
+                    break;
+            }
         }
 
+        SOther.Content = ScanPicker.OthersLabel(others.Count);
+        SOther.Visibility = others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
         hidden = res.Hidden;
-        SExtra.Text = ScanPicker.Footer(res.ModCount, extraRoots);
+        SExtra.Text = ScanPicker.Footer(res.ModCount, extraRoots, res.LeftOut);
         UpdateSummary();
     }
 
@@ -236,21 +269,261 @@ public partial class ScanWindow : Window
         rows.Add(row);
     }
 
-    /// <summary>Asks where a downloaded app was installed; true once a program is picked (Invoke-ScanLocate).</summary>
-    private bool Locate((ScanPick Pick, CheckBox Check, TextBox Name, TextBlock Path, Border Border) r)
+    /// <summary>The other apps can be a hundred rows, so they are made when they are first shown.</summary>
+    private void SOther_Changed(object sender, RoutedEventArgs e)
+    {
+        bool open = SOther.IsChecked == true;
+        if (open && SOthers.Children.Count == 1)
+        {
+            foreach (ScanPick p in others)
+            {
+                AddAppRow(p, SOthers);
+            }
+        }
+
+        SOthers.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// X-39: an installed app without a source Wintainium knows. Its own link is shown to look at and to
+    /// accept, or one can be pasted. Nothing is ticked and nothing is asked on the network before that.
+    /// </summary>
+    private void AddAppRow(ScanPick pick, StackPanel list)
+    {
+        ScanCandidate c = pick.Candidate;
+        var border = new Border { Background = Card, CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 0, 6) };
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var check = new CheckBox { Style = (Style)FindResource("BoxTickOnly"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 12, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(check, c.Name);
+        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(stack, 1);
+        // three buttons go below the text, so a long link keeps its line
+        bool below = c.Kind == CandidateKind.Linked;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = below ? new Thickness(-8, 8, 0, 0) : new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+        Grid.SetColumn(buttons, 2);
+
+        TextBlock Line(string text, Brush color)
+        {
+            var t = new TextBlock { Text = text, Foreground = color, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0), Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed };
+            stack.Children.Add(t);
+            return t;
+        }
+
+        static void Say(TextBlock line, string text, Brush color)
+        {
+            line.Text = text;
+            line.Foreground = color;
+            line.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        Button Add(string text, string style, string tip, RoutedEventHandler click)
+        {
+            var b = new Button { Style = (Style)FindResource(style), Content = text, ToolTip = tip, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+            b.Click += click;
+            buttons.Children.Add(b);
+            return b;
+        }
+
+        var title = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        title.Inlines.Add(new System.Windows.Documents.Run(c.Name) { FontWeight = FontWeights.SemiBold });
+        title.Inlines.Add(new System.Windows.Documents.Run("   " + (c.Version.Length > 0 ? c.Version : "version unknown")) { Foreground = Palette.Muted });
+        title.ToolTip = string.Join("\n", new[] { c.Publisher, c.Exe }.Where(t => t.Length > 0)) is { Length: > 0 } tip ? tip : null;
+        stack.Children.Add(title);
+        TextBlock from = Line(c.Link.Length > 0 ? $"{c.From}: {c.Link}" : "No update source", Palette.Muted);
+        TextBlock result = Line(c.Kind == CandidateKind.Website ? "Can't track updates" : "", Palette.Muted);
+
+        // the box to paste a link into, shown by Add link...
+        var linkBox = new TextBox { Style = (Style)FindResource("BoxInput"), VerticalContentAlignment = VerticalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(linkBox, "Link for " + c.Name);
+        var useTyped = new Button { Style = (Style)FindResource("Primary"), Content = "Use this link", Margin = new Thickness(8, 0, 0, 0) };
+        DockPanel.SetDock(useTyped, Dock.Right);
+        var typed = new DockPanel { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+        typed.Children.Add(useTyped);
+        typed.Children.Add(linkBox);
+        stack.Children.Add(typed);
+
+        string page = c.Link;
+        Button? use = null;
+        Button? addLink = null;
+        Button? hide = null;
+        Button? open = null;
+        var row = (pick, check, linkBox, from, border);
+
+        void Tick(bool on)
+        {
+            settingCheck = true;
+            check.IsChecked = on;
+            settingCheck = false;
+            pick.Checked = on;
+            UpdateCount();
+        }
+
+        // the program is asked for when Windows didn't say which it is
+        bool HasProgram()
+        {
+            if (!pick.NeedsLocate)
+            {
+                return true;
+            }
+
+            if (PickProgram(pick.Name) is not string exe)
+            {
+                return false;
+            }
+
+            pick.Locate(exe);
+            return true;
+        }
+
+        async Task UseAsync(string link)
+        {
+            grid.IsEnabled = false;
+            Say(result, "Checking that page for releases...", Amber);
+            LinkCheck got;
+            try
+            {
+                got = await session.CheckLinkAsync(link, CancellationToken.None);
+            }
+            finally
+            {
+                grid.IsEnabled = true;
+            }
+
+            if (!grid.IsLoaded)
+            {
+                return;
+            }
+
+            if (got.Problem.Length > 0)
+            {
+                Say(result, got.Problem, Palette.Red);
+                Tick(false);
+                addLink!.Visibility = Visibility.Visible; // another page may be the right one
+                if (typed.IsVisible)
+                {
+                    linkBox.Focus();
+                }
+
+                return;
+            }
+
+            page = link.Trim();
+            pick.Use(got);
+            Say(from, $"{(page == c.Link ? c.From : "Your link")}: {page}", Palette.Muted);
+            Say(result, ScanPicker.LinkResult(got), pick.CantTrack ? Amber : Palette.Green);
+            typed.Visibility = Visibility.Collapsed;
+            foreach (Button? b in new[] { use, addLink, hide })
+            {
+                if (b is not null)
+                {
+                    b.Visibility = Visibility.Collapsed;
+                }
+            }
+
+            if (open is not null)
+            {
+                open.Visibility = Visibility.Visible;
+            }
+
+            Tick(HasProgram());
+            check.Focus();
+        }
+
+        void ShowLinkBox()
+        {
+            typed.Visibility = Visibility.Visible;
+            linkBox.Focus();
+        }
+
+        open = Add("Open page", "Btn", "Look at the page in your browser", (_, _) => WebPage.Open(page, shell, session.Log));
+        open.Visibility = page.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (c.Kind == CandidateKind.Linked)
+        {
+            use = Add("Use this link", "Primary", "Check this page for updates of " + c.Name, async (_, _) => await UseAsync(c.Link));
+            hide = Add("Don't show again", "Btn", "Leave this out of future scans (Show hidden brings it back)", (_, _) => Hide(row));
+        }
+
+        addLink = Add("Add link...", "Btn", "Paste the app's GitHub, GitLab, Codeberg or itch.io page", (_, _) => ShowLinkBox());
+        addLink.Visibility = c.Kind == CandidateKind.Linked ? Visibility.Collapsed : Visibility.Visible;
+
+        useTyped.Click += async (_, _) => await UseAsync(linkBox.Text);
+        linkBox.KeyDown += async (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                e.Handled = true;
+                await UseAsync(linkBox.Text);
+            }
+        };
+        check.Checked += async (_, _) =>
+        {
+            if (settingCheck)
+            {
+                return;
+            }
+
+            // ticking is the same as Use this link; without a link it asks for one
+            if (pick.NeedsLink)
+            {
+                Tick(false);
+                if (c.Kind == CandidateKind.Linked)
+                {
+                    await UseAsync(c.Link);
+                }
+                else
+                {
+                    ShowLinkBox();
+                }
+
+                return;
+            }
+
+            Tick(HasProgram());
+            if (pick.Checked && pick.Link is null)
+            {
+                Say(result, ScanPicker.CantTrackNote, Amber);
+            }
+        };
+        check.Unchecked += (_, _) =>
+        {
+            if (!settingCheck)
+            {
+                pick.Checked = false;
+                UpdateCount();
+            }
+        };
+
+        grid.Children.Add(check);
+        grid.Children.Add(stack);
+        (below ? (Panel)stack : grid).Children.Add(buttons);
+        border.Child = grid;
+        list.Children.Add(border);
+        rows.Add(row);
+    }
+
+    private string? PickProgram(string app)
     {
         var d = new OpenFileDialog
         {
-            Title = $"Where is {r.Name.Text} installed? Pick its program (.exe)",
+            Title = $"Where is {app} installed? Pick its program (.exe)",
             Filter = "Programs (*.exe)|*.exe|All files (*.*)|*.*",
         };
-        if (d.ShowDialog(this) != true)
+        return d.ShowDialog(this) == true ? d.FileName : null;
+    }
+
+    /// <summary>Asks where a downloaded app was installed; true once a program is picked (Invoke-ScanLocate).</summary>
+    private bool Locate((ScanPick Pick, CheckBox Check, TextBox Name, TextBlock Path, Border Border) r)
+    {
+        if (PickProgram(r.Name.Text) is not string exe)
         {
             return false;
         }
 
-        r.Pick.Locate(d.FileName);
-        r.Path.Text = d.FileName;
+        r.Pick.Locate(exe);
+        r.Path.Text = exe;
         r.Path.Foreground = Palette.Dim;
         r.Border.BorderThickness = new Thickness(0);
         r.Check.ToolTip = null;
@@ -264,7 +537,7 @@ public partial class ScanWindow : Window
     private void Hide((ScanPick Pick, CheckBox Check, TextBox Name, TextBlock Path, Border Border) r)
     {
         ScanPicker.Hide(r.Pick, session.Settings);
-        SList.Children.Remove(r.Border);
+        ((Panel)r.Border.Parent).Children.Remove(r.Border);
         rows.Remove(r);
         hidden++;
         UpdateSummary();
@@ -273,6 +546,7 @@ public partial class ScanWindow : Window
     private void UpdateSummary()
     {
         (string text, bool good) = ScanPicker.Summary([.. rows.Select(r => r.Pick)]);
+        SLinked.Visibility = rows.Exists(r => r.Pick.Candidate.Kind == CandidateKind.Linked) ? Visibility.Visible : Visibility.Collapsed;
         SStatus.Text = text;
         SStatus.Foreground = good ? Palette.Green : Amber;
         SHidden.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
