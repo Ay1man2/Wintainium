@@ -82,6 +82,25 @@ public static class AppTags
     public static IReadOnlyList<string> InUse(IEnumerable<AppEntry> apps) =>
         [.. Clean(apps.SelectMany(a => a.Tags)).Order(StringComparer.OrdinalIgnoreCase)];
 
+    /// <summary>Typed text with every name in it (commas between several) cut to <see cref="MaxLength"/>.</summary>
+    public static string Limit(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return string.Join(',', text.Split(',').Select(Cut));
+
+        static string Cut(string part)
+        {
+            int start = part.Length - part.TrimStart().Length;
+            if (part.TrimEnd().Length - start <= MaxLength)
+            {
+                return part;
+            }
+
+            int end = start + MaxLength;
+            return part[..(char.IsHighSurrogate(part[end - 1]) ? end - 1 : end)]; // never half an emoji
+        }
+    }
+
     /// <summary>The names in typed text (commas between several), each in its known spelling when there is one.</summary>
     public static IReadOnlyList<string> Typed(string text, IReadOnlyList<string> known)
     {

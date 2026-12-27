@@ -514,7 +514,13 @@ public partial class MainWindow : Window
                 scanExtra.Add(f);
             }
 
-            return ScanWindow.Run(owner, session!, shell, scanExtra);
+            int added = ScanWindow.Run(owner, session!, shell, scanExtra);
+            if (added > 0)
+            {
+                filter.Tags.Clear();
+            }
+
+            return added;
         },
         (desktop, start) => SelfSetup.WindowsIntegration.CreateShortcuts(desktop, start, log));
 

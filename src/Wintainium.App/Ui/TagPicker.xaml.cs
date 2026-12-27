@@ -14,7 +14,6 @@ public partial class TagPicker : UserControl
     public TagPicker()
     {
         InitializeComponent();
-        NewBox.MaxLength = AppTags.MaxLength;
     }
 
     /// <summary>The picked tags changed.</summary>
@@ -72,6 +71,16 @@ public partial class TagPicker : UserControl
 
     private void NewBox_TextChanged(object sender, TextChangedEventArgs e)
     {
+        // like MaxLength, but for each name when several are typed or pasted
+        string fits = AppTags.Limit(NewBox.Text);
+        if (fits != NewBox.Text)
+        {
+            int caret = NewBox.CaretIndex;
+            NewBox.Text = fits; // comes back here
+            NewBox.CaretIndex = Math.Min(caret, fits.Length);
+            return;
+        }
+
         Hint.Visibility = NewBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         AddButton.IsEnabled = !string.IsNullOrWhiteSpace(NewBox.Text);
         Changed?.Invoke(this, EventArgs.Empty);

@@ -67,7 +67,7 @@ public sealed class TagColors : INotifyPropertyChanged
         {
             session.Settings.SetTagColor(tag, color);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             session.Log.Write($"Error: the color of {tag.Text} could not be saved: {ex.Message}", LogColor.Red);
         }

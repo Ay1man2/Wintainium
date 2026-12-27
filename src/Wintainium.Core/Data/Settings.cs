@@ -19,7 +19,8 @@ public sealed class Settings
     /// <summary>The font of v0.4.1 and earlier.</summary>
     public const string OriginalFont = "Segoe UI";
 
-    private readonly JsonObject json;
+    /// <summary>Never changed, only replaced: a check reads it on other threads while the user picks a tag's colour.</summary>
+    private volatile JsonObject json;
 
     private Settings(string path, JsonObject json)
     {
@@ -137,7 +138,8 @@ public sealed class Settings
     {
         ArgumentNullException.ThrowIfNull(tag);
         string key = ColorKey(tag);
-        JsonObject colors = json.GetField(key) is JsonObject o ? (JsonObject)o.DeepClone() : [];
+        var next = (JsonObject)json.DeepClone();
+        JsonObject colors = CopyOf(next.GetField(key));
         if (color == AppTags.DefaultColor(tag))
         {
             colors.RemoveField(tag.Text);
@@ -149,14 +151,28 @@ public sealed class Settings
 
         if (colors.Count > 0)
         {
-            json.SetField(key, colors);
+            next.SetField(key, colors);
         }
         else
         {
-            json.RemoveField(key);
+            next.RemoveField(key);
         }
 
-        JsonFiles.WriteFileAtomic(FilePath, json);
+        json = next;
+        JsonFiles.WriteFileAtomic(FilePath, next);
+
+        // colours with a tag in them twice can't be read, so every tag had its default already: start over
+        static JsonObject CopyOf(JsonNode? saved)
+        {
+            try
+            {
+                return saved is JsonObject o ? new JsonObject(o.Select(kv => KeyValuePair.Create(kv.Key, kv.Value?.DeepClone()))) : [];
+            }
+            catch (ArgumentException)
+            {
+                return [];
+            }
+        }
     }
 
     /// <summary>Apart, so an own tag called "GitHub" can have another colour than the source.</summary>
@@ -168,12 +184,14 @@ public sealed class Settings
     public void Save(IReadOnlyDictionary<string, JsonNode?> values)
     {
         ArgumentNullException.ThrowIfNull(values);
+        var next = (JsonObject)json.DeepClone();
         foreach (KeyValuePair<string, JsonNode?> kv in values)
         {
-            json.SetField(kv.Key, kv.Value?.DeepClone());
+            next.SetField(kv.Key, kv.Value?.DeepClone());
         }
 
-        JsonFiles.WriteFileAtomic(FilePath, json);
+        json = next;
+        JsonFiles.WriteFileAtomic(FilePath, next);
     }
 
     public void Save(string key, JsonNode? value) => Save(new Dictionary<string, JsonNode?> { [key] = value });

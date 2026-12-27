@@ -12,6 +12,8 @@ public sealed class TagLine : Panel
     private const double Gap = 5;
 
     private int shown;
+    private double shownWidth;
+    private int hidden;
 
     public TagLine() => ClipToBounds = true;
 
@@ -22,14 +24,18 @@ public sealed class TagLine : Panel
             c.Measure(new Size(double.PositiveInfinity, availableSize.Height));
         }
 
+        // a row that scrolls into view gets the panel of one that left, so the count has to be drawn again
+        // whenever its number or its place differs
         int fit = Fit(availableSize.Width);
-        if (fit != shown)
+        int left = InternalChildren.Count - fit;
+        double tags = WidthOf(fit);
+        if (left != hidden || tags != shownWidth)
         {
-            shown = fit;
             InvalidateVisual();
         }
 
-        double width = WidthOf(fit) + MoreWidth(InternalChildren.Count - fit);
+        (shown, shownWidth, hidden) = (fit, tags, left);
+        double width = tags + MoreWidth(left);
         double height = InternalChildren.Cast<UIElement>().Select(c => c.DesiredSize.Height).DefaultIfEmpty().Max();
         return new Size(Math.Min(width, availableSize.Width), height);
     }
@@ -52,9 +58,9 @@ public sealed class TagLine : Panel
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
-        if (More(InternalChildren.Count - shown) is FormattedText more)
+        if (More(hidden) is FormattedText more)
         {
-            dc.DrawText(more, new Point(WidthOf(shown) + Gap, (ActualHeight - more.Height) / 2));
+            dc.DrawText(more, new Point(shownWidth + Gap, (ActualHeight - more.Height) / 2));
         }
     }
 
@@ -73,10 +79,10 @@ public sealed class TagLine : Panel
     private double WidthOf(int count) =>
         InternalChildren.Cast<UIElement>().Take(count).Sum(c => c.DesiredSize.Width) + (Math.Max(0, count - 1) * Gap);
 
-    private double MoreWidth(int hidden) => More(hidden) is FormattedText t ? t.Width + Gap : 0;
+    private double MoreWidth(int count) => More(count) is FormattedText t ? t.Width + Gap : 0;
 
-    private FormattedText? More(int hidden) => hidden <= 0 ? null : new FormattedText(
-        $"+{hidden}",
+    private FormattedText? More(int count) => count <= 0 ? null : new FormattedText(
+        $"+{count}",
         CultureInfo.InvariantCulture,
         FlowDirection.LeftToRight,
         new Typeface(TextElement.GetFontFamily(this), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),

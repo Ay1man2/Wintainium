@@ -153,6 +153,48 @@ public sealed class TagTests
     }
 
     [Fact]
+    public void A_color_replaces_a_list_with_a_tag_in_it_twice()
+    {
+        using var dir = new TempDir();
+        string file = dir.Write("s.json", """{ "tagColors": { "Emulators": "red", "Emulators": "blue" }, "mine": 1 }""");
+        Settings.Load(file).SetTagColor(AppTag.Own("Emulators"), "green");
+        Settings s = Settings.Load(file);
+        Assert.Equal("green", s.TagColor(AppTag.Own("Emulators")));
+        Assert.Equal("1", s["mine"]!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_check_can_read_the_settings_while_colors_are_saved()
+    {
+        using var dir = new TempDir();
+        string others = string.Concat(Enumerable.Range(0, 2000).Select(i => $"\"k{i}\": 1, ")); // a long look for the keys below
+        Settings s = Settings.Load(dir.Write("s.json", $"{{ {others} \"GoldSelf\": false, \"GraceDays\": 9 }}"));
+        using var stop = new CancellationTokenSource();
+        Task[] checks = [.. Enumerable.Range(0, 2).Select(_ => Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                Assert.Equal((9, false), (s.GraceDays, s.GoldSelf));
+            }
+        }))];
+        for (int i = 0; i < 100; i++)
+        {
+            s.SetTagColor(AppTag.Own("Emulators"), i % 2 == 0 ? "green" : "purple");
+        }
+
+        await stop.CancelAsync();
+        await Task.WhenAll(checks);
+    }
+
+    [Theory]
+    [InlineData("Emulators, Handheld games", "Emulators, Handheld games")]
+    [InlineData("12345678901234567890", "12345678901234567890")]
+    [InlineData("123456789012345678901", "12345678901234567890")]
+    [InlineData("a,  1234567890123456789012 ,b", "a,  12345678901234567890,b")]
+    [InlineData("1234567890123456789\U0001F3AE", "1234567890123456789")]
+    public void Each_typed_name_has_its_own_limit(string typed, string kept) => Assert.Equal(kept, AppTags.Limit(typed));
+
+    [Fact]
     public void An_own_tag_named_like_a_source_is_another_tag()
     {
         AppRow r = Row("A", "gitlab", ["GitHub"]);
