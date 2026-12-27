@@ -92,6 +92,29 @@ public sealed class AppSession : IDisposable
         Timeout = Timeout.InfiniteTimeSpan,
     };
 
+    /// <summary>Every own tag by name: those apps have, and those kept until they are deleted (X-40).</summary>
+    public IReadOnlyList<string> OwnTags =>
+        [.. AppTags.Clean([.. AppTags.InUse(List.Entries), .. Settings.Tags]).Order(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>Writes down the tags apps have, so one stays to pick from after the last app lets go of it.</summary>
+    public void KeepTags()
+    {
+        IReadOnlyList<string> all = OwnTags;
+        if (all.Count == Settings.Tags.Count)
+        {
+            return;
+        }
+
+        try
+        {
+            Settings.Save("tags", AppTags.ToJson(all));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // apps still have their tags; the next check tries again
+        }
+    }
+
     /// <summary>Folder for apps installed with Add app (D-07).</summary>
     public string InstallRoot => Settings.InstallRoot ?? Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\Wintainium\Apps");
 

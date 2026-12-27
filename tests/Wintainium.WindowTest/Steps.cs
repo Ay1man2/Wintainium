@@ -436,7 +436,25 @@ internal static class Steps
         True(data.SavedColors == """{"Night Shift":"green"} {"GitHub":"green"}""", $"the colors were saved as {data.SavedColors}");
         app.Shot("green");
         app.DropTag("GitHub");
+
+        // no app has it any more: it stays to pick from until it is deleted
         data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        tags = app.OpenTags();
+        True(AppWindow.TagFilters(tags).Contains("Filter by " + tag), $"the unused tag is gone: {string.Join(" | ", AppWindow.TagFilters(tags))}");
+        AppWindow.ToggleTag(tags, tag);
+        app.WaitForApps();
+        app.Shot("unused");
+        app.Press(tags, "Delete tag");
+        AutomationElement delete = app.Dialog($"Delete the tag \"{tag}\"?");
+        app.Shot("delete");
+        app.Answer(delete, "Yes");
+        app.WaitUntilReady();
+        True(data.SavedColors.Trim() == """{"GitHub":"green"}""", $"after deleting, the colors are {data.SavedColors}");
+        True(!AppWindow.TagFilters(app.OpenTags()).Contains("Filter by " + tag), "the deleted tag is still there");
+        Native.PressEscape();
+        app.WaitFor("the list of tags to close", () => !app.TagsAreOpen);
         app.Click("BtnRefresh");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);

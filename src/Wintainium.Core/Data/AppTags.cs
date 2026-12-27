@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Wintainium.Core.Data;
 
 /// <summary>A tag as the list shows it: where an app's releases come from, or one of the user's own.</summary>
@@ -85,6 +87,8 @@ public static class AppTags
             .Where(n => n.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)];
     }
+
+    public static JsonArray ToJson(IEnumerable<string> names) => new([.. names.Select(n => (JsonNode)n)]);
 
     /// <summary>The own tags in use, by name. Written differently in two entries, the first spelling counts.</summary>
     public static IReadOnlyList<string> InUse(IEnumerable<AppEntry> apps) =>

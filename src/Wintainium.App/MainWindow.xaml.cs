@@ -186,6 +186,7 @@ public partial class MainWindow : Window
 
         // the row menu, double-click, F5 and Delete are ignored too while busy
         RowMenu.IsEnabled = !on;
+        DeleteTag.IsEnabled = !on;
 
         log.SetStatus(on ? label : "Ready");
         if (on)
@@ -541,7 +542,8 @@ public partial class MainWindow : Window
     private void ShowTags(IEnumerable<AppRow> rows)
     {
         TagColors.Current.Use(session!); // a refresh reads the settings again
-        IReadOnlyList<TagCount> offer = filter.Tags.Offer(rows);
+        session!.KeepTags();
+        IReadOnlyList<TagCount> offer = filter.Tags.Offer(rows, session!.OwnTags);
         if (!offer.SequenceEqual(TagToggles.Select(b => (TagCount)b.Tag)))
         {
             SourceTags.Children.Clear();
@@ -554,10 +556,10 @@ public partial class MainWindow : Window
                     DataContext = c.Tag,
                     Tag = c,
                     Content = $"{c.Tag.Text}  {c.Apps}",
-                    ToolTip = "Right-click to change its color",
+                    ToolTip = c.Tag.IsSource ? "Right-click to change its color" : "Right-click to change its color or delete it",
                 };
                 System.Windows.Automation.AutomationProperties.SetName(b, $"Filter by {c.Tag.Text}");
-                TagColorMenu.Add(b, c.Tag);
+                TagColorMenu.Add(b, c.Tag, c.Tag.IsSource ? null : () => DeleteTagsAsync([c.Tag]));
                 b.Checked += TagToggle_Changed;
                 b.Unchecked += TagToggle_Changed;
                 (c.Tag.IsSource ? SourceTags : OwnTags).Children.Add(b);
@@ -590,6 +592,11 @@ public partial class MainWindow : Window
             ChangeColor.ToolTip = ChangeColorText.Text; // a long name is cut off on the button
             System.Windows.Automation.AutomationProperties.SetName(ChangeColor, ChangeColorText.Text);
         }
+
+        int own = picked.Count(t => !t.IsSource);
+        DeleteTag.Visibility = own > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DeleteTagText.Text = own > 1 ? $"Delete {own} tags" : "Delete tag";
+        System.Windows.Automation.AutomationProperties.SetName(DeleteTag, DeleteTagText.Text);
 
         PickedTags.Children.Clear();
         foreach (AppTag tag in picked)
@@ -660,6 +667,21 @@ public partial class MainWindow : Window
         {
             TagColors.Current.Change(this, filter.Tags.Picked[^1]);
         }
+    }
+
+    /// <summary>Deletes the picked own tags for good, after asking.</summary>
+    private void DeleteTag_Click(object sender, RoutedEventArgs e) => DeleteTagsAsync([.. filter.Tags.Picked]);
+
+    private async void DeleteTagsAsync(IReadOnlyList<AppTag> tags)
+    {
+        TagPopup.IsOpen = false;
+        await RunBusyAsync("Deleting...", async () =>
+        {
+            if (DeleteTags.Run(session!, tags, prompts))
+            {
+                await RefreshGridAsync(force: false);
+            }
+        });
     }
 
     private void ClearTags_Click(object sender, RoutedEventArgs e)

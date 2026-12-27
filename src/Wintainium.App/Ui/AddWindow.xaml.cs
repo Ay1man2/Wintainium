@@ -46,7 +46,7 @@ public partial class AddWindow : BoxWindow
         this.log = log;
         add = session.AddApp(new WindowPrompts(this, log), shell, threats, new StepLog(this), new SelfSetup.InstalledPrograms());
         Steps.ItemsSource = steps;
-        Tags.Offer(AppTags.InUse(session.List.Entries), []);
+        Tags.Offer(session.OwnTags, []);
         DataObject.AddPastingHandler(LinkBox, (_, _) => Dispatcher.BeginInvoke(LookUpIfLink));
         ContentRendered += (_, _) => LinkBox.Focus();
         Activated += (_, _) => ShowOffer(); // a link copied while this window is open is offered too

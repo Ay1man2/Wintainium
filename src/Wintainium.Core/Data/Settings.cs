@@ -175,6 +175,35 @@ public sealed class Settings
         }
     }
 
+    /// <summary>The own tags to offer also when no app has them. Broken text counts as none.</summary>
+    public IReadOnlyList<string> Tags
+    {
+        get
+        {
+            try
+            {
+                return AppTags.Clean(json.GetStringList("tags"));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return [];
+            }
+        }
+    }
+
+    /// <summary>Forgets own tags for good, with their colours.</summary>
+    public void RemoveTags(IReadOnlyList<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var values = new Dictionary<string, JsonNode?> { ["tags"] = AppTags.ToJson(Tags.Except(names, StringComparer.OrdinalIgnoreCase)) };
+        foreach (string name in names)
+        {
+            SetTagColor(AppTag.Own(name), AppTags.DefaultColor(AppTag.Own(name)));
+        }
+
+        Save(values);
+    }
+
     /// <summary>Apart, so an own tag called "GitHub" can have another colour than the source.</summary>
     private static string ColorKey(AppTag tag) => tag.IsSource ? "sourceColors" : "tagColors";
 

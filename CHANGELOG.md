@@ -12,6 +12,7 @@
 - **Tags.** The list has a **Source and tags** column. The first tag says where an app's updates come from, such as GitHub, GitLab or itch.io; Wintainium sets it, and it can't be edited. After it come your own tags, such as "Emulators" or "Tools", as many per app as you like. Set them under **Tags** in right-click > **Edit...**, or behind **Edit** in **Add app**: click a tag you already use, or type a new one. The source tag is there too, with a lock.
 - Filter by tag: the **Tags** button next to "Only show updates" lists the tags in use, and a click on one shows only the apps that have it. A tag in a row does the same. Pick several to narrow the list down. The picked ones show next to the button, where a click lets go of them. It works together with the search and "Only show updates".
 - Tags can have another color, the source ones too: right-click a tag, or pick it under **Tags**, and choose **Change color**.
+- Delete tags of your own for good: right-click one under **Tags**, or pick one or several there, and choose **Delete tag**. Wintainium asks first and says how many apps have it. The apps stay in your list. Until you delete it, a tag stays there to pick from, also when no app has it.
 
 ### Changed
 - The status "check manually" is now called **can't track**, in blue so it's easier to see.

@@ -125,7 +125,7 @@ public sealed partial class EditApp
     public EntryForm Start { get; }
 
     /// <summary>The user's own tags on any app in the list.</summary>
-    public IReadOnlyList<string> KnownTags => AppTags.InUse(session.List.Entries);
+    public IReadOnlyList<string> KnownTags => session.OwnTags;
 
     /// <summary>The tag for where the app's releases come from. Shown, never changed here.</summary>
     public AppTag SourceTag => AppTags.SourceOf(row.Entry);
