@@ -47,9 +47,9 @@
   </DockPanel>
   <ui:BoxWindow.LeftButton>
     <StackPanel Orientation="Horizontal">
-      <Button x:Name="AddTag" Style="{StaticResource BoxButton}" Margin="0,0,4,0" AutomationProperties.Name="Add tag" Click="AddTag_Click">
+      <ToggleButton x:Name="AddTag" Style="{StaticResource BoxToggle}" Margin="0,0,4,0" AutomationProperties.Name="Add tag" Checked="AddTag_Changed" Unchecked="AddTag_Changed">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/><TextBlock Text="Add tag"/></StackPanel>
-      </Button>
+      </ToggleButton>
       <Button x:Name="ChangeColor" Style="{StaticResource BoxButton}" Margin="0,0,4,0" AutomationProperties.Name="Change color" Click="ChangeColor_Click">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE790;"/><TextBlock Text="Change color"/></StackPanel>
       </Button>

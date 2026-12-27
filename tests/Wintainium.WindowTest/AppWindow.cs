@@ -172,6 +172,14 @@ internal sealed class AppWindow : IDisposable
     public void Press(AutomationElement dialog, string button) =>
         Press(Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)));
 
+    /// <summary>Turns a dialog's button that stays on, on or off.</summary>
+    public void Toggle(AutomationElement dialog, string button) => ToggleButton(dialog, button).Toggle();
+
+    public bool IsToggledOn(AutomationElement dialog, string button) => ToggleButton(dialog, button).Current.ToggleState == ToggleState.On;
+
+    private TogglePattern ToggleButton(AutomationElement dialog, string button) =>
+        (TogglePattern)Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)).GetCurrentPattern(TogglePattern.Pattern);
+
     /// <summary>Fills in a dialog's text box by its x:Name.</summary>
     public void Type(AutomationElement dialog, string id, string text) =>
         ((ValuePattern)Wait($"the {id} box", () => Part(dialog, id)).GetCurrentPattern(ValuePattern.Pattern)).SetValue(text);
