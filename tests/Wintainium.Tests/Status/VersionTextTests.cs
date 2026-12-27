@@ -45,6 +45,16 @@ public sealed class VersionTextTests
     [InlineData("1.2.3-2", "v1.2.3-2")]
     [InlineData("v0.5.0-2026-12-20", "v0.5.0")]
     [InlineData("1.21-0.5.3", "v1.21-0.5.3")]
+    [InlineData("2506a", "v2506a")]
+    [InlineData("v3-rc1", "v3-rc1")]
+    [InlineData("v12-beta2", "v12-beta2")]
+    [InlineData("app-v5", "v5")]
+    [InlineData("MyApp1.2.3", "v1.2.3")]
+    [InlineData("MyApp1.2.3-2026-12-20", "v1.2.3")]
+    [InlineData("qt6-v1.2.3", "v1.2.3")]
+    [InlineData("1.2.3-prerelease", "v1.2.3-prerelease")]
+    [InlineData("1.2.3-pre-release.2", "v1.2.3-pre-release.2")]
+    [InlineData("1.2.3-SNAPSHOT", "v1.2.3-SNAPSHOT")]
     public void Version_numbers(string name, string shown)
     {
         VersionCell c = Cells("0.0.1", name).Latest;
@@ -59,6 +69,10 @@ public sealed class VersionTextTests
     [InlineData("latest", "Build 2026-12-26")]
     [InlineData("9f27f98", "Build 2026-12-26")]
     [InlineData("1234e56", "Build 2026-12-26")]
+    [InlineData("1234567a", "Build 2026-12-26")]
+    [InlineData("b1234567", "Build 2026-12-26")]
+    [InlineData("build-1234567a", "Build 2026-12-26")]
+    [InlineData("app-v5-9f27f98", "Build 2026-12-26")]
     [InlineData("build-127867be7ace3eb40b2bd0123456789abcdef012", "Build 2026-12-26")]
     [InlineData("KiteLauncher4Qt-2026-12-20-9f27f98", "Build 2026-12-20")]
     [InlineData("nightly-20261220", "Build 2026-12-20")]
@@ -117,6 +131,22 @@ public sealed class VersionTextTests
         Assert.Equal("20261226-1111aaa", installed.Text);
         Assert.Equal("20261226-9f27f98", latest.Text);
         Assert.True(latest.Dim);
+    }
+
+    [Theory]
+    [InlineData("nightly-2026-12-20", "2026-12-26", "2026-12-20", 3)]
+    [InlineData("nightly", "2026-12-20", "2026-12-20", 0)]
+    [InlineData("nightly-2026-12-20", null, "2026-12-20", 3)]
+    public void An_update_from_a_program_without_a_version_keeps_its_date(string tag, string? released, string written, int grace)
+    {
+        static DateTime At(string day, int hour) => DateTime.Parse(day, System.Globalization.CultureInfo.InvariantCulture).AddHours(hour).ToUniversalTime();
+        var app = new AppEntry(new JsonObject { ["name"] = "Paper Kite", ["source"] = "github", ["repo"] = "example/paper-kite", ["exe"] = "/x/kite.exe" });
+        DateTime file = At(written, 9);
+        var release = new ReleaseInfo { Tag = tag, Date = released is null ? null : At(released, 12), ExeWhenSeen = released is null ? file : null };
+        AppRow row = StatusEngine.BuildRow(app, new LookupResult { Release = release }, new ExeInfo(true, "", file), grace, false);
+        Assert.Equal(Statuses.Update, row.Status);
+        Assert.Equal(("Build 2026-12-20", true), (row.InstalledCell.Text, row.InstalledCell.Dim));
+        Assert.Equal((tag, true), (row.LatestCell.Text, row.LatestCell.Dim));
     }
 
     [Fact]

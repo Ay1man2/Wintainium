@@ -94,33 +94,38 @@ public static partial class VersionText
         DateTime? named = DateIn(text);
         if (named is null && !OnlyZeros().IsMatch(text))
         {
-            Match m = Dotted().Match(text);
+            Match m = Number(text);
             if (m.Success)
             {
                 string number = m.Groups["n"].Value;
                 string rest = text[(m.Groups["n"].Index + number.Length)..];
                 // "1.21-0.5.3" (a mod for version 1.21): which of the two is the version isn't known, so both stay
-                string shown = Dotted().IsMatch(rest) ? number + BuildInfo().Replace(rest, "") : PaddingZero().Replace(number, "$1") + KeptSuffix().Match(rest).Value;
+                string shown = Number(rest).Success ? number + BuildInfo().Replace(rest, "") : PaddingZero().Replace(number, "$1") + KeptSuffix().Match(rest).Value;
                 return new Label("v" + shown, false, "v" + number + rest, null);
             }
 
             m = Single().Match(text);
-            if (m.Success)
+            string whole = m.Groups["n"].Value + m.Groups["s"].Value;
+            if (m.Success && !Commit().IsMatch(text) && !Commit().IsMatch(whole))
             {
-                return new Label("v" + m.Groups["n"].Value, false, "v" + m.Groups["n"].Value, null);
+                return new Label("v" + whole, false, "v" + whole, null);
             }
         }
 
         DateTime? day = named ?? date?.Date;
-        return new Label(day is DateTime d ? "Build " + Day(d) : name, true, name, day);
+        string label = day is DateTime d ? "Build " + Day(d) : name;
+        return new Label(label, true, name.Length > 0 ? name : label, day);
     }
 
     /// <summary>The date in a name such as "nightly-2026-12-26" or "20261226-9f27f98"; none when it also has a version number.</summary>
     private static DateTime? DateIn(string text)
     {
-        Match m = Dotted().IsMatch(text) ? Match.Empty : NamedDate().Match(text);
+        Match m = Number(text).Success ? Match.Empty : NamedDate().Match(text);
         return m.Success && DateTime.TryParseExact(m.Groups["y"].Value + m.Groups["m"].Value + m.Groups["d"].Value, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime d) ? d : null;
     }
+
+    /// <summary>The first number with dots; one glued to a name ("MyApp1.2.3") only when there is no other.</summary>
+    private static Match Number(string text) => Dotted().Match(text) is { Success: true } m ? m : GluedDotted().Match(text);
 
     private static string Day(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -139,12 +144,21 @@ public static partial class VersionText
     [GeneratedRegex(@"(?<![a-z\d.])(?:version|ver|release|rel|build|[vrnb])?\.?(?<n>\d+(?:\.\d+)+)", Options)]
     private static partial Regex Dotted();
 
-    /// <summary>The whole name is one number: "2612", "r1234", "build-1234".</summary>
-    [GeneratedRegex(@"^(?:(?:version|ver|release|rel|build|[vrnb])[-_. ]?)?(?<n>\d+)$", Options)]
+    [GeneratedRegex(@"(?<=[a-z])(?<n>\d+(?:\.\d+)+)", Options)]
+    private static partial Regex GluedDotted();
+
+    /// <summary>The name is one number: "2612", "2506a", "r1234", "build-1234", "3-rc1", or "app-v5".</summary>
+    [GeneratedRegex(@"^(?:(?:version|ver|release|rel|build|[vrnb])[-_. ]?|.*[-_ ]v)?(?<n>\d+)(?<s>" + Suffix + ")?$", Options)]
     private static partial Regex Single();
 
+    /// <summary>Looks like a commit code: hex, with a letter in it.</summary>
+    [GeneratedRegex(@"^(?=\d*[a-f])[\da-f]{7,40}$", Options)]
+    private static partial Regex Commit();
+
+    private const string Suffix = @"(?:[a-z](?![a-z\d])|[-._ ]?(?:alpha|beta|pre-?release|preview|pre|rc|dev|nightly|canary|snapshot|unstable|testing|experimental|insiders?|milestone|hotfix|patch|[abmpr](?=\d))(?:[-. ]?\d+)*(?![a-z\d])|-\d{1,5}(?![a-z\d]|-\d))";
+
     /// <summary>What stays after the number: "-rc1", "-beta.2", "a", "-3". Commits, platforms and the like go.</summary>
-    [GeneratedRegex(@"^(?:[a-z](?![a-z\d])|[-._ ]?(?:alpha|beta|preview|pre|rc|dev|nightly|canary|hotfix|patch|[abpr](?=\d))(?:[-. ]?\d+)*(?![a-z\d])|-\d{1,5}(?![a-z\d]|-\d))", Options)]
+    [GeneratedRegex("^" + Suffix, Options)]
     private static partial Regex KeptSuffix();
 
     /// <summary>"+eaff2d3" at the end.</summary>
