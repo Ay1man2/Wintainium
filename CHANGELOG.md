@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- When Wintainium updates itself, it now also refreshes its own Desktop, Start menu and taskbar shortcuts if they are old or broken. An old one could give the open window a second taskbar button, and one to a deleted copy had a blank icon. It never adds a shortcut, and leaves alone those that open another copy you still have. The taskbar may show the change only after you sign in to Windows again.
+
 ## v0.6.0 - 2026-12-27
 
 ### Added

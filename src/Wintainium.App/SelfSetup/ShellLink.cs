@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Runtime.Versioning;
 using System.Text;
+using Wintainium.Core.SelfInstall;
 
 namespace Wintainium.App.SelfSetup;
 
@@ -14,6 +15,13 @@ namespace Wintainium.App.SelfSetup;
 internal static class ShellLink
 {
     private const ushort VtLpwstr = 31;
+    private const int StgmRead = 0;
+    private const int StgmReadWrite = 2;
+    private const int ShcneUpdateItem = 0x2000;
+    private const uint ShcnfPathW = 5;
+
+    /// <summary>Room for the longest arguments a shortcut can hold, and any path.</summary>
+    private const int MaxText = 32768;
 
     // PKEY_AppUserModel_ID
     private static readonly PropertyKey AppUserModelId = new(new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), 5);
@@ -28,19 +36,7 @@ internal static class ShellLink
             link.SetWorkingDirectory(workingDirectory);
             link.SetDescription(description);
             link.SetIconLocation(iconFile, 0);
-            var store = (IPropertyStore)link;
-            var value = new PropVariant { Type = VtLpwstr, Pointer = Marshal.StringToCoTaskMemUni(appId) };
-            try
-            {
-                PropertyKey key = AppUserModelId;
-                store.SetValue(ref key, ref value);
-                store.Commit();
-            }
-            finally
-            {
-                _ = PropVariantClear(ref value);
-            }
-
+            SetAppId(link, appId);
             ((IPersistFile)link).Save(lnk, true);
         }
         finally
@@ -69,6 +65,103 @@ internal static class ShellLink
             Marshal.FinalReleaseComObject(link);
         }
     }
+
+    /// <summary>X-44: what a shortcut says now. Nothing is searched for or repaired by Windows here.</summary>
+    public static ShortcutState Read(string lnk)
+    {
+        var link = (IShellLinkW)new CShellLink();
+        try
+        {
+            ((IPersistFile)link).Load(lnk, StgmRead);
+            var target = new StringBuilder(MaxText);
+            link.GetPath(target, target.Capacity, IntPtr.Zero, 0);
+            var arguments = new StringBuilder(MaxText);
+            link.GetArguments(arguments, arguments.Capacity);
+            var icon = new StringBuilder(MaxText);
+            link.GetIconLocation(icon, icon.Capacity, out _);
+            return new ShortcutState(
+                Environment.ExpandEnvironmentVariables(target.ToString()),
+                arguments.ToString(),
+                Environment.ExpandEnvironmentVariables(icon.ToString()),
+                AppIdOf(link));
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(link);
+        }
+    }
+
+    /// <summary>
+    /// X-44: changes only what <paramref name="fix"/> names in an existing shortcut, in the same
+    /// file, so a pin stays a pin and a hotkey stays set. Then tells the taskbar and desktop to look again.
+    /// </summary>
+    public static void Update(string lnk, ShortcutFix fix, string exe, string description, string appId)
+    {
+        var link = (IShellLinkW)new CShellLink();
+        try
+        {
+            ((IPersistFile)link).Load(lnk, StgmReadWrite);
+            if (fix.Target)
+            {
+                link.SetPath(exe);
+                link.SetArguments("");
+                link.SetWorkingDirectory(Path.GetDirectoryName(exe) ?? "");
+                link.SetDescription(description);
+            }
+
+            if (fix.Icon)
+            {
+                link.SetIconLocation(exe, 0);
+            }
+
+            if (fix.AppId)
+            {
+                SetAppId(link, appId);
+            }
+
+            ((IPersistFile)link).Save(lnk, true);
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(link);
+        }
+
+        SHChangeNotify(ShcneUpdateItem, ShcnfPathW, lnk, IntPtr.Zero);
+    }
+
+    private static void SetAppId(IShellLinkW link, string appId)
+    {
+        var store = (IPropertyStore)link;
+        var value = new PropVariant { Type = VtLpwstr, Pointer = Marshal.StringToCoTaskMemUni(appId) };
+        try
+        {
+            PropertyKey key = AppUserModelId;
+            store.SetValue(ref key, ref value);
+            store.Commit();
+        }
+        finally
+        {
+            _ = PropVariantClear(ref value);
+        }
+    }
+
+    private static string AppIdOf(IShellLinkW link)
+    {
+        PropertyKey key = AppUserModelId;
+        ((IPropertyStore)link).GetValue(ref key, out PropVariant value);
+        try
+        {
+            return value.Type == VtLpwstr ? Marshal.PtrToStringUni(value.Pointer) ?? "" : "";
+        }
+        finally
+        {
+            _ = PropVariantClear(ref value);
+        }
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern void SHChangeNotify(int eventId, uint flags, string item1, IntPtr item2);
 
     [DllImport("ole32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
