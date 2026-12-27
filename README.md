@@ -46,7 +46,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **Clean window:** search, an "Only show updates" filter, a short toolbar, a menu on each row (right-click, or the **...** at its end) with What's new, Launch, Open folder and more, and a log that stays folded until you open it or something goes wrong. The list appears at once from the last check, then refreshes in place. The font is Montserrat, or Segoe UI if you choose it in Setup.
 - **Mods and data packs too:** a release with no program inside (a widescreen patch, a texture pack) is tracked by the release you installed, and flagged when a newer one is published.
 - **Easy start:** download one file, `Wintainium.exe`, and double-click it. It installs itself for your user (no admin rights), and a short setup wizard asks where new apps should go, walks you through an optional no-permission GitHub token, finds the apps you already have, and adds shortcuts.
-- **Scan your PC:** **Scan** finds emulators and tools Wintainium recognizes at their usual paths, plus programs whose files came from GitHub, GitLab, Codeberg or itch.io, and adds the ones you select in one go. Read-only until you click Add.
+- **Scan your PC:** **Scan** finds apps Wintainium recognizes, programs that came from GitHub, GitLab, Codeberg or itch.io, and the apps Windows lists as installed, and adds the ones you select in one go. Read-only until you click Add.
 - **Light on GitHub's rate limit:** lookups are cached for an hour, and an optional token is stored encrypted with Windows DPAPI. If a site is briefly down, the last known version is shown instead of an error.
 
 ## Contents
@@ -197,9 +197,11 @@ The token is saved to `wintainium-token.xml`, encrypted with Windows DPAPI so on
 
 Click **Scan** (or use step 4 of the setup wizard). Wintainium looks for:
 
-- **Recognized apps** at their usual install paths, such as EmuDeck's emulators, ES-DE, Steam ROM Manager and Playnite. These come with the right release source and update method already filled in; the list is [`known-apps.json`](known-apps.json).
+- **Recognized apps**, such as EmuDeck's emulators, ES-DE, Playnite, Notepad++ and 7-Zip, at their usual install paths or where Windows says they are. These come with the right release source and update method already filled in; the list is [`known-apps.json`](known-apps.json).
 - **Programs whose files came from a code-hosting site or an itch.io page**, using Windows' "downloaded from" mark on the files (or on the zip they were unpacked from).
 - **Downloads** from those sites where the installed program wasn't found. These have an amber edge: click **Locate .exe** (or select its box) to pick the installed program, or click **Don't show again** to leave it out of future scans. **Show hidden** brings those back. Files that can't be a Windows program (Android `.apk`, Linux and macOS builds) are skipped.
+- **Installed apps with a project page:** apps in Windows' list of installed apps that recorded their own GitHub, GitLab, Codeberg or itch.io link, or that you downloaded from one. These are never selected for you. Click **Open page** to look at the page, then select the app if it's the right one. Wintainium looks up its latest release before it can be added. A link doesn't prove an app is safe. Wintainium never searches for a page.
+- **Can't track updates**, a list of its own that you can skip: installed apps without such a page. **Add link...** takes a page you know. An app that only has an ordinary website can be added as **can't track**: your list then shows the version you have and opens its website, but can't tell when there is an update. Entries from Microsoft and Steam, drivers and runtimes are only counted, and Microsoft Store apps aren't in that list.
 - **Wintainium itself**, so you hear when a new Wintainium release is out. Its row is shown in gold; right-click it to turn that off.
 
 It only reads files. You select what to add, can rename entries, and **Scan another folder** covers places like `D:\Games`. Mods and texture packs it finds are mentioned but not added; use **Add app** with the mod's link for those.

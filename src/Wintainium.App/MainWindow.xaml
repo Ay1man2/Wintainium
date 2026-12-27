@@ -163,7 +163,7 @@
           <MenuItem Header="What's new" Click="MenuNotes_Click"/>
           <MenuItem Header="Launch" Click="MenuLaunch_Click"/>
           <Separator/>
-          <MenuItem Header="Open release page" Click="MenuPage_Click"/>
+          <MenuItem x:Name="PageItem" Header="Open release page" Click="MenuPage_Click"/>
           <MenuItem Header="Open folder" Click="MenuFolder_Click"/>
           <Separator/>
           <MenuItem Header="Edit..." Click="MenuEdit_Click" ToolTip="Name, tags, program, folder, releases, file and how it updates"/>
@@ -216,6 +216,10 @@
                 <DataTrigger Binding="{Binding Status}" Value="up to date">
                   <Setter TargetName="pill" Property="Background" Value="#26352B"/>
                   <Setter TargetName="pt" Property="Foreground" Value="#A6E3A1"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="can't track">
+                  <Setter TargetName="pill" Property="Background" Value="#3F5178"/>
+                  <Setter TargetName="pt" Property="Foreground" Value="#D6E4FF"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="lookup failed">
                   <Setter TargetName="pill" Property="Background" Value="#3B2530"/>

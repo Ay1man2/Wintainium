@@ -17,8 +17,9 @@ public sealed class AppSession : IDisposable
     private readonly bool ownsHttp;
     private readonly IExeProbe probe;
     private readonly StatusEngine.SelfInfo? self;
+    private readonly IInstalledPrograms? installed;
 
-    private AppSession(DataFolder data, ILog log, HttpClient http, bool ownsHttp, ISecretProtector protector, IExeProbe probe, StatusEngine.SelfInfo? self)
+    private AppSession(DataFolder data, ILog log, HttpClient http, bool ownsHttp, ISecretProtector protector, IExeProbe probe, StatusEngine.SelfInfo? self, IInstalledPrograms? installed)
     {
         Data = data;
         Log = log;
@@ -26,6 +27,7 @@ public sealed class AppSession : IDisposable
         this.ownsHttp = ownsHttp;
         this.probe = probe;
         this.self = self;
+        this.installed = installed;
         Settings = Settings.Load(data.SettingsFile);
         Cache = ReleaseCache.Load(data.CacheFile);
         Token = new TokenStore(data.TokenFile, protector);
@@ -59,7 +61,8 @@ public sealed class AppSession : IDisposable
         ISecretProtector protector,
         HttpClient? http = null,
         IExeProbe? probe = null,
-        StatusEngine.SelfInfo? self = null)
+        StatusEngine.SelfInfo? self = null,
+        IInstalledPrograms? installed = null)
     {
         ArgumentNullException.ThrowIfNull(log);
         ArgumentNullException.ThrowIfNull(protector);
@@ -70,7 +73,7 @@ public sealed class AppSession : IDisposable
         http ??= NewHttpClient();
         try
         {
-            return new AppSession(data, log, http, owns, protector, probe ?? new FileExeProbe(), self);
+            return new AppSession(data, log, http, owns, protector, probe ?? new FileExeProbe(), self, installed);
         }
         catch
         {
@@ -125,7 +128,7 @@ public sealed class AppSession : IDisposable
         List = AppList.Load(Data.AppsFile, Log);
         var lookup = new ReleaseLookup(
             async c => new ReleaseSources(Http, await Token.GetLookupTokenAsync(Http, Log, c).ConfigureAwait(false)), Cache, Settings.CacheMinutes);
-        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), keepOrder ?? Rows, sort: keepOrder is null, cancel).ConfigureAwait(false);
+        Rows = await new AppRows(lookup, probe, self, installed).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), keepOrder ?? Rows, sort: keepOrder is null, cancel).ConfigureAwait(false);
         return Rows;
     }
 
@@ -181,6 +184,9 @@ public sealed class AppSession : IDisposable
         return await new ReleaseSources(Http, token).GetLatestAsync(entry, cancel).ConfigureAwait(false);
     }
 
+    /// <summary>Looks at a link chosen in the Scan window, with the saved token.</summary>
+    public Task<LinkCheck> CheckLinkAsync(string link, CancellationToken cancel) => ScanLinks.CheckAsync(link, LatestReleaseAsync, cancel);
+
     /// <summary>The tags of a GitHub app's releases, newest first, with the saved token.</summary>
     internal async Task<IReadOnlyList<string>> ReleaseTagsAsync(AppEntry entry, CancellationToken cancel)
     {
@@ -190,13 +196,15 @@ public sealed class AppSession : IDisposable
 
     /// <summary>
     /// The PC scan (Find-Sources -PassThru -SkipRepos), run off the calling thread. Extra folders
-    /// are searched too; <paramref name="selfFolder"/> is where this Wintainium runs from.
+    /// are searched too; <paramref name="selfFolder"/> is where this Wintainium runs from and
+    /// <paramref name="installed"/> reads what Windows lists as installed.
     /// </summary>
-    public async Task<ScanResult> ScanAsync(IEnumerable<string> extraRoots, string selfFolder, CancellationToken cancel = default)
+    public async Task<ScanResult> ScanAsync(IEnumerable<string> extraRoots, string selfFolder, IInstalledPrograms? installed = null, CancellationToken cancel = default)
     {
         string? token = await Token.GetLookupTokenAsync(Http, Log, cancel).ConfigureAwait(false);
-        ScanOptions options = ScanOptions.ForThisPc(Settings, [.. List.Entries], selfFolder, [.. extraRoots], new GitHubRepoIds(Http, token));
-        return await Task.Run(() => new PcScanner(options).Run(cancel), cancel).ConfigureAwait(false);
+        AppEntry[] tracked = [.. List.Entries];
+        string[] extra = [.. extraRoots];
+        return await Task.Run(() => new PcScanner(ScanOptions.ForThisPc(Settings, tracked, selfFolder, extra, new GitHubRepoIds(Http, token), installed?.List())).Run(cancel), cancel).ConfigureAwait(false);
     }
 
     public void Dispose()

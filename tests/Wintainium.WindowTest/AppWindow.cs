@@ -171,6 +171,14 @@ internal sealed class AppWindow : IDisposable
     public static bool IsShown(AutomationElement dialog, string button) =>
         All(dialog, ControlType.Button).Any(b => b.Current.Name == button && !b.Current.IsOffscreen);
 
+    /// <summary>The Scan window's list of apps it can't track, offered when the scan is done and found any app.</summary>
+    public static bool HasCantTrack(AutomationElement scan) => CantTrack(scan) is AutomationElement e && !e.Current.BoundingRectangle.IsEmpty;
+
+    public static void OpenCantTrack(AutomationElement scan) => ((SelectionItemPattern)CantTrack(scan)!.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+
+    private static AutomationElement? CantTrack(AutomationElement scan) =>
+        All(scan, ControlType.RadioButton).FirstOrDefault(b => b.Current.Name.StartsWith("Can't track updates", StringComparison.Ordinal));
+
     public void WaitForText(AutomationElement dialog, string text) =>
         WaitFor($"\"{text}\"", () => Texts(dialog).Any(t => t.Contains(text, StringComparison.Ordinal)));
 

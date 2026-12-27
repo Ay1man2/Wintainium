@@ -324,7 +324,7 @@ public sealed class SessionTests : IDisposable
         Assert.Empty(await s.RefreshAsync(false));
         dir.Write("wintainium-apps.json", $$"""[ { "name": "Manual", "exe": "{{Esc(exe)}}", "source": "manual" } ]""");
         IReadOnlyList<AppRow> rows = await s.RefreshAsync(false);
-        Assert.Equal(Statuses.CheckManually, Assert.Single(rows).Status);
+        Assert.Equal(Statuses.CantTrack, Assert.Single(rows).Status);
         Assert.Same(rows, s.Rows);
         s.WriteLookupNotes();
     }

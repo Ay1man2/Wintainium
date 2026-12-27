@@ -1,4 +1,5 @@
 using Wintainium.Core.Data;
+using Wintainium.Core.Install;
 using Wintainium.Core.Releases;
 
 namespace Wintainium.Core.Status;
@@ -9,9 +10,12 @@ public sealed class AppRows
     private readonly ReleaseLookup lookup;
     private readonly IExeProbe probe;
     private readonly StatusEngine.SelfInfo? self;
+    private readonly Lazy<IReadOnlyList<InstalledProgram>> windows;
 
-    public AppRows(ReleaseLookup lookup, IExeProbe probe, StatusEngine.SelfInfo? self)
+    /// <param name="installed">Asked for the version of a program that has none inside; read once, and only when there is one.</param>
+    public AppRows(ReleaseLookup lookup, IExeProbe probe, StatusEngine.SelfInfo? self, IInstalledPrograms? installed = null)
     {
+        windows = new(() => installed?.Apps() ?? []);
         this.lookup = lookup ?? throw new ArgumentNullException(nameof(lookup));
         this.probe = probe ?? throw new ArgumentNullException(nameof(probe));
         this.self = self;
@@ -38,10 +42,10 @@ public sealed class AppRows
         if (display is null)
         {
             IReadOnlyDictionary<AppEntry, LookupResult> results = await lookup.LookupAllAsync(apps, force, progress, cancel: cancel).ConfigureAwait(false);
-            return StatusEngine.Order(apps.Select(a => Row(a, results.GetValueOrDefault(a), probe.Probe(a.ExpandedExe), settings)));
+            return StatusEngine.Order(apps.Select(a => Row(a, results.GetValueOrDefault(a), Probe(a), settings)));
         }
 
-        Dictionary<AppEntry, ExeInfo> exes = apps.ToDictionary(a => a, a => probe.Probe(a.ExpandedExe));
+        Dictionary<AppEntry, ExeInfo> exes = apps.ToDictionary(a => a, Probe);
         Dictionary<AppEntry, AppRow> shown = apps.ToDictionary(a => a, a => SavedRow(a, force, exes[a], settings));
         IReadOnlyList<AppRow> order = KeepOrder(StatusEngine.Order(shown.Values), before ?? []);
         display.Show(order);
@@ -63,6 +67,14 @@ public sealed class AppRows
         }
 
         return sort ? StatusEngine.Order(shown.Values) : order;
+    }
+
+    private ExeInfo Probe(AppEntry app)
+    {
+        ExeInfo exe = probe.Probe(app.ExpandedExe);
+        return exe.Exists && string.IsNullOrWhiteSpace(exe.ProductVersion) && !app.HasInstalledTag
+            ? exe with { ProductVersion = WindowsVersion.Of(app.ExpandedExe, app.Name, exe.LastWriteUtc, windows.Value) }
+            : exe;
     }
 
     private AppRow Row(AppEntry app, LookupResult? answer, ExeInfo exe, Settings settings) =>

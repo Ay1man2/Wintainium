@@ -20,9 +20,7 @@ internal sealed class InstalledPrograms : IInstalledPrograms
         // the shell's shortcut reader wants a single-threaded apartment
         var reader = new Thread(() =>
         {
-            Try(() => ReadApps(found, RegistryHive.CurrentUser, RegistryView.Default));
-            Try(() => ReadApps(found, RegistryHive.LocalMachine, RegistryView.Registry64));
-            Try(() => ReadApps(found, RegistryHive.LocalMachine, RegistryView.Registry32));
+            found.AddRange(Apps());
             foreach (Environment.SpecialFolder f in new[]
             {
                 Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonPrograms,
@@ -39,6 +37,15 @@ internal sealed class InstalledPrograms : IInstalledPrograms
         return found;
     }
 
+    public IReadOnlyList<InstalledProgram> Apps()
+    {
+        var found = new List<InstalledProgram>();
+        Try(() => ReadApps(found, RegistryHive.CurrentUser, RegistryView.Default));
+        Try(() => ReadApps(found, RegistryHive.LocalMachine, RegistryView.Registry64));
+        Try(() => ReadApps(found, RegistryHive.LocalMachine, RegistryView.Registry32));
+        return found;
+    }
+
     private static void ReadApps(List<InstalledProgram> found, RegistryHive hive, RegistryView view)
     {
         using RegistryKey root = RegistryKey.OpenBaseKey(hive, view);
@@ -52,7 +59,15 @@ internal sealed class InstalledPrograms : IInstalledPrograms
                 if (Text("DisplayName").Length > 0)
                 {
                     found.Add(new InstalledProgram(
-                        $@"{hive}\{view}\{name}", Text("DisplayName"), Text("DisplayIcon"), Text("InstallLocation"), Text("DisplayVersion") + "|" + Text("InstallDate")));
+                        $@"{hive}\{view}\{name}", Text("DisplayName"), Text("DisplayIcon"), Text("InstallLocation"), Text("DisplayVersion") + "|" + Text("InstallDate"))
+                    {
+                        IsApp = true,
+                        Version = Text("DisplayVersion"),
+                        Date = Text("InstallDate"),
+                        Publisher = Text("Publisher"),
+                        Links = string.Join('\n', new[] { Text("URLInfoAbout"), Text("URLUpdateInfo"), Text("HelpLink") }.Where(l => l.Length > 0)),
+                        IsPart = app?.GetValue("SystemComponent") is 1 || Text("ParentKeyName").Length > 0 || Text("ReleaseType").Length > 0,
+                    });
                 }
             });
         }

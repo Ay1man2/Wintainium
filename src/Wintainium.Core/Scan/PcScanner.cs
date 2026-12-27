@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Wintainium.Core.Data;
 using Wintainium.Core.Json;
+using Wintainium.Core.Session;
 using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Scan;
@@ -24,6 +25,7 @@ public sealed partial class PcScanner
     private readonly HashSet<string> trackedUrls = new(StringComparer.Ordinal);
     private readonly HashSet<string> trackedExes = new(StringComparer.Ordinal);
     private readonly List<string> trackedDirs = [];
+    private IReadOnlyList<InstalledApp> installed = [];
     private readonly Dictionary<string, RepoInfo> archiveOrigin = new(StringComparer.Ordinal);
 
     public PcScanner(ScanOptions options)
@@ -59,14 +61,16 @@ public sealed partial class PcScanner
     /// <summary>Runs the scan. Slow on big folders: call it off the UI thread.</summary>
     public ScanResult Run(CancellationToken cancel = default)
     {
+        (installed, int leftOut) = InstalledApps.Read(o.Installed, o.Catalog.SelectMany(k => k.GetStringList("installed")));
         ScanKnown();
         ScanSelf();
         ScanDownloads(cancel);
         ScanApps(cancel);
+        ScanInstalled();
         int mods = ScanMods(cancel);
         (List<ScanCandidate> candidates, int hidden) = Candidates();
         string[] roots = [.. o.AppRoots.Concat(o.DownloadRoots).Where(r => r.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
-        return new ScanResult(candidates, hidden, mods, rows, roots);
+        return new ScanResult(candidates, hidden, mods, rows, roots) { LeftOut = leftOut };
     }
 
     /// <summary>A ready-to-add entry for something found (New-AppDef).</summary>
@@ -200,6 +204,12 @@ public sealed partial class PcScanner
                 }
             }
 
+            // installed somewhere else: Windows knows where
+            if (hit is null && InstalledAs(k) is string elsewhere)
+            {
+                hit = (elsewhere, elsewhere);
+            }
+
             if (hit is not (string rawPath, string fullPath))
             {
                 continue;
@@ -212,6 +222,7 @@ public sealed partial class PcScanner
                 || o.Tracked.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
             var def = k.DeepClone().AsObject();
             def.RemoveField("get"); // only for Get apps
+            def.RemoveField("installed"); // only for finding it
             def.SetField("exe", rawPath);
             var methods = k.GetStringList("update").Where(m => !m.Equals("emudeck", StringComparison.OrdinalIgnoreCase) || o.EmuDeckBackend).ToList();
             if (methods.Count == 0)
@@ -228,8 +239,17 @@ public sealed partial class PcScanner
             string source = repo.Length > 0 ? $"{repo} (GitHub)"
                 : k.GetString("source") == "gitlab" ? $"{repoKey} (GitLab)"
                 : k.GetString("source");
-            rows.Add(new ScanRow(ScanKind.Known, name, source, repoKey, isTracked, fullPath, "recognized at its usual install path", "", def));
+            rows.Add(new ScanRow(ScanKind.Known, name, source, repoKey, isTracked, fullPath, "recognized", "", def) { InstalledNames = [.. k.GetStringList("installed")] });
         }
+    }
+
+    /// <summary>The program of a known app in Windows' list: its exact name there ("installed"), and the program file that is expected.</summary>
+    private string? InstalledAs(JsonObject known)
+    {
+        IReadOnlyList<string> names = known.GetStringList("installed");
+        string[] files = [.. known.GetStringList("exe").Select(e => e[(e.LastIndexOf('\\') + 1)..])];
+        return installed.FirstOrDefault(a => names.Contains(a.Name, StringComparer.OrdinalIgnoreCase)
+            && files.Contains(Path.GetFileName(a.Exe), StringComparer.OrdinalIgnoreCase))?.Exe;
     }
 
     // Wintainium itself, so users hear about new Wintainium releases too
@@ -342,6 +362,19 @@ public sealed partial class PcScanner
         RepoInfo? info = ResolveOrigin(exe);
         string ver = o.Probe.Probe(exe).ProductVersion;
         rows.Add(new ScanRow(ScanKind.App, name, info?.Site ?? "", info?.Repo ?? "", false, exe, ver.Length > 0 ? $"version {ver}" : "", info?.Url ?? ""));
+    }
+
+    // What Windows lists as installed, wherever it is
+    private void ScanInstalled()
+    {
+        foreach (InstalledApp a in installed)
+        {
+            bool isTracked = o.Tracked.Any(t => string.Equals(t.Name, a.Name, StringComparison.OrdinalIgnoreCase))
+                || (a.Source is not null && (IsTrackedRepo(a.Source.Repo) || IsTrackedUrl(a.Source.Url)))
+                || (a.Exe.Length > 0 && (trackedExes.Contains(Key(a.Exe)) || IsTrackedDir(Parent(a.Exe))))
+                || a.Name.Equals("Wintainium", StringComparison.OrdinalIgnoreCase);
+            rows.Add(new ScanRow(ScanKind.Installed, a.Name, a.Source?.Site ?? "", a.Source?.Repo ?? "", isTracked, a.Exe, a.Version, a.Source?.Url ?? "") { App = a });
+        }
     }
 
     // 4. Mods, texture packs, cheats and patches inside emulators. Returns how many came from a code host and aren't tracked.
@@ -466,15 +499,31 @@ public sealed partial class PcScanner
     private (List<ScanCandidate> List, int Hidden) Candidates()
     {
         var list = new List<ScanCandidate>();
-        var keys = new HashSet<string>(StringComparer.Ordinal);
+        var keys = new Dictionary<string, (CandidateKind Kind, string Name, string Exe)>(StringComparer.Ordinal);
         var ignore = new HashSet<string>(o.ScanIgnore.Select(s => s.ToLowerInvariant()), StringComparer.Ordinal);
         var exeDirs = new List<string>();
         int hidden = 0;
-        void Add(CandidateKind kind, string name, string from, string exe, JsonObject def, bool selected, string note, string key)
+        bool Listed(string exe)
         {
-            if (key.Length > 0 && !keys.Add(key))
+            string dir = Key(Parent(exe));
+            return exe.Length > 0 && exeDirs.Exists(d => dir == d || dir.StartsWith(d + "\\", StringComparison.Ordinal) || d.StartsWith(dir + "\\", StringComparison.Ordinal));
+        }
+
+        void Add(CandidateKind kind, string name, string from, string exe, JsonObject def, bool selected, string note, string key, InstalledApp? app = null, string link = "")
+        {
+            if (key.Length > 0 && !keys.TryAdd(key, (kind, name, exe)))
             {
-                return;
+                // a second app with the same page, or a second copy in another folder, gets a row of its own
+                if (kind is not (CandidateKind.Linked or CandidateKind.Website or CandidateKind.Unknown) || IsSame(keys[key], name, exe))
+                {
+                    return;
+                }
+
+                key += $"|{MainProgram.Plain(name)}|{Key(Parent(exe))}";
+                if (!keys.TryAdd(key, (kind, name, exe)))
+                {
+                    return;
+                }
             }
 
             if (key.Length > 0 && ignore.Contains(key))
@@ -488,20 +537,37 @@ public sealed partial class PcScanner
                 exeDirs.Add(Key(Parent(exe)));
             }
 
-            list.Add(new ScanCandidate(kind, name, from, exe, def, selected, note, key));
+            list.Add(new ScanCandidate(kind, name, from, exe, def, selected, note, key)
+            {
+                Version = app?.Version ?? "",
+                Publisher = app?.Publisher ?? "",
+                Link = link,
+                HasSetup = app is not null && kind != CandidateKind.Known,
+            });
+        }
+
+        static bool IsSame((CandidateKind Kind, string Name, string Exe) first, string name, string exe)
+        {
+            // without a program there is no telling it apart from an app that was recognized or found
+            if (exe.Length == 0 && first.Kind is CandidateKind.Known or CandidateKind.Found)
+            {
+                return true;
+            }
+
+            return MainProgram.Plain(first.Name) == MainProgram.Plain(name)
+                && (exe.Length == 0 || first.Exe.Length == 0 || Key(Parent(first.Exe)) == Key(Parent(exe)));
         }
 
         // 1. recognized apps: complete entries, ticked
         foreach (ScanRow r in rows.Where(r => r.Kind == ScanKind.Known && !r.Tracked))
         {
-            Add(CandidateKind.Known, r.Name, r.Source, r.Path, r.Def!, true, "Recognized at its usual install path", (r.Repo.Length > 0 ? r.Repo : r.Name).ToLowerInvariant());
+            Add(CandidateKind.Known, r.Name, r.Source, r.Path, r.Def!, true, "Recognized app", (r.Repo.Length > 0 ? r.Repo : r.Name).ToLowerInvariant());
         }
 
         // 2. programs whose files came from a code host or itch.io page, ticked
         foreach (ScanRow r in rows.Where(r => r.Kind == ScanKind.App && (r.Repo.Length > 0 || r.Url.Length > 0)))
         {
-            string dir = Key(Parent(r.Path));
-            if (exeDirs.Exists(d => dir == d || dir.StartsWith(d + "\\", StringComparison.Ordinal) || d.StartsWith(dir + "\\", StringComparison.Ordinal)))
+            if (Listed(r.Path))
             {
                 continue;
             }
@@ -516,7 +582,27 @@ public sealed partial class PcScanner
             Add(CandidateKind.Found, r.Name, from, r.Path, NewAppDef(r.Name, info, r.Path), true, "Its files came from this page", (r.Repo.Length > 0 ? r.Repo : r.Url).ToLowerInvariant());
         }
 
-        // 3. downloads from a code host with no installed program found: needs Locate.
+        // 3. installed apps that recorded a project page themselves, or that were downloaded from one.
+        //    Never ticked: the person looks at the page first.
+        ScanRow[] apps = [.. rows.Where(r => r.Kind == ScanKind.Installed && !r.Tracked && !Listed(r.Path) && !IsRecognized(r)).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
+        var shown = new HashSet<ScanRow>();
+        foreach (ScanRow r in apps.Where(r => r.Repo.Length > 0 || r.Url.Length > 0))
+        {
+            shown.Add(r);
+            Add(CandidateKind.Linked, r.Name, "Link found in the app", r.Path, [], false, "", Id(r), r.App, PageOf(r));
+        }
+
+        foreach (ScanRow d in rows.Where(r => r.Kind == ScanKind.Download && !r.Tracked && r.Repo.Length > 0 && !NotWindows().IsMatch(r.Name)))
+        {
+            string name = MainProgram.Plain(d.Repo.Split('/')[^1]);
+            if (apps.FirstOrDefault(a => !shown.Contains(a) && MainProgram.Plain(a.Name) == name) is ScanRow r)
+            {
+                shown.Add(r);
+                Add(CandidateKind.Linked, r.Name, $"You downloaded {d.Name} from this page", r.Path, [], false, "", Id(d), r.App, PageOf(d));
+            }
+        }
+
+        // 4. downloads from a code host with no installed program found: needs Locate.
         //    Files for phones, Linux or macOS (an .apk synced from a handheld, say) are left out.
         foreach (ScanRow r in rows.Where(r => r.Kind == ScanKind.Download && !r.Tracked && (r.Repo.Length > 0 || r.Url.Length > 0) && !NotWindows().IsMatch(r.Name)))
         {
@@ -527,8 +613,29 @@ public sealed partial class PcScanner
             Add(CandidateKind.Download, shortName, from, "", NewAppDef(shortName, info, ""), false, $"Downloaded {r.Name}; click Locate to pick the installed .exe", key);
         }
 
+        // 5. everything else, so nothing is left out without a word
+        foreach (ScanRow r in apps.Where(r => !shown.Contains(r) && !Listed(r.Path)))
+        {
+            string page = r.App!.Page;
+            CandidateKind kind = page.Length > 0 ? CandidateKind.Website : CandidateKind.Unknown;
+            Add(kind, r.Name, page.Length > 0 ? "Link found in the app" : "", r.Path, [], false, "", "app:" + MainProgram.Plain(r.Name), r.App, page);
+        }
+
+        foreach (ScanRow r in rows.Where(r => r.Kind == ScanKind.App && r.Repo.Length == 0 && r.Url.Length == 0 && !Listed(r.Path)))
+        {
+            Add(CandidateKind.Unknown, r.Name, "", r.Path, [], false, r.Detail, "app:" + MainProgram.Plain(r.Name));
+        }
+
         return (list, hidden);
     }
+
+    /// <summary>Windows' entry of an app that was recognized already, when it doesn't say where its program is.</summary>
+    private bool IsRecognized(ScanRow r) =>
+        r.Path.Length == 0 && rows.Exists(k => k.Kind == ScanKind.Known && k.InstalledNames.Contains(r.Name, StringComparer.OrdinalIgnoreCase));
+
+    private static string Id(ScanRow r) => (r.Repo.Length > 0 ? r.Repo : r.Url).ToLowerInvariant();
+
+    private static string PageOf(ScanRow r) => r.Repo.Length > 0 ? $"https://{r.Source}/{r.Repo}" : r.Url;
 
     /// <summary>For tests of the checklist rules: builds candidates from given rows.</summary>
     internal (List<ScanCandidate> List, int Hidden) CandidatesFrom(IEnumerable<ScanRow> given)

@@ -116,8 +116,8 @@ public sealed class StatusTests : IDisposable
     [Fact(DisplayName = "Dolphin feed resolves")]
     public void Dolphin_resolves() => Assert.Contains("2609b", Row("Dol").Latest, StringComparison.Ordinal);
 
-    [Fact(DisplayName = "Manual shows check manually")]
-    public void Manual_check_manually() => Assert.Equal(Statuses.CheckManually, Row("Manual").Status);
+    [Fact(DisplayName = "Manual shows can't track")]
+    public void Manual_cant_track() => Assert.Equal(Statuses.CantTrack, Row("Manual").Status);
 
     [Fact(DisplayName = "Missing exe reported")]
     public void Missing_exe_reported() => Assert.Equal(Statuses.ExeNotFound, Row("Missing").Status);
@@ -142,10 +142,10 @@ public sealed class StatusTests : IDisposable
     [Fact(DisplayName = "Wintainium flags its own newer release")]
     public void Self_flags_newer_release() => Assert.Equal(Statuses.Update, Row("SelfOld").Status);
 
-    [Fact(DisplayName = "Rows: UPDATE, problems, exe not found, check manually, up to date; then by name")]
+    [Fact(DisplayName = "Rows: UPDATE, problems, exe not found, can't track, up to date; then by name")]
     public void Rows_in_order()
     {
-        string[] order = [Statuses.Update, Statuses.RateLimited, Statuses.ExeNotFound, Statuses.CheckManually, Statuses.UpToDate];
+        string[] order = [Statuses.Update, Statuses.RateLimited, Statuses.ExeNotFound, Statuses.CantTrack, Statuses.UpToDate];
         int Group(string s) => s == Statuses.LookupFailed ? 1 : Array.IndexOf(order, s);
         var groups = rows.Select(r => Group(r.Status)).ToList();
         Assert.Equal(groups.Order(), groups);

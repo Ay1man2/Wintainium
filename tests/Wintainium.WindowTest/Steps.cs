@@ -40,7 +40,7 @@ internal static class Steps
         Row(app, SampleData.Updatable, "UPDATE", "v1.0.0", "v1.2.0", "2026-01-15", "zip install");
         Row(app, SampleData.UpToDate, "up to date", "v3.1.0", "zip install");
         Row(app, SampleData.Missing, "exe not found");
-        Row(app, SampleData.Manual, "check manually");
+        Row(app, SampleData.Manual, "can't track");
         Contains(app.TextOf("Summary"), "1 update available  -  1 needs attention  -  5 apps");
         True(System.Text.RegularExpressions.Regex.IsMatch(app.TextOf("VersionText"), @"^v\d+\.\d+\.\d+$"), $"no version under the title: \"{app.TextOf("VersionText")}\"");
         True(!app.Has("LogScroll"), "the log should start folded away");
@@ -239,12 +239,16 @@ internal static class Steps
         True(data.ListUnchanged, "a failed install changed wintainium-apps.json");
     }
 
-    /// <summary>The toolbar's Scan opens the scan window; closing it stops the scan and adds nothing.</summary>
+    /// <summary>The toolbar's Scan opens the scan window; it lists what Windows says is installed, and closing it adds nothing.</summary>
     private static void Scan(AppWindow app, SampleData data)
     {
         app.Click("BtnScan");
         AutomationElement scan = app.Dialog("Find apps you already have");
-        app.Shot();
+        app.WaitFor("the scan to finish and list this PC's installed apps", () => AppWindow.HasCantTrack(scan));
+        app.Shot("found");
+        AppWindow.OpenCantTrack(scan);
+        app.WaitFor("a place to paste a link", () => AppWindow.IsShown(scan, "Add link..."));
+        app.Shot("cannot track");
         app.Answer(scan, "Close");
         app.WaitUntilReady();
         True(data.ListUnchanged, "closing Scan changed wintainium-apps.json");

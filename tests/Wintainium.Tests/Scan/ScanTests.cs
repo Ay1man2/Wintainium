@@ -123,7 +123,7 @@ public sealed class ScanTests : IDisposable
         Assert.Equal("dev/cooltool", byName["CoolTool"].Def.GetString("repo"));
         Assert.Equal(("itch", "https://dev.itch.io/game"), (byName["Game"].Def.GetString("source"), byName["Game"].Def.GetString("url"))); // program from an itch.io page listed
         Assert.False(byName.ContainsKey("Old")); // already tracked repo left out
-        Assert.False(byName.ContainsKey("Random")); // program of unknown origin left out
+        Assert.Equal((CandidateKind.Unknown, false), (byName["Random"].Kind, byName["Random"].Selected)); // program of unknown origin listed, never ticked (X-39)
         Assert.Single(cands, c => c.From.StartsWith("dev/cooltool", StringComparison.Ordinal)); // download for an installed program not repeated
         Assert.Equal(CandidateKind.Download, byName["other"].Kind); // download with no program found needs Locate, unticked
         Assert.False(byName["other"].Selected);
