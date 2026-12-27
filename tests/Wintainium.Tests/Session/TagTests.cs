@@ -110,7 +110,7 @@ public sealed class TagTests
 
     private static AppSession Open(TempDir dir, string settings = "{ }")
     {
-        dir.Write("wintainium-apps.json", """[{ "name": "A", "source": "github", "repo": "o/a", "tags": ["Emulators", "Old"] }, { "name": "B", "source": "github", "repo": "o/b", "tags": ["emulators"] }, { "name": "C", "source": "github", "repo": "o/c", "tags": ["Tools"] }]""");
+        dir.Write("wintainium-apps.json", """[{ "name": "A", "source": "github", "repo": "o/a", "tags": ["Emulators", "Old"] }, { "name": "B", "source": "github", "repo": "o/b", "tags": ["emulators"], "extra": 1 }, { "name": "C", "source": "github", "repo": "o/c", "tags": ["Tools"] }]""");
         dir.Write("wintainium-settings.json", settings);
         return AppSession.Open(dir.Path, new MemoryLog(), new FakeProtector(), new HttpClient());
     }
@@ -126,6 +126,43 @@ public sealed class TagTests
         Settings saved = Settings.Load(dir.File("wintainium-settings.json"));
         Assert.Equal(["Emulators", "Kept", "Old", "Tools"], saved.Tags);
         Assert.Equal("1", saved["mine"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("""{ "setupDone": true, "installRoot": """)]
+    [InlineData("[1]")]
+    public void Settings_that_cannot_be_read_are_not_written_over(string broken)
+    {
+        using var dir = new TempDir();
+        using AppSession s = Open(dir, broken);
+        s.KeepTags();
+        Assert.Equal(broken, File.ReadAllText(dir.File("wintainium-settings.json")));
+        Assert.Equal(["Emulators", "Old", "Tools"], s.OwnTags);
+    }
+
+    [Fact]
+    public void Missing_settings_are_made_to_keep_tags()
+    {
+        using var dir = new TempDir();
+        using AppSession s = Open(dir);
+        File.Delete(dir.File("wintainium-settings.json"));
+        s.KeepTags();
+        Assert.Equal(["Emulators", "Old", "Tools"], Settings.Load(dir.File("wintainium-settings.json")).Tags);
+    }
+
+    [Fact]
+    public void A_failed_save_keeps_the_tags_where_they_were()
+    {
+        using var dir = new TempDir();
+        using AppSession s = Open(dir, """{ "tags": ["Old"] }""");
+        string[] before = [.. s.List.Entries.Select(e => e.Json.ToJsonString())];
+        File.Delete(dir.File("wintainium-apps.json"));
+        Directory.CreateDirectory(dir.File("wintainium-apps.json/x")); // a folder in its place: nothing can be written
+        var prompts = new FakePrompts();
+        prompts.Confirms.Enqueue(true);
+        Assert.ThrowsAny<Exception>(() => DeleteTags.Run(s, [AppTag.Own("Emulators")], prompts));
+        Assert.Equal(before, s.List.Entries.Select(e => e.Json.ToJsonString()));
+        Assert.Equal(["Old"], s.Settings.Tags);
     }
 
     [Fact]

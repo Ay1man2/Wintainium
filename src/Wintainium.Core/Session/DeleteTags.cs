@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
@@ -20,12 +21,12 @@ public static class DeleteTags
             return false;
         }
 
-        (AppEntry App, IReadOnlyList<string> Before)[] changed = [.. session.List.Entries.Where(e => Has(e, names)).Select(e => (e, e.Tags))];
+        (AppEntry App, JsonObject Before)[] changed = [.. session.List.Entries.Where(e => Has(e, names)).Select(e => (e, (JsonObject)e.Json.DeepClone()))];
         try
         {
-            foreach ((AppEntry app, IReadOnlyList<string> before) in changed)
+            foreach ((AppEntry app, _) in changed)
             {
-                app.Tags = [.. before.Except(names, StringComparer.OrdinalIgnoreCase)];
+                app.Tags = [.. app.Tags.Except(names, StringComparer.OrdinalIgnoreCase)];
             }
 
             if (changed.Length > 0)
@@ -35,9 +36,13 @@ public static class DeleteTags
         }
         catch
         {
-            foreach ((AppEntry app, IReadOnlyList<string> before) in changed)
+            foreach ((AppEntry app, JsonObject before) in changed)
             {
-                app.Tags = before;
+                app.Json.Clear();
+                foreach ((string field, JsonNode? value) in before)
+                {
+                    app.Json[field] = value?.DeepClone();
+                }
             }
 
             throw;

@@ -100,9 +100,9 @@ public sealed class AppSession : IDisposable
     public void KeepTags()
     {
         IReadOnlyList<string> all = OwnTags;
-        if (all.Count == Settings.Tags.Count)
+        if (Settings.Unreadable || all.Count == Settings.Tags.Count)
         {
-            return;
+            return; // unreadable settings may be back at the next check: never write over them unasked
         }
 
         try
