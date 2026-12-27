@@ -10,6 +10,9 @@ public sealed record InstalledProgram(string Key, string Name, string Program, s
     /// <summary>The version it says it is; "" when it doesn't say.</summary>
     public string Version { get; init; } = "";
 
+    /// <summary>The day it was installed (yyyyMMdd); "" when it doesn't say.</summary>
+    public string Date { get; init; } = "";
+
     public string Publisher { get; init; } = "";
 
     /// <summary>The web addresses it recorded about itself (about, updates, help), one per line.</summary>
@@ -26,6 +29,9 @@ public sealed record InstalledProgram(string Key, string Name, string Program, s
 public interface IInstalledPrograms
 {
     IReadOnlyList<InstalledProgram> List();
+
+    /// <summary>Only the entries of Settings > Apps, which are quick to read.</summary>
+    IReadOnlyList<InstalledProgram> Apps() => [.. List().Where(p => p.IsApp)];
 }
 
 /// <summary>The programs a setup may have installed, best first.</summary>

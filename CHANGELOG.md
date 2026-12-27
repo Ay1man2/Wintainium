@@ -11,6 +11,7 @@
 
 ### Changed
 - The status "check manually" is now called **can't track**, in blue so it's easier to see.
+- When an installed program has no version number inside, Wintainium uses the version Windows lists for it. Before, it could only compare dates, and an old version installed recently could say "up to date".
 - When a check fails, the log says what the site answered, such as "refused the check (403)", instead of always "didn't answer". **lookup failed** now comes with its reason.
 - **Scan** is a button in the toolbar again, next to **Get apps**, instead of an item under **More**. **Re-check all** and **Setup** stay under **More**.
 

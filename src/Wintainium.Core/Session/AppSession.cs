@@ -17,8 +17,9 @@ public sealed class AppSession : IDisposable
     private readonly bool ownsHttp;
     private readonly IExeProbe probe;
     private readonly StatusEngine.SelfInfo? self;
+    private readonly IInstalledPrograms? installed;
 
-    private AppSession(DataFolder data, ILog log, HttpClient http, bool ownsHttp, ISecretProtector protector, IExeProbe probe, StatusEngine.SelfInfo? self)
+    private AppSession(DataFolder data, ILog log, HttpClient http, bool ownsHttp, ISecretProtector protector, IExeProbe probe, StatusEngine.SelfInfo? self, IInstalledPrograms? installed)
     {
         Data = data;
         Log = log;
@@ -26,6 +27,7 @@ public sealed class AppSession : IDisposable
         this.ownsHttp = ownsHttp;
         this.probe = probe;
         this.self = self;
+        this.installed = installed;
         Settings = Settings.Load(data.SettingsFile);
         Cache = ReleaseCache.Load(data.CacheFile);
         Token = new TokenStore(data.TokenFile, protector);
@@ -59,7 +61,8 @@ public sealed class AppSession : IDisposable
         ISecretProtector protector,
         HttpClient? http = null,
         IExeProbe? probe = null,
-        StatusEngine.SelfInfo? self = null)
+        StatusEngine.SelfInfo? self = null,
+        IInstalledPrograms? installed = null)
     {
         ArgumentNullException.ThrowIfNull(log);
         ArgumentNullException.ThrowIfNull(protector);
@@ -70,7 +73,7 @@ public sealed class AppSession : IDisposable
         http ??= NewHttpClient();
         try
         {
-            return new AppSession(data, log, http, owns, protector, probe ?? new FileExeProbe(), self);
+            return new AppSession(data, log, http, owns, protector, probe ?? new FileExeProbe(), self, installed);
         }
         catch
         {
@@ -125,7 +128,7 @@ public sealed class AppSession : IDisposable
         List = AppList.Load(Data.AppsFile, Log);
         var lookup = new ReleaseLookup(
             async c => new ReleaseSources(Http, await Token.GetLookupTokenAsync(Http, Log, c).ConfigureAwait(false)), Cache, Settings.CacheMinutes);
-        Rows = await new AppRows(lookup, probe, self).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), keepOrder ?? Rows, sort: keepOrder is null, cancel).ConfigureAwait(false);
+        Rows = await new AppRows(lookup, probe, self, installed).BuildAsync(List.Entries, Settings, force, progress, display is null ? null : new ShownRows(this, display), keepOrder ?? Rows, sort: keepOrder is null, cancel).ConfigureAwait(false);
         return Rows;
     }
 
