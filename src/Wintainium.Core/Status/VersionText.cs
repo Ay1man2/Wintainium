@@ -47,8 +47,9 @@ public static partial class VersionText
             else if (status is Statuses.Update or Statuses.Skipped && have.Text == n.Text)
             {
                 // the difference is in the part that was left out
-                have = have with { Text = have.Full };
-                newest = n with { Text = n.Full };
+                bool enough = have.Full != n.Full || name.Length == 0;
+                have = have with { Text = enough ? have.Full : name };
+                newest = n with { Text = enough ? n.Full : latest!.Tag };
             }
         }
 

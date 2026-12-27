@@ -129,6 +129,12 @@ public sealed class VersionTextTests
         Assert.Equal("1.2.3", installed.Text);
         Assert.Equal("1.2.3-qt2", latest.Text);
 
+        // the full numbers are the same too: the original names
+        (installed, latest) = Cells("", "v2-win64", tag: "v2");
+        Assert.Equal(("v2", "v2-win64"), (installed.Text, latest.Text));
+        (installed, latest) = Cells("", "1.2.3", tag: "v1.2.3");
+        Assert.Equal(("v1.2.3", "1.2.3"), (installed.Text, latest.Text));
+
         (installed, latest) = Cells("", "20261226-9f27f98", tag: "20261226-1111aaa");
         Assert.Equal("20261226-1111aaa", installed.Text);
         Assert.Equal("20261226-9f27f98", latest.Text);
