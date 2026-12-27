@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Wintainium.Core.Releases;
@@ -8,9 +9,31 @@ namespace Wintainium.Core.Status;
 /// <param name="Text">What the cell shows.</param>
 /// <param name="Dim">The text isn't a version number, so it is shown dimmed.</param>
 /// <param name="Tip">Tooltip: the full original text.</param>
-public sealed record VersionCell(string Text, bool Dim, string Tip)
+[SuppressMessage("Design", "CA1036", Justification = "Only the list compares cells, to sort them.")]
+public sealed record VersionCell(string Text, bool Dim, string Tip) : IComparable<VersionCell>, IComparable
 {
     public static VersionCell Empty { get; } = new("", false, "");
+
+    /// <summary>
+    /// Sorting keeps the kinds apart: version numbers first, then build dates and names, then empty cells (X-42).
+    /// </summary>
+    public int Kind => Text.Length == 0 ? 2 : Dim ? 1 : 0;
+
+    /// <summary>By kind, then version numbers by number (2.6.3 before 2.18.9) and the rest as text, which sorts dates.</summary>
+    public int CompareTo(VersionCell? other)
+    {
+        if (other is null)
+        {
+            return 1;
+        }
+
+        int c = Kind.CompareTo(other.Kind);
+        return c != 0 ? c
+            : Kind == 0 ? VersionOrder.Compare(Text, other.Text)
+            : string.Compare(Text, other.Text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    int IComparable.CompareTo(object? obj) => CompareTo(obj as VersionCell);
 }
 
 /// <summary>

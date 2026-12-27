@@ -285,6 +285,31 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Installed and Latest: apps without a version number stay below the others in both directions.</summary>
+    private void Grid_Sorting(object sender, DataGridSortingEventArgs e)
+    {
+        string path = e.Column.SortMemberPath;
+        if (path is not (nameof(AppRow.InstalledCell) or nameof(AppRow.LatestCell)) || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        ListSortDirection direction = e.Column.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        using (Grid.Items.DeferRefresh())
+        {
+            Grid.Items.SortDescriptions.Clear();
+            Grid.Items.SortDescriptions.Add(new SortDescription($"{path}.{nameof(VersionCell.Kind)}", ListSortDirection.Ascending));
+            Grid.Items.SortDescriptions.Add(new SortDescription(path, direction));
+            Grid.Items.SortDescriptions.Add(new SortDescription(nameof(AppRow.App), ListSortDirection.Ascending));
+        }
+
+        foreach (DataGridColumn column in Grid.Columns)
+        {
+            column.SortDirection = column == e.Column ? direction : null;
+        }
+    }
+
     private void ShowChecking(IReadOnlyList<AppRow> rows)
     {
         Summary.Text = StatusSummary.Checking(rows);
