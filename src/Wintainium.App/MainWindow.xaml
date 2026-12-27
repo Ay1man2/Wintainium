@@ -118,7 +118,7 @@
               Background="#181825" RowBackground="#1E1E2E" AlternatingRowBackground="#232336"
               BorderThickness="0" Foreground="#CDD6F4" CanUserAddRows="False" CanUserResizeRows="False"
               RowHeight="34" FocusVisualStyle="{x:Null}"
-              MouseDoubleClick="Grid_MouseDoubleClick" PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown"
+              Sorting="Grid_Sorting" MouseDoubleClick="Grid_MouseDoubleClick" PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown"
               PreviewMouseLeftButtonDown="Grid_PreviewMouseLeftButtonDown">
       <DataGrid.ColumnHeaderStyle>
         <Style TargetType="DataGridColumnHeader">
@@ -266,7 +266,7 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Installed" Binding="{Binding InstalledCell.Text}" Width="1.7*" MinWidth="84">
+        <DataGridTextColumn Header="Installed" Binding="{Binding InstalledCell.Text}" SortMemberPath="InstalledCell" Width="1.7*" MinWidth="84">
           <DataGridTextColumn.ElementStyle>
             <Style TargetType="TextBlock">
               <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
@@ -279,7 +279,7 @@
             </Style>
           </DataGridTextColumn.ElementStyle>
         </DataGridTextColumn>
-        <DataGridTextColumn Header="Latest" Binding="{Binding LatestCell.Text}" Width="1.7*" MinWidth="84">
+        <DataGridTextColumn Header="Latest" Binding="{Binding LatestCell.Text}" SortMemberPath="LatestCell" Width="1.7*" MinWidth="84">
           <DataGridTextColumn.ElementStyle>
             <Style TargetType="TextBlock">
               <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
