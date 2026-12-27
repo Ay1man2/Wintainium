@@ -81,15 +81,22 @@
              StaysOpen="False" AllowsTransparency="True" PreviewKeyDown="TagPopup_PreviewKeyDown">
         <Border Background="#181825" BorderBrush="#45475A" BorderThickness="1" CornerRadius="8" Padding="14,12,10,8" Width="400">
           <DockPanel TextElement.Foreground="#A6ADC8" TextElement.FontFamily="{DynamicResource UiFont}" TextElement.FontSize="13">
-            <DockPanel DockPanel.Dock="Bottom" Margin="0,4,4,0">
-              <Button x:Name="ShowAllTags" DockPanel.Dock="Left" Style="{StaticResource TagClear}" Margin="-8,0,0,0"
-                      Content="Show all apps" Click="ShowAllTags_Click"/>
-              <!-- one of the two shows: the button once a tag is picked -->
-              <Grid>
-                <TextBlock x:Name="ColorHint" Text="Right-click a tag to change its color" Foreground="#6C7086" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                <Button x:Name="ChangeColor" Style="{StaticResource TagClear}" HorizontalAlignment="Right" Margin="0,0,-8,0" Click="ChangeColor_Click"/>
-              </Grid>
-            </DockPanel>
+            <!-- buttons like the toolbar's, below a line, so they don't look like tags -->
+            <Border DockPanel.Dock="Bottom" BorderBrush="#313244" BorderThickness="0,1,0,0" Margin="0,6,4,0" Padding="0,10,0,2">
+              <DockPanel>
+                <Button x:Name="ClearTags" DockPanel.Dock="Left" Style="{StaticResource Btn}" Margin="0,0,8,0" Padding="10,5"
+                        AutomationProperties.Name="Clear tags" Click="ClearTags_Click">
+                  <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE894;"/><TextBlock Text="Clear tags"/></StackPanel>
+                </Button>
+                <!-- one of the two shows: the button once a tag is picked -->
+                <Grid>
+                  <TextBlock x:Name="ColorHint" Text="Right-click a tag to change its color" Foreground="#6C7086" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  <Button x:Name="ChangeColor" Style="{StaticResource Btn}" HorizontalAlignment="Right" Margin="0" Padding="10,5" Click="ChangeColor_Click">
+                    <DockPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE790;"/><TextBlock x:Name="ChangeColorText" TextTrimming="CharacterEllipsis"/></DockPanel>
+                  </Button>
+                </Grid>
+              </DockPanel>
+            </Border>
             <!-- many tags scroll -->
             <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" Focusable="False">
               <StackPanel>

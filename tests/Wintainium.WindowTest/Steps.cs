@@ -383,7 +383,7 @@ internal static class Steps
         AppWindow.ToggleTag(tags, "GitHub"); // an app has one source, so this takes its place
         app.WaitForApps(SampleData.Updatable, SampleData.Missing, SampleData.AlsoUpToDate, SampleData.UpToDate);
         app.Shot("picked");
-        app.ShowAllApps(tags);
+        app.ClearTags(tags);
         app.WaitForApps(SampleData.InListOrder);
 
         foreach (string name in new[] { SampleData.Updatable, SampleData.UpToDate })

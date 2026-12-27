@@ -108,9 +108,9 @@ internal sealed class AppWindow : IDisposable
         ((TogglePattern)TagButtons(tags).First(b => b.Current.Name == "Filter by " + tag).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
 
     /// <summary>Lets go of every tag, which closes the list.</summary>
-    public void ShowAllApps(AutomationElement tags)
+    public void ClearTags(AutomationElement tags)
     {
-        Press(tags, "Show all apps");
+        Press(tags, "Clear tags");
         WaitFor("the list of tags to close", () => !OtherWindows(titled: false).Any(w => TagButtons(w).Any()));
     }
 

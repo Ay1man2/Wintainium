@@ -575,12 +575,13 @@ public partial class MainWindow : Window
         }
 
         showingTags = false;
-        ShowAllTags.IsEnabled = picked.Count > 0;
+        ClearTags.IsEnabled = picked.Count > 0;
         ChangeColor.Visibility = picked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ColorHint.Visibility = picked.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         if (picked.Count > 0)
         {
-            ChangeColor.Content = $"Change color of {picked[^1].Text}...";
+            ChangeColorText.Text = $"Change color of {picked[^1].Text}...";
+            System.Windows.Automation.AutomationProperties.SetName(ChangeColor, ChangeColorText.Text);
         }
 
         PickedTags.Children.Clear();
@@ -654,7 +655,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowAllTags_Click(object sender, RoutedEventArgs e)
+    private void ClearTags_Click(object sender, RoutedEventArgs e)
     {
         filter.Tags.Clear();
         ShowPickedTags();
