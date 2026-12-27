@@ -233,6 +233,43 @@ public sealed class InstalledAppsTests : IDisposable
     }
 
     [Fact]
+    public async Task An_itch_page_is_asked_for_its_version_first()
+    {
+        const string Page = "https://dev.itch.io/kite";
+        LinkCheck ok = await ScanLinks.CheckAsync(Page, (e, _) => Task.FromResult<ReleaseInfo?>(new ReleaseInfo { Tag = "1.4", Page = e.Url }));
+        Assert.Equal($"Updates will be checked at {Page}. Latest release: 1.4", ScanPicker.LinkResult(ok));
+        Assert.Equal(("itch", Page), (ScanLinks.Entry(ok, "Kite", "k.exe", true).Source, ScanLinks.Entry(ok, "Kite", "k.exe", true).Url));
+
+        // through the real lookup: itch.io knows none of the usual Windows names
+        var http = new FakeHttp();
+        foreach (string address in ItchVersion.Addresses(Page))
+        {
+            http.OnJson(address, """{"errors":["invalid channel"]}""");
+        }
+
+        using HttpClient client = http.Client();
+        LinkCheck none = await ScanLinks.CheckAsync(Page, async (e, c) => await new ReleaseSources(client).GetLatestAsync(e, c));
+        Assert.Equal(ScanPicker.NoItchVersionNote, ScanPicker.LinkResult(none));
+        Assert.Equal(("manual", Page), (ScanLinks.Entry(none, "Kite", "k.exe", true).Source, ScanLinks.Entry(none, "Kite", "k.exe", true).Url));
+
+        LinkCheck busy = await ScanLinks.CheckAsync(Page, (_, _) => throw new LookupException("busy", HttpStatusCode.Forbidden, "", false));
+        Assert.StartsWith("Could not read the releases: ", busy.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_page_that_cant_be_reached_is_not_taken_for_a_website()
+    {
+        foreach (string link in new[] { "https://codeberg.org/o/kite", "https://kite.example/a/b" })
+        {
+            LinkCheck c = await ScanLinks.CheckAsync(link, (_, _) => throw new LookupException("offline", null, "", unreachable: true));
+            Assert.Contains("can't be reached", c.Problem, StringComparison.Ordinal);
+        }
+
+        Assert.Equal("That page has no releases to follow.",
+            (await ScanLinks.CheckAsync("https://codeberg.org/o/kite", (_, _) => throw new LookupException("no", HttpStatusCode.NotFound, "", false))).Problem);
+    }
+
+    [Fact]
     public async Task A_project_with_only_pre_releases_follows_those()
     {
         LinkCheck c = await ScanLinks.CheckAsync("https://github.com/o/kite", (e, _) =>

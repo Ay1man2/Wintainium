@@ -5,7 +5,7 @@
 ### Added
 - **Scan** finds more of the apps you have. It also reads Windows' own list of installed apps, so it finds apps wherever their setup put them.
   - It recognizes 13 more apps: 7-Zip, Audacity, Git, HandBrake, Joplin, KeePassXC, LocalSend, Notepad++, OBS Studio, PowerToys, Prism Launcher, ShareX and WinMerge.
-  - When an installed app recorded its own GitHub, GitLab, Codeberg or itch.io page, or you downloaded it from one, Scan shows that link. Nothing is selected: open the page, and select the app if it's the right one. Wintainium then checks that the page has releases. It never searches for a page.
+  - When an installed app recorded its own GitHub, GitLab, Codeberg or itch.io page, or you downloaded it from one, Scan shows that link. Nothing is selected: open the page, and select the app if it's the right one. Before it's added, Wintainium looks up the page's latest release, and only accepts the page when it finds one. It never searches for a page.
   - The rest have their own list, **Can't track updates**, with the version you have, so you can skip them without scrolling. **Add link...** takes a page you know. Entries from Microsoft and Steam, drivers and runtimes are only counted.
 - Apps that only have an ordinary website can be added too. Their status is **can't track**: the list shows the version you have, and **Open page** opens the website. They never show **UPDATE** or "up to date".
 

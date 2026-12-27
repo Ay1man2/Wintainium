@@ -8,12 +8,12 @@ namespace Wintainium.Core.Session;
 
 /// <summary>What a link chosen in the Scan window turned out to be.</summary>
 /// <param name="Source">The project to follow, or null.</param>
-/// <param name="Release">Its latest release; null for itch.io, which isn't looked up here.</param>
+/// <param name="Release">Its latest release, found with the same lookup that a refresh does later.</param>
 /// <param name="Website">The https page to open when its version can't be checked; "" otherwise.</param>
 /// <param name="Problem">Why the link can't be used; "" when it can.</param>
 public sealed record LinkCheck(AddSource? Source, ReleaseInfo? Release, bool Prerelease, string Website, string Problem);
 
-/// <summary>Checks the link of an installed app before it is used: does it have releases to follow?</summary>
+/// <summary>Checks the link of an installed app before it is used: a page is only accepted as a source when its latest release was really found.</summary>
 public static class ScanLinks
 {
     public const string NotALink = "That isn't a web link. Copy the address of the app's page, starting with https://.";
@@ -30,11 +30,8 @@ public static class ScanLinks
             return https ? new LinkCheck(null, null, false, text, "") : new LinkCheck(null, null, false, "", NotALink);
         }
 
-        if (source.Source == "itch")
-        {
-            return new LinkCheck(source, null, false, "", "");
-        }
-
+        // only sites that are sure to be a code host can say "no releases"; any other address with two parts may be a website
+        bool maybeWebsite = source.Source == "gitea" && !new Uri(text).Host.Equals("codeberg.org", StringComparison.OrdinalIgnoreCase);
         string why = "no release was found.";
         bool none = true;
         foreach (bool pre in source.Source == "github" ? new[] { false, true } : [false])
@@ -51,7 +48,13 @@ public static class ScanLinks
                                        || (ex is OperationCanceledException && !cancel.IsCancellationRequested))
             {
                 why = AddApp.Explain(ex, entry, known: true);
+                if (source.Source == "itch" && GivesNoVersion(ex))
+                {
+                    return new LinkCheck(null, null, false, source.Url, "");
+                }
+
                 none = ex is LookupException { Status: HttpStatusCode.NotFound };
+                maybeWebsite &= ex is LookupException { Unreachable: false };
                 if (!none)
                 {
                     break;
@@ -60,11 +63,14 @@ public static class ScanLinks
         }
 
         cancel.ThrowIfCancellationRequested();
-        // any address with two parts could be a Gitea project; one that doesn't answer like one is a website
-        return source.Source == "gitea"
+        return maybeWebsite
             ? new LinkCheck(null, null, false, text, "")
             : new LinkCheck(null, null, false, "", none ? "That page has no releases to follow." : $"Could not read the releases: {why}");
     }
+
+    /// <summary>itch.io answered, but knows no version for a Windows build. Being unreachable or busy isn't that.</summary>
+    private static bool GivesNoVersion(Exception ex) =>
+        ex is LookupException { Unreachable: false, InnerException: null, Status: null or HttpStatusCode.OK or HttpStatusCode.BadRequest or HttpStatusCode.NotFound };
 
     /// <summary>
     /// The entry for an installed app that follows <paramref name="check"/>. When its release has exactly one
