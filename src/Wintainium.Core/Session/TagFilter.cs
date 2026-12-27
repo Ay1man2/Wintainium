@@ -37,11 +37,13 @@ public sealed class TagFilter
 
     /// <summary>
     /// The tags to offer for these apps: sources first, the most used one in front, then own tags by name.
-    /// A picked tag no app has any more is let go of.
+    /// The own tags in <paramref name="kept"/> are offered also when no app has them. A picked tag that is
+    /// gone is let go of.
     /// </summary>
-    public IReadOnlyList<TagCount> Offer(IEnumerable<AppRow> rows)
+    public IReadOnlyList<TagCount> Offer(IEnumerable<AppRow> rows, IEnumerable<string> kept)
     {
-        List<TagCount> all = [.. rows.SelectMany(r => r.Tags).GroupBy(t => t).Select(g => new TagCount(g.Key, g.Count()))
+        List<TagCount> used = [.. rows.SelectMany(r => r.Tags).GroupBy(t => t).Select(g => new TagCount(g.Key, g.Count()))];
+        List<TagCount> all = [.. used.Concat(kept.Select(AppTag.Own).Where(t => !used.Exists(c => c.Tag == t)).Select(t => new TagCount(t, 0)))
             .OrderByDescending(c => c.Tag.IsSource)
             .ThenByDescending(c => c.Tag.IsSource ? c.Apps : 0)
             .ThenBy(c => c.Tag.Text, StringComparer.OrdinalIgnoreCase)];

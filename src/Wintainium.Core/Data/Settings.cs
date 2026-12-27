@@ -30,16 +30,22 @@ public sealed class Settings
 
     public string FilePath { get; }
 
+    /// <summary>The file is there but could not be read, so what it holds is unknown. Only what the user asks for may replace it.</summary>
+    public bool Unreadable { get; private init; }
+
     public static Settings Load(string path)
     {
         JsonObject obj = [];
+        bool unreadable = false;
         if (File.Exists(path))
         {
+            unreadable = true;
             try
             {
                 if (JsonFiles.ReadFile(path) is JsonObject o)
                 {
                     obj = o;
+                    unreadable = false;
                 }
             }
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
@@ -48,7 +54,7 @@ public sealed class Settings
             }
         }
 
-        return new Settings(path, obj);
+        return new Settings(path, obj) { Unreadable = unreadable };
     }
 
     /// <summary>Folder for apps installed with Add app, when set.</summary>
@@ -173,6 +179,30 @@ public sealed class Settings
                 return [];
             }
         }
+    }
+
+    /// <summary>The own tags to offer also when no app has them. Broken text counts as none.</summary>
+    public IReadOnlyList<string> Tags
+    {
+        get
+        {
+            try
+            {
+                return AppTags.Clean(json.GetStringList("tags"));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return [];
+            }
+        }
+    }
+
+    /// <summary>Forgets an own tag for good, with its colour.</summary>
+    public void RemoveTag(string name)
+    {
+        AppTag tag = AppTag.Own(name);
+        SetTagColor(tag, AppTags.DefaultColor(tag));
+        Save(new Dictionary<string, JsonNode?> { ["tags"] = AppTags.ToJson(Tags.Except([name], StringComparer.OrdinalIgnoreCase)) });
     }
 
     /// <summary>Apart, so an own tag called "GitHub" can have another colour than the source.</summary>

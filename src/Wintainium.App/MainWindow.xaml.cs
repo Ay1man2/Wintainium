@@ -186,6 +186,7 @@ public partial class MainWindow : Window
 
         // the row menu, double-click, F5 and Delete are ignored too while busy
         RowMenu.IsEnabled = !on;
+        ManageTags.IsEnabled = !on;
 
         log.SetStatus(on ? label : "Ready");
         if (on)
@@ -541,7 +542,8 @@ public partial class MainWindow : Window
     private void ShowTags(IEnumerable<AppRow> rows)
     {
         TagColors.Current.Use(session!); // a refresh reads the settings again
-        IReadOnlyList<TagCount> offer = filter.Tags.Offer(rows);
+        session!.KeepTags();
+        IReadOnlyList<TagCount> offer = filter.Tags.Offer(rows, session!.OwnTags);
         if (!offer.SequenceEqual(TagToggles.Select(b => (TagCount)b.Tag)))
         {
             SourceTags.Children.Clear();
@@ -554,10 +556,10 @@ public partial class MainWindow : Window
                     DataContext = c.Tag,
                     Tag = c,
                     Content = $"{c.Tag.Text}  {c.Apps}",
-                    ToolTip = "Right-click to change its color",
+                    ToolTip = c.Tag.IsSource ? "Right-click to change its color" : "Right-click to change its color or delete it",
                 };
                 System.Windows.Automation.AutomationProperties.SetName(b, $"Filter by {c.Tag.Text}");
-                TagColorMenu.Add(b, c.Tag);
+                TagColorMenu.Add(b, c.Tag, c.Tag.IsSource ? null : async () => await DeleteTagAsync(c.Tag, prompts));
                 b.Checked += TagToggle_Changed;
                 b.Unchecked += TagToggle_Changed;
                 (c.Tag.IsSource ? SourceTags : OwnTags).Children.Add(b);
@@ -582,14 +584,6 @@ public partial class MainWindow : Window
 
         showingTags = false;
         ClearTags.IsEnabled = picked.Count > 0;
-        ChangeColor.Visibility = picked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ColorHint.Visibility = picked.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (picked.Count > 0)
-        {
-            ChangeColorText.Text = $"Change color of {picked[^1].Text}";
-            ChangeColor.ToolTip = ChangeColorText.Text; // a long name is cut off on the button
-            System.Windows.Automation.AutomationProperties.SetName(ChangeColor, ChangeColorText.Text);
-        }
 
         PickedTags.Children.Clear();
         foreach (AppTag tag in picked)
@@ -652,14 +646,27 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>The color of the tag picked last, for those who don't think of a right-click.</summary>
-    private void ChangeColor_Click(object sender, RoutedEventArgs e)
+    /// <summary>Apart from this list, which filters: there one tag is selected at a time.</summary>
+    private void ManageTags_Click(object sender, RoutedEventArgs e)
     {
         TagPopup.IsOpen = false;
-        if (filter.Tags.Picked.Count > 0)
+        new ManageTagsWindow(this, TagToggles.Select(b => (TagCount)b.Tag), log, DeleteTagAsync).ShowDialog();
+    }
+
+    /// <summary>Deletes an own tag for good, after asking in the window it was chosen in.</summary>
+    private async Task<bool> DeleteTagAsync(AppTag tag, IUserPrompts ask)
+    {
+        TagPopup.IsOpen = false;
+        bool deleted = false;
+        await RunBusyAsync("Deleting...", async () =>
         {
-            TagColors.Current.Change(this, filter.Tags.Picked[^1]);
-        }
+            deleted = DeleteTag.Run(session!, tag, ask);
+            if (deleted)
+            {
+                await RefreshGridAsync(force: false);
+            }
+        });
+        return deleted;
     }
 
     private void ClearTags_Click(object sender, RoutedEventArgs e)

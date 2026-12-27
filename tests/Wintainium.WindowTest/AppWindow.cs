@@ -110,7 +110,7 @@ internal sealed class AppWindow : IDisposable
     /// <summary>Lets go of every tag, which closes the list.</summary>
     public void ClearTags(AutomationElement tags)
     {
-        Press(tags, "Clear tags");
+        Press(tags, "Clear filter");
         WaitFor("the list of tags to close", () => !TagsAreOpen);
     }
 
@@ -157,6 +157,9 @@ internal sealed class AppWindow : IDisposable
         WaitFor($"the dialog that says \"{text}\" to be drawn", () => Native.IsPainted(d.Current.BoundingRectangle));
         return d;
     }
+
+    /// <summary>True while a dialog that has this text is there.</summary>
+    public bool IsOpen(string text) => OtherWindows(titled: true).Any(w => Texts(w).Any(t => t.Contains(text, StringComparison.Ordinal)));
 
     /// <summary>Presses a dialog's button by its text and waits until every dialog is gone.</summary>
     public void Answer(AutomationElement dialog, string button)

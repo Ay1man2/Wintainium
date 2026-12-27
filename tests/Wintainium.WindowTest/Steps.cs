@@ -421,22 +421,48 @@ internal static class Steps
             else
             {
                 tags = app.OpenTags();
-                AppWindow.ToggleTag(tags, t);
-                app.Shot("change");
-                app.Press(tags, $"Change color of {t}");
+                app.Press(tags, "Manage tags");
+                AutomationElement manage = app.Dialog("Which tag do you want to change?");
+                app.Pick(manage, t);
+                app.Shot("manage");
+                app.Press(manage, "Change color");
             }
 
             AutomationElement color = app.Dialog($"Which color for {t}?");
             app.Pick(color, "Green");
             app.Shot("color");
-            app.Answer(color, "Confirm");
+            app.Press(color, "Confirm");
+            app.WaitFor("the colors to close", () => !app.IsOpen($"Which color for {t}?"));
             app.WaitForNoMenu();
         }
 
+        app.WaitForApps(SampleData.InListOrder); // nothing in Manage tags filters
+        app.Answer(app.Dialog("Which tag do you want to change?"), "Close");
+
         True(data.SavedColors == """{"Night Shift":"green"} {"GitHub":"green"}""", $"the colors were saved as {data.SavedColors}");
         app.Shot("green");
-        app.DropTag("GitHub");
+
+        // no app has it any more: it stays to pick from until it is deleted
         data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        tags = app.OpenTags();
+        True(AppWindow.TagFilters(tags).Contains("Filter by " + tag), $"the unused tag is gone: {string.Join(" | ", AppWindow.TagFilters(tags))}");
+        app.Shot("unused");
+        app.Press(tags, "Manage tags");
+        AutomationElement tagWindow = app.Dialog("Which tag do you want to change?");
+        app.Pick(tagWindow, tag);
+        app.Press(tagWindow, "Delete tag");
+        AutomationElement delete = app.Dialog($"Delete the tag \"{tag}\"?");
+        app.Shot("delete");
+        app.Press(delete, "Yes");
+        app.WaitFor("the question to close", () => !app.IsOpen($"Delete the tag \"{tag}\"?"));
+        app.WaitUntilReady();
+        app.Answer(app.Dialog("Which tag do you want to change?"), "Close");
+        True(data.SavedColors.Trim() == """{"GitHub":"green"}""", $"after deleting, the colors are {data.SavedColors}");
+        True(!AppWindow.TagFilters(app.OpenTags()).Contains("Filter by " + tag), "the deleted tag is still there");
+        Native.PressEscape();
+        app.WaitFor("the list of tags to close", () => !app.TagsAreOpen);
         app.Click("BtnRefresh");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
