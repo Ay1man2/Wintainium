@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- **Tags.** The list has a **Source and tags** column. The first tag says where an app's updates come from, such as GitHub, GitLab or itch.io; Wintainium sets it, and it can't be edited. After it come your own tags, such as "Emulators" or "Tools", as many per app as you like. Set them under **Your tags** in right-click > **Edit...**, or behind **Edit** in **Add app**: click a tag you already use, or type a new one.
+- Filter by tag: click a tag above the list, or in a row, to show only the apps that have it. Pick several to narrow the list down, and **Show all** to go back. It works together with the search and "Only show updates".
+
 ### Changed
 - When a check fails, the log says what the site answered, such as "refused the check (403)", instead of always "didn't answer". **lookup failed** now comes with its reason.
 - **Scan** is a button in the toolbar again, next to **Get apps**, instead of an item under **More**. **Re-check all** and **Setup** stay under **More**.

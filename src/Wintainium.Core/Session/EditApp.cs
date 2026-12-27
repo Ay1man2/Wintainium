@@ -27,6 +27,9 @@ public sealed record EntryForm
 {
     public required string Name { get; init; }
 
+    /// <summary>The user's own tags; the source's tag isn't one of them.</summary>
+    public required IReadOnlyList<string> Tags { get; init; }
+
     public required string Exe { get; init; }
 
     /// <summary>"" when the app's folder is simply the one its program is in.</summary>
@@ -55,6 +58,7 @@ public sealed record EntryForm
         return new EntryForm
         {
             Name = e.Name,
+            Tags = e.Tags,
             Exe = e.Exe,
             InstallDir = e.InstallDir,
             Follow = e.Tag.Length > 0 ? Follow.Tag : e.Prerelease ? Follow.Prereleases : Follow.Stable,
@@ -119,6 +123,9 @@ public sealed partial class EditApp
 
     /// <summary>The entry as it is now.</summary>
     public EntryForm Start { get; }
+
+    /// <summary>The user's own tags on any app in the list.</summary>
+    public IReadOnlyList<string> KnownTags => AppTags.InUse(session.List.Entries);
 
     /// <summary>Why the program can't be changed, or null when it can.</summary>
     public string? NoExe => EntryEdits.CannotChangeExe(row);
@@ -444,6 +451,11 @@ public sealed partial class EditApp
         if (form.Name != Start.Name)
         {
             entry.Name = form.Name;
+        }
+
+        if (!form.Tags.SequenceEqual(Start.Tags))
+        {
+            entry.Tags = form.Tags;
         }
 
         if (form.Exe != Start.Exe)

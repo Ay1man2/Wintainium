@@ -93,6 +93,17 @@ internal sealed class AppWindow : IDisposable
 
     public void Toggle(string id) => ((TogglePattern)ById(id).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
 
+    /// <summary>The tags above the list, by their names for screen readers.</summary>
+    public IReadOnlyList<string> TagFilters => [.. TagButtons().Select(b => b.Current.Name)];
+
+    /// <summary>Picks a tag above the list, or lets go of it.</summary>
+    public void ToggleTag(string tag) =>
+        ((TogglePattern)Wait($"the filter for {tag}", () => TagButtons().FirstOrDefault(b => b.Current.Name == "Filter by " + tag))
+            .GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+
+    private IEnumerable<AutomationElement> TagButtons() =>
+        All(Main, ControlType.Button).Where(b => b.Current.Name.StartsWith("Filter by ", StringComparison.Ordinal) && !b.Current.IsOffscreen);
+
     /// <summary>Waits for a dialog that has this text and is drawn on screen.</summary>
     public AutomationElement Dialog(string text)
     {

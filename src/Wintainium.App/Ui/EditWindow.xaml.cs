@@ -29,6 +29,7 @@ public partial class EditWindow : BoxWindow
         Over(owner);
         Question = $"Edit {form.Name}";
         NameBox.Text = form.Name;
+        Tags.Offer(edit.KnownTags, form.Tags);
         ExeButton.IsEnabled = edit.NoExe is null;
         ExeButton.ToolTip = edit.NoExe;
         FolderButton.IsEnabled = edit.NoFolder is null;
@@ -272,7 +273,7 @@ public partial class EditWindow : BoxWindow
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        form = form with { Name = NameBox.Text };
+        form = form with { Name = NameBox.Text, Tags = Tags.Chosen };
         if (edit.Check(form) is string why)
         {
             Problem.Text = why;

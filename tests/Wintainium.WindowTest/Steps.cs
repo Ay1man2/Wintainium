@@ -25,6 +25,7 @@ internal static class Steps
         ("skip a version", SkipVersion),
         ("font choice", FontChoice),
         ("edit app", EditApp),
+        ("tags", Tags),
         ("menus and log", MenusAndLog),
         ("close", Close),
     ];
@@ -363,6 +364,48 @@ internal static class Steps
         app.Answer(edit, "Save");
         app.WaitForApps(SampleData.InListOrder);
         app.WaitUntilReady();
+        data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>A tag made in Edit shows in the row and above the list; tags filter, and a double-click on one never updates.</summary>
+    private static void Tags(AppWindow app, SampleData data)
+    {
+        const string tag = "Night Shift";
+        IReadOnlyList<string> filters = app.TagFilters;
+        True(filters.SequenceEqual(["Filter by GitHub", "Filter by Manual"]), $"the tags above the list are {string.Join(" | ", filters)}");
+        app.ToggleTag("Manual");
+        app.WaitForApps(SampleData.Manual);
+        app.ToggleTag("GitHub"); // an app has one source, so this takes its place
+        app.WaitForApps(SampleData.Updatable, SampleData.Missing, SampleData.AlsoUpToDate, SampleData.UpToDate);
+        app.ToggleTag("GitHub");
+        app.WaitForApps(SampleData.InListOrder);
+
+        foreach (string name in new[] { SampleData.Updatable, SampleData.UpToDate })
+        {
+            AutomationElement edit = OpenEdit(app, name);
+            app.Type(edit, "NewBox", name == SampleData.Updatable ? tag : "night  shift");
+            app.Press(edit, "Add tag");
+            app.Shot("edit");
+            app.Answer(edit, "Save");
+            app.WaitUntilReady();
+            True(data.Saved(name)!["tags"]?.ToJsonString() == $"[\"{tag}\"]", $"{name}'s tags were saved as {data.Saved(name)!["tags"]?.ToJsonString()}");
+        }
+
+        Row(app, SampleData.UpToDate, "GitHub", tag);
+        app.ToggleTag(tag);
+        app.WaitForApps(SampleData.Updatable, SampleData.UpToDate);
+        app.Shot("filtered");
+        app.Click("ShowAllTags");
+        app.WaitForApps(SampleData.InListOrder);
+
+        app.DoubleClickRowButton(tag);
+        Thread.Sleep(1000); // time for a wrong second click to be handled
+        app.WaitForNoDialog();
+        app.WaitForApps(SampleData.Updatable, SampleData.UpToDate);
+        app.Click("ShowAllTags");
         data.RestoreList();
         app.Click("BtnRefresh");
         app.WaitUntilReady();

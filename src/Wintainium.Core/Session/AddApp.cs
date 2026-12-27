@@ -231,6 +231,7 @@ public sealed partial class AddApp
 
         installed = null;
         AppEntry def = NewEntry(plan.Source, plan.AppName, plan.Prerelease);
+        def.Tags = plan.Tags;
         bool itch = plan.Source.Source == "itch";
         try
         {

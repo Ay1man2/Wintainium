@@ -2,6 +2,7 @@ using System.IO;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -35,6 +36,8 @@ public partial class MainWindow : Window
     private bool closeConfirmed;
     private bool closed;
     private readonly RowFilter filter = new();
+    private bool showingTags;
+    private bool tagClicked;
     private CancellationTokenSource? updating;
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
@@ -270,6 +273,7 @@ public partial class MainWindow : Window
         string? keep = Selected?.App;
         Grid.ItemsSource = rows;
         ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
+        ShowTagBar(rows);
         view.Filter = o => o is AppRow r && filter.Shows(r);
         if (keep is not null)
         {
@@ -453,6 +457,7 @@ public partial class MainWindow : Window
         {
             if (AddWindow.Run(this, session!, log, shell, threats) is not null)
             {
+                filter.Tags.Clear(); // or the new app could be hidden
                 await RefreshGridAsync(force: false);
             }
         });
@@ -462,6 +467,7 @@ public partial class MainWindow : Window
         {
             if (GetAppsWindow.Run(this, session!, log, shell, threats) > 0)
             {
+                filter.Tags.Clear();
                 await RefreshGridAsync(force: false);
             }
         });
@@ -478,6 +484,7 @@ public partial class MainWindow : Window
 
         if (ScanWindow.Run(this, session, scanExtra) > 0)
         {
+            filter.Tags.Clear();
             await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
         }
     }
@@ -519,6 +526,99 @@ public partial class MainWindow : Window
         filter.Change(Search.Text, OnlyUpdates.IsChecked == true);
         SearchHint.Visibility = string.IsNullOrEmpty(Search.Text) ? Visibility.Visible : Visibility.Collapsed;
         RefreshView();
+    }
+
+    /// <summary>The buttons above the list, one for each tag in it, and Show all while one is picked.</summary>
+    private void ShowTagBar(IEnumerable<AppRow> rows)
+    {
+        IReadOnlyList<TagCount> offer = filter.Tags.Offer(rows);
+        if (!offer.SequenceEqual(TagBar.Children.OfType<ToggleButton>().Select(b => (TagCount)b.Tag)))
+        {
+            TagBar.Children.Clear();
+            foreach (TagCount c in offer)
+            {
+                var b = new ToggleButton
+                {
+                    Style = (Style)FindResource("TagToggle"),
+                    DataContext = c.Tag,
+                    Tag = c,
+                    Content = $"{c.Tag.Text}  {c.Apps}",
+                    ToolTip = c.Tag.IsSource ? $"Only show apps from {c.Tag.Text}" : $"Only show apps tagged {c.Tag.Text}",
+                };
+                System.Windows.Automation.AutomationProperties.SetName(b, $"Filter by {c.Tag.Text}");
+                b.Checked += TagBar_Changed;
+                b.Unchecked += TagBar_Changed;
+                TagBar.Children.Add(b);
+            }
+
+            var all = new Button { Style = (Style)FindResource("TagClear"), Content = "Show all" };
+            System.Windows.Automation.AutomationProperties.SetAutomationId(all, "ShowAllTags");
+            all.Click += (_, _) =>
+            {
+                filter.Tags.Clear();
+                ShowPickedTags();
+            };
+            TagBar.Children.Add(all);
+        }
+
+        TagBar.Visibility = offer.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        MarkPickedTags();
+    }
+
+    private void MarkPickedTags()
+    {
+        showingTags = true;
+        foreach (ToggleButton b in TagBar.Children.OfType<ToggleButton>())
+        {
+            b.IsChecked = filter.Tags.Picked.Contains(((TagCount)b.Tag).Tag);
+        }
+
+        foreach (Button all in TagBar.Children.OfType<Button>())
+        {
+            all.Visibility = filter.Tags.Picked.Count > 0 ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        showingTags = false;
+    }
+
+    private void ShowPickedTags()
+    {
+        filter.TagsChanged();
+        MarkPickedTags();
+        RefreshView();
+    }
+
+    private void TagBar_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!showingTags)
+        {
+            filter.Tags.Toggle(((TagCount)((ToggleButton)sender).Tag).Tag);
+            ShowPickedTags();
+        }
+    }
+
+    /// <summary>A tag in a row does the same as its button above the list.</summary>
+    private void RowTag_Click(object sender, RoutedEventArgs e)
+    {
+        if (TagBar.IsVisible && ((FrameworkElement)sender).DataContext is AppTag tag)
+        {
+            tagClicked = true;
+            filter.Tags.Toggle(tag);
+            ShowPickedTags();
+        }
+    }
+
+    /// <summary>After a click on a tag another row may be under the mouse: a second quick click must not update it.</summary>
+    private void Grid_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 1)
+        {
+            tagClicked = false;
+        }
+        else if (tagClicked)
+        {
+            e.Handled = true;
+        }
     }
 
     private async void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)

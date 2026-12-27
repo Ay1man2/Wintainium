@@ -127,6 +127,24 @@
     <Setter Property="Padding" Value="6,5"/>
   </Style>
 
+  <!-- BoxInput without WPF's white background while it is off -->
+  <Style TargetType="TextBox" x:Key="BoxField" BasedOn="{StaticResource BoxInput}">
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2">
+            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#CBA6F7"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.5"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- One of a few answers side by side: looks and works like the rows of a choice. -->
   <Style TargetType="RadioButton" x:Key="BoxOption">
     <Setter Property="Background" Value="#313244"/>
