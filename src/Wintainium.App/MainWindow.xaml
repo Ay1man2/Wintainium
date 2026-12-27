@@ -266,12 +266,29 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Installed" Binding="{Binding Installed}" Width="1.2*" MinWidth="84"/>
-        <DataGridTextColumn Header="Latest" Binding="{Binding Latest}" Width="1.5*">
+        <DataGridTextColumn Header="Installed" Binding="{Binding InstalledCell.Text}" Width="1.7*" MinWidth="84">
           <DataGridTextColumn.ElementStyle>
             <Style TargetType="TextBlock">
               <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-              <Setter Property="ToolTip" Value="{Binding Latest}"/>
+              <Setter Property="ToolTip" Value="{Binding InstalledCell.Tip}"/>
+              <Style.Triggers>
+                <!-- a build date, not a version number -->
+                <DataTrigger Binding="{Binding InstalledCell.Dim}" Value="True"><Setter Property="Foreground" Value="#7F849C"/></DataTrigger>
+                <DataTrigger Binding="{Binding InstalledCell.Tip}" Value=""><Setter Property="ToolTip" Value="{x:Null}"/></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DataGridTextColumn.ElementStyle>
+        </DataGridTextColumn>
+        <DataGridTextColumn Header="Latest" Binding="{Binding LatestCell.Text}" Width="1.7*" MinWidth="84">
+          <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock">
+              <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+              <Setter Property="ToolTip" Value="{Binding LatestCell.Tip}"/>
+              <Style.Triggers>
+                <!-- a build date, not a version number -->
+                <DataTrigger Binding="{Binding LatestCell.Dim}" Value="True"><Setter Property="Foreground" Value="#7F849C"/></DataTrigger>
+                <DataTrigger Binding="{Binding LatestCell.Tip}" Value=""><Setter Property="ToolTip" Value="{x:Null}"/></DataTrigger>
+              </Style.Triggers>
             </Style>
           </DataGridTextColumn.ElementStyle>
         </DataGridTextColumn>

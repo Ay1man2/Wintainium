@@ -16,6 +16,8 @@ public sealed class AppRow : INotifyPropertyChanged
     private string installed = "";
     private string latest = "";
     private string latestTag = "";
+    private VersionCell installedCell = VersionCell.Empty;
+    private VersionCell latestCell = VersionCell.Empty;
     private StaleInfo? stale;
     private string problem = "";
     private string released = "";
@@ -50,6 +52,12 @@ public sealed class AppRow : INotifyPropertyChanged
 
     /// <summary>The latest tag alone.</summary>
     public string LatestTag { get => latestTag; init => latestTag = value; }
+
+    /// <summary><see cref="Installed"/> as the list shows it.</summary>
+    public VersionCell InstalledCell { get => installedCell; init => installedCell = value; }
+
+    /// <summary><see cref="Latest"/> as the list shows it.</summary>
+    public VersionCell LatestCell { get => latestCell; init => latestCell = value; }
 
     public StaleInfo? Stale { get => stale; init => stale = value; }
 
@@ -90,6 +98,8 @@ public sealed class AppRow : INotifyPropertyChanged
         installed = fresh.installed;
         latest = fresh.latest;
         latestTag = fresh.latestTag;
+        installedCell = fresh.installedCell;
+        latestCell = fresh.latestCell;
         stale = fresh.stale;
         problem = fresh.problem;
         released = fresh.released;
