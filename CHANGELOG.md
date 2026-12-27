@@ -5,12 +5,12 @@
 ### Added
 - **Scan** finds more of the apps you have. It also reads Windows' own list of installed apps, so it finds apps wherever their setup put them.
   - It recognizes 13 more apps: 7-Zip, Audacity, Git, HandBrake, Joplin, KeePassXC, LocalSend, Notepad++, OBS Studio, PowerToys, Prism Launcher, ShareX and WinMerge.
-  - When an installed app recorded its own GitHub, GitLab, Codeberg or itch.io page, or you downloaded it from one, Scan shows that link. Nothing is selected: open the page, and press **Use this link** if it's the right one. Wintainium then checks that the page has releases. It never searches for a page.
-  - The rest are listed under **Other apps on this PC** with the version you have, so nothing is left out without a word. **Add link...** takes a page you know. Entries from Microsoft and Steam, drivers and runtimes are only counted.
+  - When an installed app recorded its own GitHub, GitLab, Codeberg or itch.io page, or you downloaded it from one, Scan shows that link. Nothing is selected: open the page, and select the app if it's the right one. Wintainium then checks that the page has releases. It never searches for a page.
+  - The rest have their own list, **Can't track updates**, with the version you have, so you can skip them without scrolling. **Add link...** takes a page you know. Entries from Microsoft and Steam, drivers and runtimes are only counted.
 - Apps that only have an ordinary website can be added too. Their status is **can't track**: the list shows the version you have, and **Open page** opens the website. They never show **UPDATE** or "up to date".
 
 ### Changed
-- The status "check manually" is now called **can't track**.
+- The status "check manually" is now called **can't track**, in blue so it's easier to see.
 - When a check fails, the log says what the site answered, such as "refused the check (403)", instead of always "didn't answer". **lookup failed** now comes with its reason.
 - **Scan** is a button in the toolbar again, next to **Get apps**, instead of an item under **More**. **Re-check all** and **Setup** stay under **More**.
 

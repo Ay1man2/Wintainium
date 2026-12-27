@@ -82,7 +82,7 @@ public static class ScanPicker
         int links = rows.Count(r => r.Candidate.Kind == CandidateKind.Linked);
         int known = rows.Count(r => r.Candidate.Kind is CandidateKind.Known or CandidateKind.Found or CandidateKind.Download);
         string look = links == 0 ? ""
-            : $" {links} installed app{(links != 1 ? "s have" : " has")} a project page to check for updates: open it, and use the link if it's the right one.";
+            : $" {links} installed app{(links != 1 ? "s have" : " has")} a project page to check for updates: open it, and select the app if it's the right one.";
         if (known == 0)
         {
             return ("Nothing new that Wintainium recognizes." + look, false);
@@ -125,8 +125,10 @@ public static class ScanPicker
         return string.Join("\n", lines);
     }
 
-    /// <summary>The heading above the apps without a source to check.</summary>
-    public static string OthersLabel(int count) => $"Other apps on this PC ({count})";
+    /// <summary>The names of the window's two lists: apps with a page to check, and apps without one.</summary>
+    public static string TrackLabel(int count) => $"Can track updates ({count})";
+
+    public static string CantTrackLabel(int count) => $"Can't track updates ({count})";
 
     /// <summary>What an accepted link means for the app.</summary>
     public static string LinkResult(LinkCheck link)

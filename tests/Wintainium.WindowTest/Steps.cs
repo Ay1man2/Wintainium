@@ -243,11 +243,11 @@ internal static class Steps
     {
         app.Click("BtnScan");
         AutomationElement scan = app.Dialog("Find apps you already have");
-        app.WaitFor("the scan to finish and list this PC's installed apps", () => AppWindow.HasOtherApps(scan));
+        app.WaitFor("the scan to finish and list this PC's installed apps", () => AppWindow.HasCantTrack(scan));
         app.Shot("found");
-        AppWindow.OpenOtherApps(scan);
+        AppWindow.OpenCantTrack(scan);
         app.WaitFor("a place to paste a link", () => AppWindow.IsShown(scan, "Add link..."));
-        app.Shot("other apps");
+        app.Shot("cannot track");
         app.Answer(scan, "Close");
         app.WaitUntilReady();
         True(data.ListUnchanged, "closing Scan changed wintainium-apps.json");

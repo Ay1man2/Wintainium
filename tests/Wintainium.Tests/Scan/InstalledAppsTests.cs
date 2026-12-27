@@ -256,9 +256,10 @@ public sealed class InstalledAppsTests : IDisposable
     [Fact]
     public void Window_texts()
     {
-        Assert.Equal("Nothing new that Wintainium recognizes. 1 installed app has a project page to check for updates: open it, and use the link if it's the right one.", ScanPicker.Summary([Pick(CandidateKind.Linked)]).Text);
+        Assert.Equal("Nothing new that Wintainium recognizes. 1 installed app has a project page to check for updates: open it, and select the app if it's the right one.", ScanPicker.Summary([Pick(CandidateKind.Linked)]).Text);
         Assert.Equal("Found 1 app.", ScanPicker.Summary([Pick(CandidateKind.Known), Pick(CandidateKind.Unknown)]).Text);
         Assert.Equal("Not shown: 3 installed items from Microsoft or Steam, or that are drivers and runtimes.", ScanPicker.Footer(0, [], 3));
-        Assert.Equal("Other apps on this PC (12)", ScanPicker.OthersLabel(12));
+        Assert.Equal("Can track updates (3)", ScanPicker.TrackLabel(3));
+        Assert.Equal("Can't track updates (12)", ScanPicker.CantTrackLabel(12));
     }
 }

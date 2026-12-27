@@ -75,14 +75,20 @@ public partial class ScanWindow : Window
             SLinked.Children.RemoveAt(2);
         }
 
-        while (SOthers.Children.Count > 1)
+        foreach (StackPanel group in new[] { SSites, SNoSource })
         {
-            SOthers.Children.RemoveAt(1);
+            while (group.Children.Count > 1)
+            {
+                group.Children.RemoveAt(1);
+            }
+
+            group.Visibility = Visibility.Collapsed;
         }
 
+        SKnown.Visibility = Visibility.Collapsed;
         SLinked.Visibility = Visibility.Collapsed;
-        SOther.Visibility = Visibility.Collapsed;
-        SOther.IsChecked = false;
+        STabs.Visibility = Visibility.Collapsed;
+        STrack.IsChecked = true;
         SFolder.IsEnabled = false;
         SHidden.IsEnabled = false;
         SAdd.IsEnabled = false;
@@ -147,12 +153,11 @@ public partial class ScanWindow : Window
             }
         }
 
-        SOther.Content = ScanPicker.OthersLabel(others.Count);
-        SOther.Visibility = others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
         hidden = res.Hidden;
         SExtra.Text = ScanPicker.Footer(res.ModCount, extraRoots, res.LeftOut);
         UpdateSummary();
+        // with nothing to show in the first list, start with the other one
+        SNoTrack.IsChecked = rows.Count == 0 && others.Count > 0;
     }
 
     private void AddRow(ScanPick pick)
@@ -269,19 +274,27 @@ public partial class ScanWindow : Window
         rows.Add(row);
     }
 
-    /// <summary>The other apps can be a hundred rows, so they are made when they are first shown.</summary>
-    private void SOther_Changed(object sender, RoutedEventArgs e)
+    /// <summary>Shows one of the two lists. The apps without a source can be a hundred rows, so they are made when they are first shown.</summary>
+    private void Tab_Checked(object sender, RoutedEventArgs e)
     {
-        bool open = SOther.IsChecked == true;
-        if (open && SOthers.Children.Count == 1)
+        if (!IsInitialized)
+        {
+            return;
+        }
+
+        bool cant = SNoTrack.IsChecked == true;
+        if (cant && SSites.Children.Count + SNoSource.Children.Count == 2)
         {
             foreach (ScanPick p in others)
             {
-                AddAppRow(p, SOthers);
+                StackPanel group = p.Candidate.Kind == CandidateKind.Website ? SSites : SNoSource;
+                group.Visibility = Visibility.Visible;
+                AddAppRow(p, group);
             }
         }
 
-        SOthers.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        STrackPage.Visibility = cant ? Visibility.Collapsed : Visibility.Visible;
+        SNoTrackPage.Visibility = cant ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -296,11 +309,13 @@ public partial class ScanWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var check = new CheckBox { Style = (Style)FindResource("BoxTickOnly"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 12, 0) };
+        // a row of one line is level with its button
+        int top = c.Link.Length > 0 ? 0 : 6;
+        var check = new CheckBox { Style = (Style)FindResource("BoxTickOnly"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, top + 1, 12, 0) };
         System.Windows.Automation.AutomationProperties.SetName(check, c.Name);
-        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var stack = new StackPanel { Margin = new Thickness(0, top, 0, 0) };
         Grid.SetColumn(stack, 1);
-        // three buttons go below the text, so a long link keeps its line
+        // their buttons go below the text, so a long link keeps its line
         bool below = c.Kind == CandidateKind.Linked;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = below ? new Thickness(-8, 8, 0, 0) : new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
         Grid.SetColumn(buttons, 2);
@@ -332,8 +347,8 @@ public partial class ScanWindow : Window
         title.Inlines.Add(new System.Windows.Documents.Run("   " + (c.Version.Length > 0 ? c.Version : "version unknown")) { Foreground = Palette.Muted });
         title.ToolTip = string.Join("\n", new[] { c.Publisher, c.Exe }.Where(t => t.Length > 0)) is { Length: > 0 } tip ? tip : null;
         stack.Children.Add(title);
-        TextBlock from = Line(c.Link.Length > 0 ? $"{c.From}: {c.Link}" : "No update source", Palette.Muted);
-        TextBlock result = Line(c.Kind == CandidateKind.Website ? "Can't track updates" : "", Palette.Muted);
+        TextBlock from = Line(c.Link.Length > 0 ? $"{c.From}: {c.Link}" : "", Palette.Muted);
+        TextBlock result = Line("", Palette.Muted);
 
         // the box to paste a link into, shown by Add link...
         var linkBox = new TextBox { Style = (Style)FindResource("BoxInput"), VerticalContentAlignment = VerticalAlignment.Center };
@@ -346,7 +361,6 @@ public partial class ScanWindow : Window
         stack.Children.Add(typed);
 
         string page = c.Link;
-        Button? use = null;
         Button? addLink = null;
         Button? hide = null;
         Button? open = null;
@@ -415,7 +429,7 @@ public partial class ScanWindow : Window
             Say(from, $"{(page == c.Link ? c.From : "Your link")}: {page}", Palette.Muted);
             Say(result, ScanPicker.LinkResult(got), pick.CantTrack ? Amber : Palette.Green);
             typed.Visibility = Visibility.Collapsed;
-            foreach (Button? b in new[] { use, addLink, hide })
+            foreach (Button? b in new[] { addLink, hide })
             {
                 if (b is not null)
                 {
@@ -442,7 +456,6 @@ public partial class ScanWindow : Window
         open.Visibility = page.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (c.Kind == CandidateKind.Linked)
         {
-            use = Add("Use this link", "Primary", "Check this page for updates of " + c.Name, async (_, _) => await UseAsync(c.Link));
             hide = Add("Don't show again", "Btn", "Leave this out of future scans (Show hidden brings it back)", (_, _) => Hide(row));
         }
 
@@ -465,7 +478,7 @@ public partial class ScanWindow : Window
                 return;
             }
 
-            // ticking is the same as Use this link; without a link it asks for one
+            // ticking accepts the link shown, which is checked first; without a link it asks for one
             if (pick.NeedsLink)
             {
                 Tick(false);
@@ -545,7 +558,13 @@ public partial class ScanWindow : Window
 
     private void UpdateSummary()
     {
-        (string text, bool good) = ScanPicker.Summary([.. rows.Select(r => r.Pick)]);
+        // apps without a source get their rows late, so they are counted from their own list
+        ScanPick[] track = [.. rows.Select(r => r.Pick).Except(others)];
+        (string text, bool good) = ScanPicker.Summary([.. track, .. others]);
+        STabs.Visibility = track.Length + others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        STrack.Content = ScanPicker.TrackLabel(track.Length);
+        SNoTrack.Content = ScanPicker.CantTrackLabel(others.Count);
+        SKnown.Visibility = track.Any(p => p.Candidate.Kind != CandidateKind.Linked) ? Visibility.Visible : Visibility.Collapsed;
         SLinked.Visibility = rows.Exists(r => r.Pick.Candidate.Kind == CandidateKind.Linked) ? Visibility.Visible : Visibility.Collapsed;
         SStatus.Text = text;
         SStatus.Foreground = good ? Palette.Green : Amber;

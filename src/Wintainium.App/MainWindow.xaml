@@ -171,6 +171,10 @@
                   <Setter TargetName="pill" Property="Background" Value="#26352B"/>
                   <Setter TargetName="pt" Property="Foreground" Value="#A6E3A1"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="can't track">
+                  <Setter TargetName="pill" Property="Background" Value="#3F5178"/>
+                  <Setter TargetName="pt" Property="Foreground" Value="#D6E4FF"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="lookup failed">
                   <Setter TargetName="pill" Property="Background" Value="#3B2530"/>
                   <Setter TargetName="pt" Property="Foreground" Value="#F38BA8"/>
