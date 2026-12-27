@@ -160,26 +160,26 @@ public sealed class TagTests
         Directory.CreateDirectory(dir.File("wintainium-apps.json/x")); // a folder in its place: nothing can be written
         var prompts = new FakePrompts();
         prompts.Confirms.Enqueue(true);
-        Assert.ThrowsAny<Exception>(() => DeleteTags.Run(s, [AppTag.Own("Emulators")], prompts));
+        Assert.ThrowsAny<Exception>(() => DeleteTag.Run(s, AppTag.Own("Emulators"), prompts));
         Assert.Equal(before, s.List.Entries.Select(e => e.Json.ToJsonString()));
         Assert.Equal(["Old"], s.Settings.Tags);
     }
 
     [Fact]
-    public void Deleted_tags_are_gone_from_every_app_and_their_colors_too()
+    public void A_deleted_tag_is_gone_from_every_app_and_its_color_too()
     {
         using var dir = new TempDir();
         using AppSession s = Open(dir, """{ "tags": ["Emulators", "Kept", "Old", "Tools"], "tagColors": { "Emulators": "green", "Tools": "red" } }""");
         var prompts = new FakePrompts();
         prompts.Confirms.Enqueue(true);
-        Assert.True(DeleteTags.Run(s, [new AppTag("GitHub", "github"), AppTag.Own("EMULATORS"), AppTag.Own("Kept")], prompts));
-        Assert.Equal("EMULATORS: 2 apps\nKept: 0 apps\n\nThe apps stay in your list and only lose the tags. This can't be undone.\nDelete these 2 tags?", prompts.Asked.Single());
+        Assert.True(DeleteTag.Run(s, AppTag.Own("EMULATORS"), prompts));
+        Assert.Equal("2 apps have this tag. The apps stay in your list and only lose the tag. This can't be undone.\nDelete the tag \"EMULATORS\"?", prompts.Asked.Single());
         Assert.Empty(prompts.YesDefaults);
         AppList list = AppList.Load(dir.File("wintainium-apps.json"), new MemoryLog());
         Assert.Equal(["Old", "", "Tools"], list.Entries.Select(e => string.Join(',', e.Tags)));
         Assert.Equal(["A", "B", "C"], list.Entries.Select(e => e.Name));
         Settings saved = Settings.Load(dir.File("wintainium-settings.json"));
-        Assert.Equal(["Old", "Tools"], saved.Tags);
+        Assert.Equal(["Kept", "Old", "Tools"], saved.Tags);
         Assert.Equal("""{"Tools":"red"}""", saved["tagColors"]!.ToJsonString());
     }
 
@@ -191,9 +191,9 @@ public sealed class TagTests
         string before = File.ReadAllText(dir.File("wintainium-apps.json"));
         var prompts = new FakePrompts();
         prompts.Confirms.Enqueue(false);
-        Assert.False(DeleteTags.Run(s, [AppTag.Own("Tools")], prompts));
+        Assert.False(DeleteTag.Run(s, AppTag.Own("Tools"), prompts));
         Assert.Equal("1 app has this tag. The app stays in your list and only loses the tag. This can't be undone.\nDelete the tag \"Tools\"?", prompts.Asked.Single());
-        Assert.False(DeleteTags.Run(s, [new AppTag("GitHub", "github")], prompts));
+        Assert.False(DeleteTag.Run(s, new AppTag("GitHub", "github"), prompts));
         Assert.Single(prompts.Asked);
         Assert.Equal(before, File.ReadAllText(dir.File("wintainium-apps.json")));
     }

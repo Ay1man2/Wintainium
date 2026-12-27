@@ -197,17 +197,12 @@ public sealed class Settings
         }
     }
 
-    /// <summary>Forgets own tags for good, with their colours.</summary>
-    public void RemoveTags(IReadOnlyList<string> names)
+    /// <summary>Forgets an own tag for good, with its colour.</summary>
+    public void RemoveTag(string name)
     {
-        ArgumentNullException.ThrowIfNull(names);
-        var values = new Dictionary<string, JsonNode?> { ["tags"] = AppTags.ToJson(Tags.Except(names, StringComparer.OrdinalIgnoreCase)) };
-        foreach (string name in names)
-        {
-            SetTagColor(AppTag.Own(name), AppTags.DefaultColor(AppTag.Own(name)));
-        }
-
-        Save(values);
+        AppTag tag = AppTag.Own(name);
+        SetTagColor(tag, AppTags.DefaultColor(tag));
+        Save(new Dictionary<string, JsonNode?> { ["tags"] = AppTags.ToJson(Tags.Except([name], StringComparer.OrdinalIgnoreCase)) });
     }
 
     /// <summary>Apart, so an own tag called "GitHub" can have another colour than the source.</summary>

@@ -158,6 +158,9 @@ internal sealed class AppWindow : IDisposable
         return d;
     }
 
+    /// <summary>True while a dialog that has this text is there.</summary>
+    public bool IsOpen(string text) => OtherWindows(titled: true).Any(w => Texts(w).Any(t => t.Contains(text, StringComparison.Ordinal)));
+
     /// <summary>Presses a dialog's button by its text and waits until every dialog is gone.</summary>
     public void Answer(AutomationElement dialog, string button)
     {

@@ -88,16 +88,10 @@
                         AutomationProperties.Name="Clear filter" Click="ClearTags_Click">
                   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE894;"/><TextBlock Text="Clear filter"/></StackPanel>
                 </Button>
-                <Button x:Name="DeleteTag" DockPanel.Dock="Left" Style="{StaticResource Btn}" Margin="0,0,8,0" Padding="10,5" Click="DeleteTag_Click">
-                  <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE74D;"/><TextBlock x:Name="DeleteTagText"/></StackPanel>
+                <Button x:Name="ManageTags" Style="{StaticResource Btn}" HorizontalAlignment="Right" Margin="0" Padding="10,5"
+                        AutomationProperties.Name="Manage tags" ToolTip="Change a tag's color or delete it" Click="ManageTags_Click">
+                  <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE70F;"/><TextBlock Text="Manage tags"/></StackPanel>
                 </Button>
-                <!-- one of the two shows: the button once a tag is picked -->
-                <Grid>
-                  <TextBlock x:Name="ColorHint" Text="Right-click a tag to change its color or delete it" Foreground="#6C7086" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                  <Button x:Name="ChangeColor" Style="{StaticResource Btn}" HorizontalAlignment="Right" Margin="0" Padding="10,5" Click="ChangeColor_Click">
-                    <DockPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE790;"/><TextBlock x:Name="ChangeColorText" TextTrimming="CharacterEllipsis"/></DockPanel>
-                  </Button>
-                </Grid>
               </DockPanel>
             </Border>
             <!-- many tags scroll -->
