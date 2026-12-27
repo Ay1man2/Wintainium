@@ -254,14 +254,14 @@
         <DataGridTemplateColumn Header="Source and tags" Width="2.8*" MinWidth="110" SortMemberPath="TagsText">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <!-- tags that don't fit are counted at the end; the tooltip names them all -->
+              <!-- long names are cut off, and tags that don't fit are counted at the end; the tooltip names them all -->
               <ItemsControl ItemsSource="{Binding Tags}" Focusable="False" ToolTip="{Binding TagsText}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><ui:TagLine/></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Button Style="{StaticResource TagButton}" Content="{Binding Text}" Focusable="False"
+                    <Button Style="{StaticResource TagButton}" Content="{Binding Text}" Focusable="False" MaxWidth="112"
                             AutomationProperties.Name="{Binding Text}" Click="RowTag_Click"/>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
