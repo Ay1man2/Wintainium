@@ -580,7 +580,8 @@ public partial class MainWindow : Window
         ColorHint.Visibility = picked.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         if (picked.Count > 0)
         {
-            ChangeColorText.Text = $"Change color of {picked[^1].Text}...";
+            ChangeColorText.Text = $"Change color of {picked[^1].Text}";
+            ChangeColor.ToolTip = ChangeColorText.Text; // a long name is cut off on the button
             System.Windows.Automation.AutomationProperties.SetName(ChangeColor, ChangeColorText.Text);
         }
 

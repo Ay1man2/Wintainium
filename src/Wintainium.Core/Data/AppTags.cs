@@ -24,7 +24,7 @@ public sealed record AppTag(string Text, string Kind)
 public static class AppTags
 {
     /// <summary>Longest name that can be typed.</summary>
-    public const int MaxLength = 30;
+    public const int MaxLength = 20;
 
     /// <summary>The colours to pick from.</summary>
     public static readonly IReadOnlyList<string> Colors = ["purple", "blue", "sky", "teal", "green", "yellow", "orange", "red", "pink", "gray"];

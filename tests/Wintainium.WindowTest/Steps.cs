@@ -417,7 +417,7 @@ internal static class Steps
                 tags = app.OpenTags();
                 AppWindow.ToggleTag(tags, t);
                 app.Shot("change");
-                app.Press(tags, $"Change color of {t}...");
+                app.Press(tags, $"Change color of {t}");
             }
 
             AutomationElement color = app.Dialog($"Which color for {t}?");

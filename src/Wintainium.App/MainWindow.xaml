@@ -79,7 +79,7 @@
       </Button>
       <Popup x:Name="TagPopup" DockPanel.Dock="Left" PlacementTarget="{Binding ElementName=BtnTags}" Placement="Bottom" VerticalOffset="4"
              StaysOpen="False" AllowsTransparency="True" PreviewKeyDown="TagPopup_PreviewKeyDown">
-        <Border Background="#181825" BorderBrush="#45475A" BorderThickness="1" CornerRadius="8" Padding="14,12,10,8" Width="400">
+        <Border Background="#181825" BorderBrush="#45475A" BorderThickness="1" CornerRadius="8" Padding="14,12,10,8" Width="480">
           <DockPanel TextElement.Foreground="#A6ADC8" TextElement.FontFamily="{DynamicResource UiFont}" TextElement.FontSize="13">
             <!-- buttons like the toolbar's, below a line, so they don't look like tags -->
             <Border DockPanel.Dock="Bottom" BorderBrush="#313244" BorderThickness="0,1,0,0" Margin="0,6,4,0" Padding="0,10,0,2">
