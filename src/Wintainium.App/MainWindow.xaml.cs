@@ -576,6 +576,13 @@ public partial class MainWindow : Window
 
         showingTags = false;
         ShowAllTags.IsEnabled = picked.Count > 0;
+        ChangeColor.Visibility = picked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ColorHint.Visibility = picked.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (picked.Count > 0)
+        {
+            ChangeColor.Content = $"Change color of {picked[^1].Text}...";
+        }
+
         PickedTags.Children.Clear();
         foreach (AppTag tag in picked)
         {
@@ -637,6 +644,16 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>The color of the tag picked last, for those who don't think of a right-click.</summary>
+    private void ChangeColor_Click(object sender, RoutedEventArgs e)
+    {
+        TagPopup.IsOpen = false;
+        if (filter.Tags.Picked.Count > 0)
+        {
+            TagColors.Current.Change(this, filter.Tags.Picked[^1]);
+        }
+    }
+
     private void ShowAllTags_Click(object sender, RoutedEventArgs e)
     {
         filter.Tags.Clear();
@@ -653,6 +670,7 @@ public partial class MainWindow : Window
             DataContext = tag,
             Content = $"{tag.Text}  ×",
             Padding = new Thickness(9, 5, 9, 5),
+            MaxWidth = double.PositiveInfinity, // a cut-off text would lose its ×
             ToolTip = "Click to stop filtering by this tag",
         };
         System.Windows.Automation.AutomationProperties.SetName(b, $"Stop filtering by {tag.Text}");

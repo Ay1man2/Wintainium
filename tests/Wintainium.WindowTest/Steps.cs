@@ -408,7 +408,18 @@ internal static class Steps
 
         foreach (string t in new[] { tag, "GitHub" })
         {
-            AppWindow.Press(app.RightClickRowButton(t)[$"Change color of {t}..."]);
+            if (t == tag)
+            {
+                AppWindow.Press(app.RightClickRowButton(t)[$"Change color of {t}..."]);
+            }
+            else
+            {
+                tags = app.OpenTags();
+                AppWindow.ToggleTag(tags, t);
+                app.Shot("change");
+                app.Press(tags, $"Change color of {t}...");
+            }
+
             AutomationElement color = app.Dialog($"Which color for {t}?");
             app.Pick(color, "Green");
             app.Shot("color");
@@ -418,6 +429,7 @@ internal static class Steps
 
         True(data.SavedColors == """{"Night Shift":"green"} {"GitHub":"green"}""", $"the colors were saved as {data.SavedColors}");
         app.Shot("green");
+        app.DropTag("GitHub");
         data.RestoreList();
         app.Click("BtnRefresh");
         app.WaitUntilReady();

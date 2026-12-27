@@ -25,13 +25,14 @@
     </Setter>
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="Padding" Value="7,2"/>
+    <Setter Property="MaxWidth" Value="194"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{StaticResource BoxFocus}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ButtonBase">
           <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-            <TextBlock Text="{TemplateBinding Content}" TextTrimming="CharacterEllipsis" MaxWidth="180"/>
+            <TextBlock Text="{TemplateBinding Content}" TextTrimming="CharacterEllipsis"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
@@ -43,6 +44,7 @@
 
   <!-- A tag to pick: purple while it is, like every other choice. -->
   <Style TargetType="ToggleButton" x:Key="TagToggle" BasedOn="{StaticResource TagButton}">
+    <Setter Property="MaxWidth" Value="Infinity"/>
     <Setter Property="Padding" Value="10,4"/>
     <Setter Property="Margin" Value="2,0,4,6"/>
     <Setter Property="Template">
@@ -75,6 +77,7 @@
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Foreground" Value="#A6ADC8"/>
     <Setter Property="Padding" Value="10,4"/>
+    <Setter Property="MaxWidth" Value="Infinity"/>
     <Style.Triggers>
       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
     </Style.Triggers>
