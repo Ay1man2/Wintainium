@@ -559,7 +559,7 @@ public partial class MainWindow : Window
                     ToolTip = c.Tag.IsSource ? "Right-click to change its color" : "Right-click to change its color or delete it",
                 };
                 System.Windows.Automation.AutomationProperties.SetName(b, $"Filter by {c.Tag.Text}");
-                TagColorMenu.Add(b, c.Tag, c.Tag.IsSource ? null : async () => await DeleteTagAsync(c.Tag, prompts));
+                TagColorMenu.Add(b, c.Tag, c.Tag.IsSource ? null : () => DeleteTagAsync(c.Tag, prompts, () => { }));
                 b.Checked += TagToggle_Changed;
                 b.Unchecked += TagToggle_Changed;
                 (c.Tag.IsSource ? SourceTags : OwnTags).Children.Add(b);
@@ -654,19 +654,17 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Deletes an own tag for good, after asking in the window it was chosen in.</summary>
-    private async Task<bool> DeleteTagAsync(AppTag tag, IUserPrompts ask)
+    private async void DeleteTagAsync(AppTag tag, IUserPrompts ask, Action deleted)
     {
         TagPopup.IsOpen = false;
-        bool deleted = false;
         await RunBusyAsync("Deleting...", async () =>
         {
-            deleted = DeleteTag.Run(session!, tag, ask);
-            if (deleted)
+            if (DeleteTag.Run(session!, tag, ask))
             {
+                deleted(); // before the refresh, which can take a while
                 await RefreshGridAsync(force: false);
             }
         });
-        return deleted;
     }
 
     private void ClearTags_Click(object sender, RoutedEventArgs e)

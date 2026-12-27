@@ -13,14 +13,15 @@ namespace Wintainium.App.Ui;
 /// </summary>
 public partial class ManageTagsWindow : BoxWindow
 {
-    private readonly Func<AppTag, IUserPrompts, Task<bool>> delete;
+    private readonly Action<AppTag, IUserPrompts, Action> delete;
     private readonly WindowPrompts prompts;
 
-    /// <param name="delete">Asks, deletes the tag and shows the list without it. True when it was deleted.</param>
-    public ManageTagsWindow(Window owner, IEnumerable<TagCount> tags, WindowLog log, Func<AppTag, IUserPrompts, Task<bool>> delete)
+    /// <param name="delete">Asks and deletes the tag; calls the action once it is deleted.</param>
+    public ManageTagsWindow(Window owner, IEnumerable<TagCount> tags, WindowLog log, Action<AppTag, IUserPrompts, Action> delete)
     {
         ArgumentNullException.ThrowIfNull(tags);
         InitializeComponent();
+        BoxesBelow = true;
         Over(owner);
         this.delete = delete;
         prompts = new WindowPrompts(this, log);
@@ -70,12 +71,13 @@ public partial class ManageTagsWindow : BoxWindow
         }
     }
 
-    private async void Delete(RadioButton tag)
+    private void Delete(RadioButton tag)
     {
-        if (await delete(((TagCount)tag.Tag).Tag, prompts))
+        tag.IsChecked = true; // a right-click may be on another one than the selected one
+        delete(((TagCount)tag.Tag).Tag, prompts, () =>
         {
             OwnTags.Children.Remove(tag);
             ShowSelected();
-        }
+        });
     }
 }
