@@ -19,6 +19,13 @@ public sealed class UiShell : IShell
 
     public void Start(string file, string workingDirectory) => OnUi(() => inner.Start(file, workingDirectory));
 
+    public Task StartSetup(string file, string workingDirectory)
+    {
+        Task? ended = null;
+        OnUi(() => ended = inner.StartSetup(file, workingDirectory));
+        return ended!;
+    }
+
     public void ShowInExplorer(string file) => OnUi(() => inner.ShowInExplorer(file));
 
     public void OpenFolder(string folder) => OnUi(() => inner.OpenFolder(folder));

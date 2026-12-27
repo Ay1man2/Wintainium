@@ -17,6 +17,9 @@ public sealed class InstallContext
 
     public IThreatInfo? Threats { get; init; }
 
+    /// <summary>What is installed on this PC, to find an app its setup installed; null when it can't be read.</summary>
+    public IInstalledPrograms? Installed { get; init; }
+
     /// <summary>Told how far an update is; null when nothing shows it.</summary>
     public IUpdateProgress? Progress { get; init; }
 

@@ -44,7 +44,7 @@ public partial class AddWindow : BoxWindow
         Over(owner);
         LeaveRoomBelow(owner);
         this.log = log;
-        add = session.AddApp(new WindowPrompts(this, log), shell, threats, new StepLog(this));
+        add = session.AddApp(new WindowPrompts(this, log), shell, threats, new StepLog(this), new SelfSetup.InstalledPrograms());
         Steps.ItemsSource = steps;
         DataObject.AddPastingHandler(LinkBox, (_, _) => Dispatcher.BeginInvoke(LookUpIfLink));
         ContentRendered += (_, _) => LinkBox.Focus();
@@ -289,7 +289,8 @@ public partial class AddWindow : BoxWindow
             SFile.Text = p.File?.Name ?? "";
             SFile.Visibility = When(p.File is not null);
             SPickFile.Visibility = When(p.File is null && p.Release.Files.Count > 0);
-            SFolder.Text = p.Folder;
+            SFolder.Text = p.IsSetup ? "Its own setup opens. Finish it, then check here that the right app was found." : p.Folder;
+            SFolderHead.Text = p.IsSetup ? "Installs with" : "Installs into";
 
             EVersion.Text = r is null ? "" : $"Latest version: {version}";
             EVersion.Visibility = When(r is not null);
@@ -304,6 +305,9 @@ public partial class AddWindow : BoxWindow
             FolderBox.Text = p.Folder;
             EFile.Text = p.File?.Name ?? (r is null ? "No release found" : p.Release.Files.Count > 0 ? "Not picked yet" : "No Windows download");
             EPickFile.IsEnabled = p.Release.Files.Count > 1;
+            SetupCheck.IsChecked = p.IsSetup;
+            SetupCheck.Visibility = When(p.CanBeEither);
+            FolderFields.Visibility = AskMain.Visibility = PackCheck.Visibility = When(!p.IsSetup);
             AskMain.IsChecked = p.AskMainProgram;
             PackCheck.IsChecked = p.PackWithoutProgram;
             HaveHead.Text = p.InstalledOnly ? "The game's .exe on this PC" : "The app's .exe, or a mod's folder";
@@ -333,7 +337,7 @@ public partial class AddWindow : BoxWindow
 
         int mine = ++checks;
         (string? missing, bool folder, bool inUse, string? listed) = await Task.Run(() =>
-            (p.Missing(), p.AlreadyInstalled && p.IsFolder, !p.AlreadyInstalled && p.FolderInUse, add.AlreadyListed(p)));
+            (p.Missing(), p.AlreadyInstalled && p.IsFolder, !p.AlreadyInstalled && !p.IsSetup && p.FolderInUse, add.AlreadyListed(p)));
         if (mine != checks || work is not null)
         {
             return;
@@ -391,6 +395,12 @@ public partial class AddWindow : BoxWindow
         p.AskMainProgram = AskMain.IsChecked == true;
         p.PackWithoutProgram = PackCheck.IsChecked == true;
         p.FolderIsLatest = IsLatest.IsChecked == true;
+    });
+
+    private void Setup_Changed(object sender, RoutedEventArgs e) => Changed(p =>
+    {
+        p.RunSetup = SetupCheck.IsChecked == true;
+        ShowPlan(edit: true);
     });
 
     private void Have_Checked(object sender, RoutedEventArgs e) => Changed(p =>

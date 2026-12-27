@@ -7,6 +7,7 @@
 - **Scan** is a button in the toolbar again, next to **Get apps**, instead of an item under **More**. **Re-check all** and **Setup** stay under **More**.
 
 ### Fixed
+- **Add app** with a setup file (an .msi, or an .exe such as `App-Setup-1.0.exe`) now runs that setup. It used to copy the setup file into the install folder and track it as if it were the app. While the setup is open Wintainium waits, then it looks for the installed app and asks you to check that it is the right one; **Browse** picks another program, and **Look again** searches once more. The entry then shows the installed app's version, opens the app, and updates through its installer. If a file's name doesn't say what it is but it looks like a setup inside, you are asked, and **Edit** in Add app has a check box to change it.
 - ES-DE can be checked again. The project moved and closed its release list on GitLab, so Wintainium reads the release file ES-DE publishes there instead. Entries you already have work without a change.
 - itch.io games can be checked again. Their pages now ask visitors to prove they aren't a bot, so Wintainium uses itch.io's public version check instead. It gives no release date, so a new version is dated when Wintainium first sees it, and counts as installed once the game's program has changed. Games whose Windows download has an unusual name, or no version, show "lookup failed" with the reason.
 
