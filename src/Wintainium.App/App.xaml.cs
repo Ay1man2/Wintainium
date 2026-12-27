@@ -16,7 +16,6 @@ public partial class App : Application
     {
         base.OnStartup(e);
         SelfSetup.WindowsIntegration.SetProcessAppId();
-        Ui.OpenLists.CloseWithApp(this);
         DispatcherUnhandledException += (_, ex) =>
         {
             // an error nothing else caught goes to the log pane instead of closing Wintainium
