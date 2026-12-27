@@ -128,6 +128,30 @@ public sealed class TagTests
         Assert.Equal("1", saved["mine"]!.ToJsonString());
     }
 
+    [Fact]
+    public void New_tags_are_saved_without_an_app_and_known_ones_keep_their_spelling()
+    {
+        using var dir = new TempDir();
+        using AppSession s = Open(dir, """{ "mine": 1 }""");
+        string list = File.ReadAllText(dir.File("wintainium-apps.json"));
+        Assert.Equal(["Night Shift", "Tools", "Arcade"], s.CreateTags(" Night  Shift, TOOLS,Arcade, arcade"));
+        Assert.Equal(["Arcade", "Emulators", "Night Shift", "Old", "Tools"], s.OwnTags);
+        Settings saved = Settings.Load(dir.File("wintainium-settings.json"));
+        Assert.Equal(["Arcade", "Emulators", "Night Shift", "Old", "Tools"], saved.Tags);
+        Assert.Equal("1", saved["mine"]!.ToJsonString());
+        Assert.Equal(list, File.ReadAllText(dir.File("wintainium-apps.json")));
+    }
+
+    [Fact]
+    public void A_new_tag_is_not_written_over_settings_that_cannot_be_read()
+    {
+        using var dir = new TempDir();
+        using AppSession s = Open(dir, "[1]");
+        Assert.Throws<IOException>(() => s.CreateTags("Arcade"));
+        Assert.Equal("[1]", File.ReadAllText(dir.File("wintainium-settings.json")));
+        Assert.Equal(["Tools"], s.CreateTags("tools")); // nothing to save
+    }
+
     [Theory]
     [InlineData("""{ "setupDone": true, "installRoot": """)]
     [InlineData("[1]")]

@@ -453,6 +453,11 @@ internal static class Steps
         app.Press(tags, "Manage tags");
         AutomationElement tagWindow = app.Dialog("Which tag do you want to change?");
         app.Pick(tagWindow, tag);
+        app.Type(tagWindow, "NewBox", "Arcade");
+        app.Press(tagWindow, "Add tag");
+        app.WaitFor("the new tag to be selected", () => app.IsPicked(tagWindow, "Arcade"));
+        app.Shot("new");
+        app.Pick(tagWindow, tag);
         app.Press(tagWindow, "Delete tag");
         AutomationElement delete = app.Dialog($"Delete the tag \"{tag}\"?");
         app.Shot("delete");
@@ -461,7 +466,9 @@ internal static class Steps
         app.WaitUntilReady();
         app.Answer(app.Dialog("Which tag do you want to change?"), "Close");
         True(data.SavedColors.Trim() == """{"GitHub":"green"}""", $"after deleting, the colors are {data.SavedColors}");
-        True(!AppWindow.TagFilters(app.OpenTags()).Contains("Filter by " + tag), "the deleted tag is still there");
+        IReadOnlyList<string> left = AppWindow.TagFilters(app.OpenTags());
+        True(!left.Contains("Filter by " + tag), "the deleted tag is still there");
+        True(left.Contains("Filter by Arcade"), $"the new tag isn't there: {string.Join(" | ", left)}");
         Native.PressEscape();
         app.WaitFor("the list of tags to close", () => !app.TagsAreOpen);
         app.Click("BtnRefresh");

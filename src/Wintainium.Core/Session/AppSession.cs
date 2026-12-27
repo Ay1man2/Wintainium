@@ -115,6 +115,31 @@ public sealed class AppSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// Makes the own tags in typed text (commas between several) to pick from, without giving them to an app.
+    /// Returns all of them, a known one in its known spelling.
+    /// </summary>
+    /// <exception cref="IOException">Nothing was saved.</exception>
+    /// <exception cref="UnauthorizedAccessException">Nothing was saved.</exception>
+    public IReadOnlyList<string> CreateTags(string typed)
+    {
+        IReadOnlyList<string> known = OwnTags;
+        IReadOnlyList<string> names = AppTags.Typed(typed, known);
+        string[] added = [.. names.Except(known)];
+        if (added.Length > 0)
+        {
+            if (Settings.Unreadable)
+            {
+                throw new IOException("the settings file can't be read. Click Refresh and try again."); // a new tag isn't worth losing the settings
+            }
+
+            Settings.Save("tags", AppTags.ToJson([.. AppTags.Clean([.. known, .. added]).Order(StringComparer.OrdinalIgnoreCase)]));
+            Log.Write($"  Created the {(added.Length == 1 ? "tag" : "tags")} {string.Join(", ", added)}.", LogColor.Green);
+        }
+
+        return names;
+    }
+
     /// <summary>Folder for apps installed with Add app (D-07).</summary>
     public string InstallRoot => Settings.InstallRoot ?? Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\Wintainium\Apps");
 

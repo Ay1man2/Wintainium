@@ -34,13 +34,14 @@
   </ui:BoxWindow.Resources>
   <DockPanel>
     <TextBlock x:Name="About" DockPanel.Dock="Bottom" Foreground="#A6ADC8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+    <ui:NewTagBox x:Name="NewTag" DockPanel.Dock="Bottom" Margin="0,4,0,4" Added="NewTag_Added"/>
     <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel>
         <TextBlock Text="Source" Foreground="#A6ADC8" Margin="0,0,0,6"/>
         <WrapPanel x:Name="SourceTags" Margin="-2,0,0,6"/>
         <TextBlock Text="Your tags" Foreground="#A6ADC8" Margin="0,0,0,6"/>
         <WrapPanel x:Name="OwnTags" Margin="-2,0,0,0"/>
-        <TextBlock x:Name="NoOwnTags" Text="None yet. Right-click an app and choose Edit to add some." Foreground="#A6ADC8" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"/>
+        <TextBlock x:Name="NoOwnTags" Text="None yet. Type a name below to add one." Foreground="#A6ADC8" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"/>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

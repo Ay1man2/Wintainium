@@ -650,7 +650,15 @@ public partial class MainWindow : Window
     private void ManageTags_Click(object sender, RoutedEventArgs e)
     {
         TagPopup.IsOpen = false;
-        new ManageTagsWindow(this, TagToggles.Select(b => (TagCount)b.Tag), log, DeleteTagAsync).ShowDialog();
+        new ManageTagsWindow(this, TagToggles.Select(b => (TagCount)b.Tag), log, CreateTags, DeleteTagAsync).ShowDialog();
+    }
+
+    /// <summary>Saves new own tags and offers them under Tags too.</summary>
+    private IReadOnlyList<string> CreateTags(string typed)
+    {
+        IReadOnlyList<string> names = session!.CreateTags(typed);
+        ShowTags(Grid.ItemsSource as IReadOnlyList<AppRow> ?? []);
+        return names;
     }
 
     /// <summary>Deletes an own tag for good, after asking in the window it was chosen in.</summary>
