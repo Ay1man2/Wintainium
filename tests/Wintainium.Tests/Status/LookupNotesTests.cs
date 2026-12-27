@@ -11,7 +11,7 @@ public class LookupNotesTests
 {
     private static readonly DateTime Now = new(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
 
-    private static AppRow Row(string json, string status, StaleInfo? stale = null) => new()
+    private static AppRow Row(string json, string status, StaleInfo? stale = null, string problem = "") => new()
     {
         Entry = new AppEntry(JsonNode.Parse(json)!.AsObject()),
         Status = status,
@@ -22,6 +22,7 @@ public class LookupNotesTests
         Page = "",
         Exe = "",
         Stale = stale,
+        Problem = problem,
     };
 
     private static readonly AppRow ItchNew = Row("""{ "name": "ItchNew", "source": "itch", "url": "https://dev.itch.io/fresh" }""", Statuses.SiteBusy);
@@ -55,6 +56,30 @@ public class LookupNotesTests
         Assert.Contains("ItchCached: itch.io didn't answer, so this shows what it reported at "
             + new DateTime(2026, 11, 27, 7, 0, 0, DateTimeKind.Utc).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
             LookupsRun(), StringComparison.Ordinal);
+
+    [Fact(DisplayName = "a site that refused is not said to be silent")]
+    public void A_refusal_is_said()
+    {
+        string text = Notes([
+            Row("""{ "name": "New", "source": "itch" }""", Statuses.SiteBusy, problem: "refused the check (403)"),
+            Row("""{ "name": "Old", "source": "itch" }""", Statuses.UpToDate, new StaleInfo(Statuses.SiteBusy, "itch.io", Now, "refused the check (403)")),
+        ]);
+        Assert.Contains("New: itch.io refused the check (403).", text, StringComparison.Ordinal);
+        Assert.Contains("Old: itch.io refused the check (403), so this shows what it reported at ", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("didn't answer", text, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "lookup failed always comes with a reason")]
+    public void Lookup_failed_gives_its_reason()
+    {
+        string text = Notes([
+            Row("""{ "name": "Gone", "source": "github", "repo": "o/gone" }""", Statuses.LookupFailed, problem: "has no such release or project (404)"),
+            Row("""{ "name": "HttpForge", "source": "gitea", "api": "http://git.example/x" }""", Statuses.LookupFailed, problem: "gave an error: not https"),
+        ]);
+        Assert.Contains("Gone: GitHub has no such release or project (404).", text, StringComparison.Ordinal);
+        Assert.Contains("HttpForge: Wintainium only looks up", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("not https", text, StringComparison.Ordinal);
+    }
 
     [Fact(DisplayName = "http release address explained")]
     public void Http_address_explained() => Assert.Contains("HttpForge: Wintainium only looks up releases over https", LookupsRun(), StringComparison.Ordinal);

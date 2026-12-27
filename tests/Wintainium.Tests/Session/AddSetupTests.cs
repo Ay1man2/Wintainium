@@ -225,6 +225,15 @@ public sealed class AddSetupTests : IDisposable
     }
 
     [Fact]
+    public void A_plus_in_the_name_is_written_out_in_the_link()
+    {
+        string exe = Exe("Programs/Notepad++/notepad++.exe");
+        FoundPrograms found = InstalledFinder.Find([], [new("k", "Notepad++ (64-bit x64)", exe, "", "1")], ["notepad-plus-plus"], []);
+        Assert.Equal([exe], found.Programs);
+        Assert.Equal(0, found.Likely);
+    }
+
+    [Fact]
     public void What_the_setup_changed_comes_before_an_older_copy()
     {
         var old = new InstalledProgram("a", "Prism Launcher", Exe("Old/prismlauncher.exe"), "", "");

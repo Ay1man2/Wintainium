@@ -54,8 +54,12 @@ public static partial class MainProgram
 
     internal static bool IsHelper(string stem) => Helper().IsMatch(stem);
 
-    /// <summary>A name's letters and digits only, in lower case, so "Prism Launcher" and "prismlauncher" are the same.</summary>
-    internal static string Plain(string name) => new([.. (name ?? "").ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+    /// <summary>
+    /// A name's letters and digits only, in lower case, so "Prism Launcher" and "prismlauncher" are the same.
+    /// A + counts as "plus", because links can't have it: Notepad++ is notepad-plus-plus on GitHub.
+    /// </summary>
+    internal static string Plain(string name) =>
+        new([.. (name ?? "").Replace("+", "plus", StringComparison.Ordinal).ToLowerInvariant().Where(char.IsLetterOrDigit)]);
 
     [GeneratedRegex(@"unins|setup|install|crash|report|updat|helper|redist|dxweb|config|settings", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Helper();

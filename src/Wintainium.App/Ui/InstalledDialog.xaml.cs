@@ -86,6 +86,9 @@ public partial class InstalledDialog : BoxWindow
         Choices.SelectedIndex = found.Likely ?? -1;
         ShowRows();
         Activate();
+
+        // a row that isn't laid out yet can't take the keyboard, and Enter would press Look again once more
+        Choices.UpdateLayout();
         (Choices.SelectedItem as ListBoxItem)?.Focus();
     }
 
