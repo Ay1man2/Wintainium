@@ -3,6 +3,7 @@ using Wintainium.Core.Data;
 using Wintainium.Core.Releases;
 using Wintainium.Core.Session;
 using Wintainium.Core.Status;
+using Wintainium.Tests.Helpers;
 
 namespace Wintainium.Tests.Session;
 
@@ -99,13 +100,56 @@ public sealed class TagTests
     }
 
     [Fact]
-    public void Nothing_is_offered_when_all_apps_have_the_same_one_tag()
+    public void Colors_are_saved_by_tag_and_the_default_one_is_not_written()
     {
-        var f = new TagFilter();
-        f.Toggle(new AppTag("GitHub", "github"));
-        Assert.Empty(f.Offer([Rows[3]]));
-        Assert.Empty(f.Picked);
-        Assert.Empty(f.Offer([]));
+        using var dir = new TempDir();
+        string file = dir.Write("s.json", """{ "setupDone": true, "mine": 1 }""");
+        Settings s = Settings.Load(file);
+        Assert.Equal("purple", s.TagColor(AppTag.Own("Emulators")));
+        s.SetTagColor(AppTag.Own("Emulators"), "green");
+        s.SetTagColor(AppTag.Own("Tools"), "red");
+        s.SetTagColor(AppTag.Own("EMULATORS"), "blue");
+        s = Settings.Load(file);
+        Assert.Equal(("blue", "red", "purple"), (s.TagColor(AppTag.Own("emulators")), s.TagColor(AppTag.Own("Tools")), s.TagColor(AppTag.Own("Other"))));
+        Assert.Equal("""{"Emulators":"blue","Tools":"red"}""", s["tagColors"]!.ToJsonString());
+        s.SetTagColor(AppTag.Own("Emulators"), "purple");
+        s.SetTagColor(AppTag.Own("Tools"), "purple");
+        s = Settings.Load(file);
+        Assert.Null(s["tagColors"]);
+        Assert.Equal("1", s["mine"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void A_source_starts_with_its_own_color_and_can_have_another()
+    {
+        using var dir = new TempDir();
+        string file = dir.File("s.json");
+        AppTag gitHub = new("GitHub", "github");
+        Settings s = Settings.Load(file);
+        Assert.Equal("blue", s.TagColor(gitHub));
+        Assert.Equal("orange", s.TagColor(new AppTag("GitLab", "gitlab")));
+        Assert.Equal("pink", s.TagColor(new AppTag("itch.io", "itch")));
+        Assert.Equal("sky", s.TagColor(new AppTag("Dolphin", "dolphin")));
+        Assert.Equal("gray", s.TagColor(new AppTag("Website", "manual")));
+        s.SetTagColor(gitHub, "green");
+        s.SetTagColor(new AppTag("Codeberg", "gitea"), "red");
+        s = Settings.Load(file);
+        Assert.Equal(("green", "red", "teal"), (s.TagColor(gitHub), s.TagColor(new AppTag("Codeberg", "gitea")), s.TagColor(new AppTag("git.example.org", "gitea"))));
+        Assert.Equal("purple", s.TagColor(AppTag.Own("GitHub")));
+        s.SetTagColor(gitHub, "blue");
+        Assert.Equal("""{"Codeberg":"red"}""", s["sourceColors"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("5")]
+    [InlineData("[1]")]
+    [InlineData("""{ "Emulators": "no such color" }""")]
+    [InlineData("""{ "Emulators": {} }""")]
+    [InlineData("""{ "Emulators": "red", "Emulators": "blue" }""")]
+    public void A_broken_color_is_the_default_one(string colors)
+    {
+        using var dir = new TempDir();
+        Assert.Equal("purple", Settings.Load(dir.Write("s.json", $"{{ \"tagColors\": {colors} }}")).TagColor(AppTag.Own("Emulators")));
     }
 
     [Fact]

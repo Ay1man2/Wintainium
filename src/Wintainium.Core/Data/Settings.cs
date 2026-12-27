@@ -116,6 +116,52 @@ public sealed class Settings
     /// <summary>Folder of EmuDeck.exe, when the user moved it (replaces -EmuDeckExe, L-07).</summary>
     public string? EmuDeckExe => json.IsTruthy("emuDeckExe") ? json.GetString("emuDeckExe") : null;
 
+    /// <summary>The colour picked for a tag, one of <see cref="AppTags.Colors"/>. Missing or broken means the tag's default.</summary>
+    public string TagColor(AppTag tag)
+    {
+        ArgumentNullException.ThrowIfNull(tag);
+        try
+        {
+            string named = json.GetField(ColorKey(tag)) is JsonObject colors ? colors.GetString(tag.Text) : "";
+            return AppTags.Colors.FirstOrDefault(c => c.Equals(named, StringComparison.OrdinalIgnoreCase)) ?? AppTags.DefaultColor(tag);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            // as with Font: a key that is there twice, or text that isn't valid Unicode
+            return AppTags.DefaultColor(tag);
+        }
+    }
+
+    /// <summary>Saves a tag's colour. The default one is not written, and the key goes with the last colour.</summary>
+    public void SetTagColor(AppTag tag, string color)
+    {
+        ArgumentNullException.ThrowIfNull(tag);
+        string key = ColorKey(tag);
+        JsonObject colors = json.GetField(key) is JsonObject o ? (JsonObject)o.DeepClone() : [];
+        if (color == AppTags.DefaultColor(tag))
+        {
+            colors.RemoveField(tag.Text);
+        }
+        else
+        {
+            colors.SetField(tag.Text, color);
+        }
+
+        if (colors.Count > 0)
+        {
+            json.SetField(key, colors);
+        }
+        else
+        {
+            json.RemoveField(key);
+        }
+
+        JsonFiles.WriteFileAtomic(FilePath, json);
+    }
+
+    /// <summary>Apart, so an own tag called "GitHub" can have another colour than the source.</summary>
+    private static string ColorKey(AppTag tag) => tag.IsSource ? "sourceColors" : "tagColors";
+
     public JsonNode? this[string key] => json.GetField(key);
 
     /// <summary>Sets values and writes the file (Save-Settings).</summary>

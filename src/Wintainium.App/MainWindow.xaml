@@ -10,7 +10,6 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
@@ -70,15 +69,44 @@
                    VerticalAlignment="Center" IsHitTestVisible="False"/>
       </Grid>
       <CheckBox x:Name="OnlyUpdates" DockPanel.Dock="Left" Style="{StaticResource BoxTick}" Content="Only show updates"
-                Padding="10,4" Margin="8,0,16,0" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-      <TextBlock Foreground="#6C7086" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                Padding="10,4" Margin="8,0,0,0" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+      <Button x:Name="BtnTags" DockPanel.Dock="Left" Style="{StaticResource Btn}" Margin="8,0,12,0" Padding="12,4" Click="BtnTags_Click"
+              AutomationProperties.Name="Tags" ToolTip="Only show apps with certain tags">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Tags"/>
+          <Path Data="M 0,0 L 4,4 L 8,0" Stroke="#CDD6F4" StrokeThickness="1.5" VerticalAlignment="Center" Margin="8,1,0,0"/>
+        </StackPanel>
+      </Button>
+      <Popup x:Name="TagPopup" DockPanel.Dock="Left" PlacementTarget="{Binding ElementName=BtnTags}" Placement="Bottom" VerticalOffset="4"
+             StaysOpen="False" AllowsTransparency="True" PreviewKeyDown="TagPopup_PreviewKeyDown">
+        <Border Background="#181825" BorderBrush="#45475A" BorderThickness="1" CornerRadius="8" Padding="14,12,10,8" Width="400">
+          <DockPanel TextElement.Foreground="#A6ADC8" TextElement.FontFamily="{DynamicResource UiFont}" TextElement.FontSize="13">
+            <Button x:Name="ShowAllTags" DockPanel.Dock="Bottom" Style="{StaticResource TagClear}" HorizontalAlignment="Left" Margin="-8,4,0,0"
+                    Content="Show all apps" Click="ShowAllTags_Click"/>
+            <!-- many tags scroll -->
+            <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" Focusable="False">
+              <StackPanel>
+                <TextBlock Text="Source" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="SourceTags" Margin="-2,0,0,6"/>
+                <TextBlock Text="Your tags" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="OwnTags" Margin="-2,0,0,0"/>
+                <TextBlock x:Name="NoOwnTags" Text="None yet. Right-click an app and choose Edit to add some." FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"/>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Popup>
+      <!-- the picked tags take the hint's place; a click lets go of one -->
+      <ItemsControl x:Name="PickedTags" DockPanel.Dock="Left" Focusable="False" VerticalAlignment="Center">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><ui:TagLine/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+      <TextBlock x:Name="Hint" Foreground="#6C7086" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                  Text="Double-click to update  -  right-click for more"/>
     </DockPanel>
 
-    <!-- One button per tag in the list; hidden while there is nothing to tell apart. -->
-    <WrapPanel x:Name="TagBar" Grid.Row="3" Margin="18,0,20,4" Visibility="Collapsed" AutomationProperties.Name="Filter by tag"/>
-
-    <DataGrid x:Name="Grid" Grid.Row="4" Margin="20,0,20,10" AutoGenerateColumns="False" IsReadOnly="True"
+    <DataGrid x:Name="Grid" Grid.Row="3" Margin="20,0,20,10" AutoGenerateColumns="False" IsReadOnly="True"
               SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" GridLinesVisibility="None"
               Background="#181825" RowBackground="#1E1E2E" AlternatingRowBackground="#232336"
               BorderThickness="0" Foreground="#CDD6F4" CanUserAddRows="False" CanUserResizeRows="False"
@@ -128,7 +156,9 @@
           <MenuItem Header="Open release page" Click="MenuPage_Click"/>
           <MenuItem Header="Open folder" Click="MenuFolder_Click"/>
           <Separator/>
-          <MenuItem Header="Edit..." Click="MenuEdit_Click" ToolTip="Name, program, folder, releases, file and how it updates"/>
+          <MenuItem Header="Edit..." Click="MenuEdit_Click" ToolTip="Name, tags, program, folder, releases, file and how it updates"/>
+          <!-- only on a right-click on a tag -->
+          <MenuItem x:Name="TagColorItem" Click="TagColor_Click" Visibility="Collapsed"/>
           <Separator/>
           <MenuItem Header="Remove from list..." Click="MenuRemove_Click" InputGestureText="Del"/>
           <Separator x:Name="GoldSep"/>
@@ -250,7 +280,7 @@
     </DataGrid>
 
     <!-- Folded away until the Log button is pressed or something goes wrong. -->
-    <Border x:Name="LogPane" Grid.Row="5" Height="158" Margin="20,0,20,12" Background="#181825" CornerRadius="8" Padding="10,6" Visibility="Collapsed">
+    <Border x:Name="LogPane" Grid.Row="4" Height="158" Margin="20,0,20,12" Background="#181825" CornerRadius="8" Padding="10,6" Visibility="Collapsed">
       <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <ItemsControl x:Name="Log">
           <ItemsControl.ItemTemplate>
@@ -264,7 +294,7 @@
     </Border>
 
     <!-- The height is fixed, so nothing moves under the mouse when Cancel appears. -->
-    <Border Grid.Row="6" Background="#11111B" Padding="20,0" Height="42">
+    <Border Grid.Row="5" Background="#11111B" Padding="20,0" Height="42">
       <DockPanel>
         <Button x:Name="BtnCancel" DockPanel.Dock="Right" Style="{StaticResource Btn}" Margin="12,0,0,0" Padding="18,5"
                 VerticalAlignment="Center" Content="Cancel" Visibility="Collapsed" Click="BtnCancel_Click"

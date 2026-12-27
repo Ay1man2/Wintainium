@@ -26,6 +26,25 @@ public static class AppTags
     /// <summary>Longest name that can be typed.</summary>
     public const int MaxLength = 30;
 
+    /// <summary>The colours to pick from.</summary>
+    public static readonly IReadOnlyList<string> Colors = ["purple", "blue", "sky", "teal", "green", "yellow", "orange", "red", "pink", "gray"];
+
+    /// <summary>A tag's colour until another one is picked.</summary>
+    public static string DefaultColor(AppTag tag)
+    {
+        ArgumentNullException.ThrowIfNull(tag);
+        return tag.Kind switch
+        {
+            AppTag.OwnKind => "purple",
+            "github" => "blue",
+            "gitlab" => "orange",
+            "itch" => "pink",
+            "gitea" => "teal",
+            "dolphin" => "sky",
+            _ => "gray",
+        };
+    }
+
     /// <summary>The tag for where an entry's releases come from. Self-hosted sites go by their address.</summary>
     public static AppTag SourceOf(AppEntry app)
     {

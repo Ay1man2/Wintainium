@@ -370,17 +370,20 @@ internal static class Steps
         app.WaitForApps(SampleData.InListOrder);
     }
 
-    /// <summary>A tag made in Edit shows in the row and above the list; tags filter, and a double-click on one never updates.</summary>
+    /// <summary>A tag made in Edit shows in the row and under the Tags button; tags filter, a double-click on one never updates, and colors are saved.</summary>
     private static void Tags(AppWindow app, SampleData data)
     {
         const string tag = "Night Shift";
-        IReadOnlyList<string> filters = app.TagFilters;
-        True(filters.SequenceEqual(["Filter by GitHub", "Filter by Manual"]), $"the tags above the list are {string.Join(" | ", filters)}");
-        app.ToggleTag("Manual");
+        AutomationElement tags = app.OpenTags();
+        app.Shot("open");
+        IReadOnlyList<string> filters = AppWindow.TagFilters(tags);
+        True(filters.SequenceEqual(["Filter by GitHub", "Filter by Manual"]), $"the tags to pick are {string.Join(" | ", filters)}");
+        AppWindow.ToggleTag(tags, "Manual");
         app.WaitForApps(SampleData.Manual);
-        app.ToggleTag("GitHub"); // an app has one source, so this takes its place
+        AppWindow.ToggleTag(tags, "GitHub"); // an app has one source, so this takes its place
         app.WaitForApps(SampleData.Updatable, SampleData.Missing, SampleData.AlsoUpToDate, SampleData.UpToDate);
-        app.ToggleTag("GitHub");
+        app.Shot("picked");
+        app.ShowAllApps(tags);
         app.WaitForApps(SampleData.InListOrder);
 
         foreach (string name in new[] { SampleData.Updatable, SampleData.UpToDate })
@@ -395,17 +398,26 @@ internal static class Steps
         }
 
         Row(app, SampleData.UpToDate, "GitHub", tag);
-        app.ToggleTag(tag);
-        app.WaitForApps(SampleData.Updatable, SampleData.UpToDate);
-        app.Shot("filtered");
-        app.Click("ShowAllTags");
-        app.WaitForApps(SampleData.InListOrder);
-
         app.DoubleClickRowButton(tag);
         Thread.Sleep(1000); // time for a wrong second click to be handled
         app.WaitForNoDialog();
         app.WaitForApps(SampleData.Updatable, SampleData.UpToDate);
-        app.Click("ShowAllTags");
+        app.Shot("filtered");
+        app.DropTag(tag);
+        app.WaitForApps(SampleData.InListOrder);
+
+        foreach (string t in new[] { tag, "GitHub" })
+        {
+            AppWindow.Press(app.RightClickRowButton(t)[$"Change color of {t}..."]);
+            AutomationElement color = app.Dialog($"Which color for {t}?");
+            app.Pick(color, "Green");
+            app.Shot("color");
+            app.Answer(color, "Confirm");
+            app.WaitForNoMenu();
+        }
+
+        True(data.SavedColors == """{"Night Shift":"green"} {"GitHub":"green"}""", $"the colors were saved as {data.SavedColors}");
+        app.Shot("green");
         data.RestoreList();
         app.Click("BtnRefresh");
         app.WaitUntilReady();

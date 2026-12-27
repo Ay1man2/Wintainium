@@ -93,16 +93,39 @@ internal sealed class AppWindow : IDisposable
 
     public void Toggle(string id) => ((TogglePattern)ById(id).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
 
-    /// <summary>The tags above the list, by their names for screen readers.</summary>
-    public IReadOnlyList<string> TagFilters => [.. TagButtons().Select(b => b.Current.Name)];
+    /// <summary>Opens the list under the Tags button.</summary>
+    public AutomationElement OpenTags()
+    {
+        Click("BtnTags");
+        return Wait("the list of tags", () => OtherWindows(titled: false).FirstOrDefault(w => TagButtons(w).Any()));
+    }
 
-    /// <summary>Picks a tag above the list, or lets go of it.</summary>
-    public void ToggleTag(string tag) =>
-        ((TogglePattern)Wait($"the filter for {tag}", () => TagButtons().FirstOrDefault(b => b.Current.Name == "Filter by " + tag))
-            .GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+    /// <summary>The tags in that list, by their names for screen readers.</summary>
+    public static IReadOnlyList<string> TagFilters(AutomationElement tags) => [.. TagButtons(tags).Select(b => b.Current.Name)];
 
-    private IEnumerable<AutomationElement> TagButtons() =>
-        All(Main, ControlType.Button).Where(b => b.Current.Name.StartsWith("Filter by ", StringComparison.Ordinal) && !b.Current.IsOffscreen);
+    /// <summary>Picks a tag in that list, or lets go of it.</summary>
+    public static void ToggleTag(AutomationElement tags, string tag) =>
+        ((TogglePattern)TagButtons(tags).First(b => b.Current.Name == "Filter by " + tag).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+
+    /// <summary>Lets go of every tag, which closes the list.</summary>
+    public void ShowAllApps(AutomationElement tags)
+    {
+        Press(tags, "Show all apps");
+        WaitFor("the list of tags to close", () => !OtherWindows(titled: false).Any(w => TagButtons(w).Any()));
+    }
+
+    /// <summary>Lets go of a picked tag with its button next to the Tags button.</summary>
+    public void DropTag(string tag) => Press(Main, "Stop filtering by " + tag);
+
+    private static IEnumerable<AutomationElement> TagButtons(AutomationElement tags) =>
+        All(tags, ControlType.Button).Where(b => b.Current.Name.StartsWith("Filter by ", StringComparison.Ordinal));
+
+    /// <summary>Right-clicks a button in a row and returns the menu's items by text.</summary>
+    public IReadOnlyDictionary<string, AutomationElement> RightClickRowButton(string name)
+    {
+        Native.RightClick(Middle(RowButtonElements().First(b => b.Current.Name == name)));
+        return OpenMenu("Remove from list...");
+    }
 
     /// <summary>Waits for a dialog that has this text and is drawn on screen.</summary>
     public AutomationElement Dialog(string text)

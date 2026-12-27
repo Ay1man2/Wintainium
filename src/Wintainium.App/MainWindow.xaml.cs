@@ -38,6 +38,8 @@ public partial class MainWindow : Window
     private readonly RowFilter filter = new();
     private bool showingTags;
     private bool tagClicked;
+    private bool tagsJustClosed;
+    private AppTag? menuTag;
     private CancellationTokenSource? updating;
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
@@ -56,6 +58,7 @@ public partial class MainWindow : Window
         rowMenu = new MenuOpener(RowMenu);
         moreMenu = new MenuOpener(MoreMenu);
         buttons = [BtnAll, BtnAdd, BtnGet, BtnScan, BtnRefresh, BtnMore];
+        WatchTagPopup();
         PreviewKeyDown += Window_PreviewKeyDown;
         ContentRendered += Window_ContentRendered;
         Closing += Window_Closing;
@@ -273,7 +276,7 @@ public partial class MainWindow : Window
         string? keep = Selected?.App;
         Grid.ItemsSource = rows;
         ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
-        ShowTagBar(rows);
+        ShowTags(rows);
         view.Filter = o => o is AppRow r && filter.Shows(r);
         if (keep is not null)
         {
@@ -528,13 +531,15 @@ public partial class MainWindow : Window
         RefreshView();
     }
 
-    /// <summary>The buttons above the list, one for each tag in it, and Show all while one is picked.</summary>
-    private void ShowTagBar(IEnumerable<AppRow> rows)
+    /// <summary>Fills the Tags button's list with the tags in use.</summary>
+    private void ShowTags(IEnumerable<AppRow> rows)
     {
+        TagColors.Current.Use(session!); // a refresh reads the settings again
         IReadOnlyList<TagCount> offer = filter.Tags.Offer(rows);
-        if (!offer.SequenceEqual(TagBar.Children.OfType<ToggleButton>().Select(b => (TagCount)b.Tag)))
+        if (!offer.SequenceEqual(TagToggles.Select(b => (TagCount)b.Tag)))
         {
-            TagBar.Children.Clear();
+            SourceTags.Children.Clear();
+            OwnTags.Children.Clear();
             foreach (TagCount c in offer)
             {
                 var b = new ToggleButton
@@ -543,42 +548,37 @@ public partial class MainWindow : Window
                     DataContext = c.Tag,
                     Tag = c,
                     Content = $"{c.Tag.Text}  {c.Apps}",
-                    ToolTip = c.Tag.IsSource ? $"Only show apps from {c.Tag.Text}" : $"Only show apps tagged {c.Tag.Text}",
+                    ToolTip = "Right-click to change its color",
                 };
                 System.Windows.Automation.AutomationProperties.SetName(b, $"Filter by {c.Tag.Text}");
-                b.Checked += TagBar_Changed;
-                b.Unchecked += TagBar_Changed;
-                TagBar.Children.Add(b);
+                TagColorMenu.Add(b, c.Tag);
+                b.Checked += TagToggle_Changed;
+                b.Unchecked += TagToggle_Changed;
+                (c.Tag.IsSource ? SourceTags : OwnTags).Children.Add(b);
             }
 
-            var all = new Button { Style = (Style)FindResource("TagClear"), Content = "Show all" };
-            System.Windows.Automation.AutomationProperties.SetAutomationId(all, "ShowAllTags");
-            all.Click += (_, _) =>
-            {
-                filter.Tags.Clear();
-                ShowPickedTags();
-            };
-            TagBar.Children.Add(all);
+            NoOwnTags.Visibility = OwnTags.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        TagBar.Visibility = offer.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         MarkPickedTags();
     }
 
+    private IEnumerable<ToggleButton> TagToggles => SourceTags.Children.OfType<ToggleButton>().Concat(OwnTags.Children.OfType<ToggleButton>());
+
     private void MarkPickedTags()
     {
+        IReadOnlyList<AppTag> picked = [.. filter.Tags.Picked];
         showingTags = true;
-        foreach (ToggleButton b in TagBar.Children.OfType<ToggleButton>())
+        foreach (ToggleButton b in TagToggles)
         {
-            b.IsChecked = filter.Tags.Picked.Contains(((TagCount)b.Tag).Tag);
-        }
-
-        foreach (Button all in TagBar.Children.OfType<Button>())
-        {
-            all.Visibility = filter.Tags.Picked.Count > 0 ? Visibility.Visible : Visibility.Hidden;
+            b.IsChecked = picked.Contains(((TagCount)b.Tag).Tag);
         }
 
         showingTags = false;
+        ShowAllTags.IsEnabled = picked.Count > 0;
+        PickedTags.ItemsSource = picked.Select(PickedTag).ToList();
+        PickedTags.Visibility = picked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Hint.Visibility = picked.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ShowPickedTags()
@@ -588,24 +588,78 @@ public partial class MainWindow : Window
         RefreshView();
     }
 
-    private void TagBar_Changed(object sender, RoutedEventArgs e)
+    private void ToggleTag(AppTag tag)
     {
-        if (!showingTags)
+        filter.Tags.Toggle(tag);
+        ShowPickedTags();
+    }
+
+    private void BtnTags_Click(object sender, RoutedEventArgs e)
+    {
+        // the press on the button closed the open list already
+        if (!tagsJustClosed)
         {
-            filter.Tags.Toggle(((TagCount)((ToggleButton)sender).Tag).Tag);
-            ShowPickedTags();
+            TagPopup.IsOpen = true;
+            TagToggles.FirstOrDefault()?.Focus();
+        }
+
+        tagsJustClosed = false;
+    }
+
+    /// <summary>As in <see cref="MenuOpener"/>: a press on the button while its list is open only closes it.</summary>
+    private void WatchTagPopup()
+    {
+        DependencyPropertyDescriptor.FromProperty(Popup.IsOpenProperty, typeof(Popup)).AddValueChanged(TagPopup, (_, _) =>
+            tagsJustClosed = !TagPopup.IsOpen && Mouse.LeftButton == MouseButtonState.Pressed && new Rect(BtnTags.RenderSize).Contains(Mouse.GetPosition(BtnTags)));
+        BtnTags.MouseLeave += (_, _) => tagsJustClosed = false;
+    }
+
+    private void TagPopup_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            TagPopup.IsOpen = false;
+            BtnTags.Focus();
         }
     }
 
-    /// <summary>A tag in a row does the same as its button above the list.</summary>
+    private void TagToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!showingTags)
+        {
+            ToggleTag(((TagCount)((ToggleButton)sender).Tag).Tag);
+        }
+    }
+
+    private void ShowAllTags_Click(object sender, RoutedEventArgs e)
+    {
+        filter.Tags.Clear();
+        ShowPickedTags();
+        TagPopup.IsOpen = false;
+    }
+
+    /// <summary>A picked tag next to the Tags button; a click lets go of it.</summary>
+    private Button PickedTag(AppTag tag)
+    {
+        var b = new Button
+        {
+            Style = (Style)FindResource("TagButton"),
+            DataContext = tag,
+            Content = $"{tag.Text}  ×",
+            Padding = new Thickness(9, 5, 9, 5),
+            ToolTip = "Click to stop filtering by this tag",
+        };
+        System.Windows.Automation.AutomationProperties.SetName(b, $"Stop filtering by {tag.Text}");
+        b.Click += (_, _) => ToggleTag(tag);
+        return b;
+    }
+
+    /// <summary>A tag in a row filters by it too.</summary>
     private void RowTag_Click(object sender, RoutedEventArgs e)
     {
-        if (TagBar.IsVisible && ((FrameworkElement)sender).DataContext is AppTag tag)
-        {
-            tagClicked = true;
-            filter.Tags.Toggle(tag);
-            ShowPickedTags();
-        }
+        tagClicked = true;
+        ToggleTag((AppTag)((FrameworkElement)sender).DataContext);
     }
 
     /// <summary>After a click on a tag another row may be under the mouse: a second quick click must not update it.</summary>
@@ -636,6 +690,7 @@ public partial class MainWindow : Window
         if (Under<DataGridRow>(e.OriginalSource) is DataGridRow row)
         {
             row.IsSelected = true;
+            menuTag = Under<Button>(e.OriginalSource)?.DataContext as AppTag;
         }
     }
 
@@ -671,6 +726,10 @@ public partial class MainWindow : Window
         GoldSep.Visibility = show;
         GoldItem.Visibility = show;
         GoldItem.IsChecked = session?.Settings.GoldSelf ?? true;
+        TagColorItem.Tag = menuTag;
+        TagColorItem.Visibility = menuTag is null ? Visibility.Collapsed : Visibility.Visible;
+        TagColorItem.Header = $"Change color of {menuTag?.Text.Replace("_", "__", StringComparison.Ordinal)}..."; // one _ marks a shortcut key
+        menuTag = null;
         ShowSkipItem(r);
         await ShowUndoItemAsync(r);
     }
@@ -750,6 +809,14 @@ public partial class MainWindow : Window
         if (EditWindow.Run(this, session, r))
         {
             await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
+        }
+    }
+
+    private void TagColor_Click(object sender, RoutedEventArgs e)
+    {
+        if (!busy && TagColorItem.Tag is AppTag tag)
+        {
+            TagColors.Current.Change(this, tag);
         }
     }
 

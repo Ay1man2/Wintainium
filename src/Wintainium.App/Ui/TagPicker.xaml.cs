@@ -41,6 +41,8 @@ public partial class TagPicker : UserControl
     {
         offered.Add(tag);
         var b = new ToggleButton { Style = (Style)FindResource("TagToggle"), DataContext = AppTag.Own(tag), Content = tag, IsChecked = on };
+        TagColorMenu.Add(b, (AppTag)b.DataContext);
+        b.ToolTip = "Right-click to change its color";
         b.Checked += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
         b.Unchecked += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
         Choices.Children.Add(b);

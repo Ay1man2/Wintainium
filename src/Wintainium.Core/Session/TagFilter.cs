@@ -37,7 +37,7 @@ public sealed class TagFilter
 
     /// <summary>
     /// The tags to offer for these apps: sources first, the most used one in front, then own tags by name.
-    /// Empty when there is nothing to tell apart. A picked tag no app has any more is let go of.
+    /// A picked tag no app has any more is let go of.
     /// </summary>
     public IReadOnlyList<TagCount> Offer(IEnumerable<AppRow> rows)
     {
@@ -46,13 +46,7 @@ public sealed class TagFilter
             .ThenByDescending(c => c.Tag.IsSource ? c.Apps : 0)
             .ThenBy(c => c.Tag.Text, StringComparer.OrdinalIgnoreCase)];
         picked.RemoveAll(t => !all.Any(c => c.Tag == t));
-        if (all.Count > 1)
-        {
-            return all;
-        }
-
-        picked.Clear(); // it couldn't be let go of without its button
-        return [];
+        return all;
     }
 
     public bool Shows(AppRow row)
