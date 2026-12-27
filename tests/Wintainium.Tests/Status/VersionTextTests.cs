@@ -49,6 +49,8 @@ public sealed class VersionTextTests
     [InlineData("v3-rc1", "3-rc1")]
     [InlineData("v12-beta2", "12-beta2")]
     [InlineData("app-v5", "5")]
+    [InlineData("v2-win64", "2")]
+    [InlineData("v3-rc1-windows-x64", "3-rc1")]
     [InlineData("MyApp1.2.3", "1.2.3")]
     [InlineData("MyApp1.2.3-2026-12-20", "1.2.3")]
     [InlineData("qt6-v1.2.3", "1.2.3")]

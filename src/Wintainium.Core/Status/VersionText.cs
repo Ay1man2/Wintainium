@@ -148,7 +148,7 @@ public static partial class VersionText
     private static partial Regex GluedDotted();
 
     /// <summary>The name is one number: "2612", "2506a", "r1234", "build-1234", "3-rc1", or "app-v5".</summary>
-    [GeneratedRegex(@"^(?:(?:version|ver|release|rel|build|[vrnb])[-_. ]?|.*[-_ ]v)?(?<n>\d+)(?<s>" + Suffix + ")?$", Options)]
+    [GeneratedRegex(@"^(?:(?:version|ver|release|rel|build|[vrnb])[-_. ]?|.*[-_ ]v)?(?<n>\d+)(?<s>" + Suffix + @")?(?:[-_. ](?:windows|win|x64|x86|amd64|arm64|portable)\d*)*$", Options)]
     private static partial Regex Single();
 
     /// <summary>Looks like a commit code: hex, with a letter in it.</summary>
