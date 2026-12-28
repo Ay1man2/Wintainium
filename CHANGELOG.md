@@ -4,6 +4,7 @@
 
 ### Added
 - Add new tags in **Tags** > **Manage tags**: click **Add tag** and type a name. Before, that was only possible in **Edit** and **Add app**.
+- **Get apps** has three more apps: Flycast (Dreamcast and Naomi emulator), Moonlight (plays games streamed from another PC) and NeoStation (front end for your emulators). **Scan** recognizes Flycast from EmuDeck and an installed Moonlight.
 
 ### Fixed
 - Clicking the **Installed** or **Latest** header sorts by version number, so 2.6.3 comes before 2.18.9. Apps with only a build date are sorted by date below the numbered ones, whichever way you sort.

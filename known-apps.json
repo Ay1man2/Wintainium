@@ -117,11 +117,26 @@
     "get": { "about": "Game Boy Advance emulator", "how": "7z" }
   },
   {
+    "name": "Flycast",
+    "exe": ["%APPDATA%\\EmuDeck\\Emulators\\flycast\\flycast.exe"],
+    "source": "github", "repo": "flyinghead/flycast",
+    "update": ["zip", "page"],
+    "asset": "^flycast-win64-[\\d.]+\\.zip$",
+    "get": { "about": "Dreamcast and Naomi emulator", "how": "zip" }
+  },
+  {
     "name": "ES-DE",
     "exe": ["%APPDATA%\\EmuDeck\\EmulationStation-DE\\ES-DE.exe"],
     "source": "gitlab", "api": "https://gitlab.com/api/v4/projects/es-de%2Femulationstation-de/releases/permalink/latest",
     "update": ["emudeck", "page"], "emudeckFn": "ESDE_install",
     "get": { "about": "Front end for your game library", "how": "installer", "site": "https://es-de.org/" }
+  },
+  {
+    "name": "NeoStation",
+    "source": "github", "repo": "misobadev/neostation-frontend",
+    "update": ["zip", "page"],
+    "asset": "^neostation-windows-x64-\\d[\\w.+-]*\\.zip$",
+    "get": { "about": "Front end for your emulators", "how": "zip" }
   },
   {
     "name": "Steam ROM Manager",
@@ -145,6 +160,14 @@
     "source": "github", "repo": "Nonary/Vibepollo",
     "update": ["installer", "page"], "asset": "(?i)\\.(exe|msi)$",
     "get": { "about": "Streams your PC's games to other devices", "how": "installer" }
+  },
+  {
+    "name": "Moonlight",
+    "exe": ["%ProgramFiles%\\Moonlight Game Streaming\\Moonlight.exe"],
+    "source": "github", "repo": "moonlight-stream/moonlight-qt",
+    "update": ["page"],
+    "asset": "^MoonlightPortable-x64-[\\d.]+\\.zip$",
+    "get": { "about": "Plays games streamed from another PC", "how": "zip" }
   },
   {
     "name": "Playnite",

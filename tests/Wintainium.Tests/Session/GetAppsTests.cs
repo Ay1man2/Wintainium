@@ -45,6 +45,10 @@ public sealed class GetAppsTests : IDisposable
         { "Dolphin", "dolphin-2609b-x64.7z", ["dolphin-2609b-arm64.7z"] },
         { "melonDS", "melonDS-1.1-windows-x86_64.zip", ["melonDS-1.1-windows-aarch64.zip", "melonDS-1.1-ubuntu-x86_64.zip", "melonDS-1.1-appimage-x86_64.zip"] },
         { "mGBA", "mGBA-0.11.0-win64.7z", ["mGBA-0.11.0-win32.7z", "mGBA-0.11.0-win64-installer.exe", "mGBA-0.11.0-vita.7z"] },
+        // these three were looked up 2026-12-28
+        { "Flycast", "flycast-win64-2.7.zip", ["flycast-macOS-2.7.zip", "flycast-2.7.appx", "flycast-x86_64-2.7.AppImage"] },
+        { "NeoStation", "neostation-windows-x64-1.0.0-rc.2+3002.zip", [] },
+        { "Moonlight", "MoonlightPortable-x64-6.2.0.zip", ["MoonlightPortable-arm64-6.2.0.zip", "Moonlight-SteamLink-6.2.0.zip", "MoonlightSetup-6.2.0.exe"] },
     };
 
     private readonly InstallRig rig;

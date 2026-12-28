@@ -31,6 +31,8 @@ public class VersionCompareTests
     [InlineData("0.0.38-14567-abc", "0.0.38", true)]
     [InlineData("Build 2.9.181 (qt)", "2.9.181", true)]
     [InlineData("1.0", "1.0", true)]
+    [InlineData("v2.7-1-g44e4c7b50", "2.7", true)] // Flycast
+    [InlineData("1.0.0-rc.2+3002", "1.0.0-rc.2+3002", true)] // NeoStation
     [InlineData("12.1.0", "2.1", false)]
     [InlineData("1.2.1", "2.1", false)]
     [InlineData("2.9.1810", "2.9.181", false)]
