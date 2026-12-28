@@ -3,6 +3,7 @@
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
               xmlns:ui="clr-namespace:Wintainium.App.Ui">
   <DockPanel>
+    <TextBlock x:Name="Step" DockPanel.Dock="Top" Foreground="#CBA6F7" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="Collapsed"/>
     <TextBlock x:Name="Note" DockPanel.Dock="Top" Foreground="#BAC2DE" TextWrapping="Wrap"/>
     <TextBlock x:Name="Problem" DockPanel.Dock="Bottom" Foreground="#F9E2AF" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed"/>
     <ListBox x:Name="Choices" Style="{StaticResource BoxList}" Margin="0,12,0,-8" VerticalAlignment="Top" Visibility="Collapsed"

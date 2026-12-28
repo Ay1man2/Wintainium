@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
+using Wintainium.Core.Data;
 using Wintainium.Core.Json;
+using Wintainium.Core.Releases;
 using Wintainium.Core.Status;
 
 namespace Wintainium.Tests.Status;
@@ -31,6 +33,8 @@ public class VersionCompareTests
     [InlineData("0.0.38-14567-abc", "0.0.38", true)]
     [InlineData("Build 2.9.181 (qt)", "2.9.181", true)]
     [InlineData("1.0", "1.0", true)]
+    [InlineData("v2.7-1-g44e4c7b50", "2.7", true)] // Flycast
+    [InlineData("1.0.0-rc.2+3002", "1.0.0-rc.2+3002", true)] // NeoStation
     [InlineData("12.1.0", "2.1", false)]
     [InlineData("1.2.1", "2.1", false)]
     [InlineData("2.9.1810", "2.9.181", false)]
@@ -120,5 +124,20 @@ public class VersionCompareTests
             Assert.Equal(2, o.GetPositiveInt("half"));
             Assert.Equal("30", o.GetString("graceDays"));
         }
+    }
+
+    [Theory]
+    [InlineData("brave/brave-browser", "159.1.101.68", "v1.101.68", Statuses.UpToDate)]
+    [InlineData("Brave/Brave-Browser", "159.1.101.68", "v1.101.70", Statuses.Update)]
+    [InlineData("brave/brave-browser", "159.1.101.68", "v1.102.3", Statuses.Update)]
+    [InlineData("brave/brave-browser", "1.101.68", "v1.101.68", Statuses.UpToDate)]
+    public void Brave_is_compared_without_Chromiums_number(string repo, string installed, string tag, string status)
+    {
+        // built long before it was published, which used to count as an update
+        var built = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        var app = new AppEntry { Name = "Brave", Source = "github", Repo = repo, Exe = "brave.exe" };
+        var lookup = new LookupResult { Release = new ReleaseInfo { Tag = tag, Date = built.AddDays(5) } };
+        Assert.Equal(status, StatusEngine.BuildRow(app, lookup, new ExeInfo(true, installed, built), 3, goldSelf: false).Status);
+        Assert.Equal("159.1.101.68", VersionCompare.AsReleased("159.1.101.68", "o/other"));
     }
 }

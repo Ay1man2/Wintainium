@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using Wintainium.Core.Install;
 
 namespace Wintainium.App.Ui;
@@ -15,6 +16,7 @@ public partial class InstalledDialog : BoxWindow
     private readonly InstalledQuestion question;
     private bool picking;
     private bool looking;
+    private readonly DispatcherTimer arrival = new() { Interval = TimeSpan.FromSeconds(1) };
     private string? picked;
 
     private InstalledDialog(Window? owner, InstalledQuestion question)
@@ -27,6 +29,24 @@ public partial class InstalledDialog : BoxWindow
         ShowActivated = false;
         Question = $"Finish the setup of {question.App}";
         Note.Text = "Its setup is open in its own window. When it closes, Wintainium looks for the installed app.";
+        if (question.Step.Length > 0)
+        {
+            // Cancel would sound as if it stopped the other apps too
+            Step.Text = question.Step;
+            Step.Visibility = Visibility.Visible;
+            CancelButton.Content = "Skip";
+            CancelButton.ToolTip = "Go on without adding this app";
+        }
+
+        // a setup can close while another process is still installing: go on once the app is there
+        arrival.Tick += (_, _) =>
+        {
+            if (question.Arrival?.Look() is string exe && question.Check(exe) is null)
+            {
+                Take(exe);
+            }
+        };
+        Closed += (_, _) => arrival.Stop();
         Loaded += async (_, _) =>
         {
             await question.Ended;
@@ -53,6 +73,7 @@ public partial class InstalledDialog : BoxWindow
         }
 
         looking = picking = true;
+        arrival.Stop();
         ConfirmButton.IsEnabled = AgainButton.IsEnabled = false;
         Say(null);
         Note.Text = "Looking for the installed app...";
@@ -69,14 +90,24 @@ public partial class InstalledDialog : BoxWindow
         }
 
         looking = false;
+        if (found is { Sure: true, Likely: int sure } && question.Check(found.Programs[sure]) is null)
+        {
+            Take(found.Programs[sure]);
+            return;
+        }
+
         Choices.Items.Clear();
         foreach (string exe in found.Programs)
         {
             AddRow(exe);
         }
 
+        bool waiting = question.Arrival is not null && found.Programs.Count == 0;
+        arrival.IsEnabled = waiting && IsVisible;
         Question = $"Which program is {question.App}?";
-        Note.Text = found.Programs.Count == 0
+        Note.Text = waiting
+            ? "The app isn't there yet. If its setup is still working, Wintainium goes on by itself when it's done. Or press Browse to pick the app's .exe."
+            : found.Programs.Count == 0
             ? "No newly installed app was found. If the setup is still open, finish it and press Look again. Or press Browse to pick the app's .exe."
             : "Check that this is the app you just installed. Wintainium reads its version and opens it from here.";
         PickButtons.Visibility = Visibility.Visible;
@@ -90,6 +121,13 @@ public partial class InstalledDialog : BoxWindow
         // a row that isn't laid out yet can't take the keyboard, and Enter would press Look again once more
         Choices.UpdateLayout();
         (Choices.SelectedItem as ListBoxItem)?.Focus();
+    }
+
+    private void Take(string exe)
+    {
+        arrival.Stop();
+        picked = exe;
+        Answered();
     }
 
     private void AddRow(string exe)
@@ -124,6 +162,7 @@ public partial class InstalledDialog : BoxWindow
     {
         string from = (Choices.SelectedItem as ListBoxItem)?.Tag as string
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "app.exe");
+        arrival.Stop(); // the person picks it now
         if (Pickers.Exe(this, $"Pick the program of {question.App}", from) is not string exe)
         {
             return;
@@ -170,7 +209,6 @@ public partial class InstalledDialog : BoxWindow
             return;
         }
 
-        picked = exe;
-        Answered();
+        Take(exe);
     }
 }

@@ -211,6 +211,7 @@ public sealed class AppSession : IDisposable
         Installed = installed,
         DownloadDir = DownloadDir,
         EmuDeckExe = EmuDeckExe,
+        InstalledSevenZip = () => SevenZipFinder.Find(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), this.installed),
     };
 
     public Updater Updater(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null) =>
@@ -226,8 +227,11 @@ public sealed class AppSession : IDisposable
     }
 
     /// <summary>Get apps: the known apps, installed the same way as with <see cref="AddApp"/>.</summary>
-    public GetApps GetApps(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null) =>
-        new(Catalog.LoadBuiltIn(), l => AddApp(prompts, shell, threats, l), log ?? Log, File.Exists(InstallContext(prompts, shell).SevenZip));
+    public GetApps GetApps(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null)
+    {
+        InstallContext ctx = InstallContext(prompts, shell);
+        return new(Catalog.LoadBuiltIn(), l => AddApp(prompts, shell, threats, l, installed), log ?? Log, () => File.Exists(ctx.SevenZip));
+    }
 
     /// <summary>Looks one app up with the saved token, without the cache.</summary>
     internal async Task<ReleaseInfo?> LatestReleaseAsync(AppEntry entry, CancellationToken cancel)

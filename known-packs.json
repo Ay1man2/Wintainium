@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Emulation pack",
+    "apps": ["Azahar", "Cemu", "Dolphin", "DuckStation", "Flycast", "melonDS", "mGBA", "NeoStation", "PCSX2", "PPSSPP", "RPCS3", "ScummVM", "Vita3K", "xemu", "Xenia Canary"]
+  },
+  {
+    "name": "PC gaming pack",
+    "apps": ["Heroic Games Launcher", "Moonlight", "Playnite", "Prism Launcher", "Sunshine"]
+  },
+  {
+    "name": "Content creation pack",
+    "apps": ["Audacity", "HandBrake", "LosslessCut", "OBS Studio", "ScreenToGif", "Upscayl"]
+  },
+  {
+    "name": "Essentials pack",
+    "apps": ["7-Zip", "Brave", "LocalSend", "Notepad++", "PowerToys"]
+  },
+  {
+    "name": "Developer pack",
+    "apps": ["Bruno", "DB Browser for SQLite", "Git", "GitHub CLI", "PowerShell", "WinMerge"]
+  }
+]

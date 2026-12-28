@@ -35,7 +35,13 @@ public sealed class InstallContext
     public string EmuDeckData { get; init; } = Environment.ExpandEnvironmentVariables(@"%APPDATA%\EmuDeck");
 
     /// <summary>EmuDeck's 7-Zip, used for .7z (and .zip) when present.</summary>
-    public string SevenZip => Path.Combine(EmuDeckData, "backend", "wintools", "7z.exe");
+    public string EmuDeckSevenZip => Path.Combine(EmuDeckData, "backend", "wintools", "7z.exe");
+
+    /// <summary>Finds an installed 7-Zip, or null; asked each time, since it can be installed meanwhile (X-49).</summary>
+    public Func<string?> InstalledSevenZip { get; init; } = () => null;
+
+    /// <summary>The 7-Zip that unpacks .7z files: EmuDeck's, else an installed one. The file may not exist.</summary>
+    public string SevenZip => File.Exists(EmuDeckSevenZip) ? EmuDeckSevenZip : InstalledSevenZip() ?? EmuDeckSevenZip;
 
     /// <summary>Folder for unpacking before files are copied into place.</summary>
     public string TempDir { get; init; } = Path.GetTempPath();

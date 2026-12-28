@@ -22,7 +22,7 @@ public sealed class InstalledAppsTests : IDisposable
         { "7-Zip", "7z2606-x64.exe", ["7z2606.exe", "7z2606-arm64.exe", "7z2606-x64.msi"] },
         { "OBS Studio", "OBS-Studio-33.0.3-Windows-x64-Installer.exe", ["OBS-Studio-33.0.3-Windows-arm64-Installer.exe", "OBS-Studio-33.0.3-Windows-x64.zip"] },
         { "ShareX", "ShareX-22.5.0-setup-x64.exe", ["ShareX-22.5.0-setup-arm64.exe", "ShareX-22.5.0-portable-x64.zip"] },
-        { "Audacity", "audacity-win-3.7.9-64bit.exe", ["audacity-win-3.7.9-32bit.exe", "audacity-win-3.7.9-64bit.zip"] },
+        { "Audacity", "audacity-win-4.0.2-x86_64.msi", ["audacity-win-4.0.2-arm64.msi", "audacity-win-4.0.2-x86_64.7z"] },
         { "HandBrake", "HandBrake-1.10.2-x86_64-Win_GUI.exe", ["HandBrake-1.10.2-arm64-Win_GUI.exe", "HandBrake-1.10.2-x86_64-Win_GUI.zip", "HandBrake-1.10.2-x86_64-Win_GUI.exe.sig"] },
         { "KeePassXC", "KeePassXC-2.8.0-x64.msi", ["KeePassXC-2.8.0-x64.zip"] },
         { "WinMerge", "WinMerge-2.16.60.2-x64-Setup.exe", ["WinMerge-2.16.60.2-Setup.exe", "WinMerge-2.16.60.2-x64-PerUser-Setup.exe"] },
@@ -385,5 +385,15 @@ public sealed class InstalledAppsTests : IDisposable
         Assert.Equal("Not shown: 3 installed items from Microsoft or Steam, or that are drivers and runtimes.", ScanPicker.Footer(0, [], 3));
         Assert.Equal("Can track updates (3)", ScanPicker.TrackLabel(3));
         Assert.Equal("Can't track updates (12)", ScanPicker.CantTrackLabel(12));
+    }
+
+    [Theory]
+    [InlineData("Audacity 4.0.2", "Audacity 4/bin/Audacity4.exe", "Audacity", "installer")]
+    [InlineData("Audacity 3.7.9", "Audacity/Audacity.exe", "Audacity 3", "page")] // version 4 installs next to it, so its setup can't update it
+    public void Both_Audacity_versions_are_recognized(string listed, string exe, string name, string method)
+    {
+        string catalog = "[" + string.Join(",", Catalog.LoadBuiltIn().Where(k => k.GetString("name").StartsWith("Audacity", StringComparison.Ordinal)).Select(k => k.ToJsonString())) + "]";
+        ScanRow row = Assert.Single(Scan([App(listed, "Elsewhere/" + exe)], catalog).Rows, r => r.Kind == ScanKind.Known);
+        Assert.Equal((name, dir.File("Elsewhere/" + exe), method), (row.Name, row.Path, row.Def!.GetStringList("update")[0]));
     }
 }

@@ -10,6 +10,13 @@ public static partial class VersionCompare
     public static string TagNumber(string tag) => LeadingNonDigits().Replace(tag ?? "", "");
 
     /// <summary>
+    /// The installed version the way the app's releases write it (X-46). Brave puts Chromium's version in front:
+    /// its release 1.101.68 installs 159.1.101.68. Only for Brave, since other apps do start with a large number.
+    /// </summary>
+    public static string AsReleased(string installed, string repo) =>
+        string.Equals(repo, "brave/brave-browser", StringComparison.OrdinalIgnoreCase) ? ChromiumFirst().Replace(installed ?? "", "") : installed ?? "";
+
+    /// <summary>
     /// True when the installed version is that release (X-10). v0.3.0 used a substring test,
     /// where 12.1.0 "contained" 2.1. Now the release number must stand on its own in the installed
     /// version: "2.9.181", "2.9.181.0" and "2.9.181-qt" match 2.9.181; "12.1.0" and "1.2.1" don't
@@ -159,6 +166,9 @@ public static partial class VersionCompare
 
     [GeneratedRegex(@"^(\d+\.\d+\.\d+)\.windows\.(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WindowsWord();
+
+    [GeneratedRegex(@"^\d{2,}\.(?=\d+\.\d+\.\d+$)")]
+    private static partial Regex ChromiumFirst();
 
     [GeneratedRegex(@"^[^\d]*")]
     private static partial Regex LeadingNonDigits();

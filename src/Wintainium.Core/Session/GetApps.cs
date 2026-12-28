@@ -8,11 +8,19 @@ using Wintainium.Core.Releases;
 namespace Wintainium.Core.Session;
 
 /// <summary>An app of known-apps.json as Get apps offers it.</summary>
-/// <param name="How">"zip" and "7z" are unpacked by Wintainium; "installer" and "page" open <paramref name="Page"/>.</param>
-/// <param name="Asset">The pattern exactly one file of a release matches.</param>
+/// <param name="How">"zip" and "7z" are unpacked by Wintainium, "setup" is run (X-36); "installer" and "page" open <paramref name="Page"/>.</param>
+/// <param name="Asset">The pattern exactly one file of a release matches. "get" has its own when an installed copy updates with another file.</param>
 /// <param name="Exe">Where the app usually is; its file name is the main program's.</param>
 public sealed record KnownApp(string Name, string About, string How, string Asset, string Page, bool Prerelease, AddSource Source, IReadOnlyList<string> Exe)
 {
+    /// <summary>The program to open, when that isn't the file the version is read from.</summary>
+    public string Launch { get; init; } = "";
+
+    /// <summary>Roughly how many MB it downloads; 0 when that isn't known.</summary>
+    public int Megabytes { get; init; }
+
+    public bool IsSetup => How == "setup";
+
     /// <summary>Null for an entry without a "get" block, which only Scan uses.</summary>
     public static KnownApp? From(JsonObject json)
     {
@@ -24,15 +32,20 @@ public sealed record KnownApp(string Name, string About, string How, string Asse
 
         var e = new AppEntry(json);
         string site = get.GetString("site");
+        string asset = get.GetString("asset");
         return new KnownApp(
             e.Name,
             get.GetString("about"),
             get.GetString("how"),
-            e.Asset,
+            asset.Length > 0 ? asset : e.Asset,
             site.Length > 0 ? site : $"https://github.com/{e.Repo}/releases",
             e.Prerelease,
             new AddSource(e.Source, e.Repo, e.Url, e.Api, e.Name) { Tag = e.Tag, Known = true, GraceDays = e.GraceDays, DownloadUrl = e.DownloadUrl },
-            json.GetStringList("exe"));
+            json.GetStringList("exe"))
+        {
+            Launch = e.Launch,
+            Megabytes = get.GetField("mb") is JsonValue mb && mb.TryGetValue(out int n) ? n : 0,
+        };
     }
 }
 
@@ -51,7 +64,11 @@ public enum GetState
     Listed,
 }
 
-public sealed record GetRow(KnownApp App, GetState State, string Note);
+public sealed record GetRow(KnownApp App, GetState State, string Note)
+{
+    /// <summary>It can only be unpacked once 7-Zip is installed, which Get apps can do first (X-49).</summary>
+    public bool NeedsSevenZip { get; init; }
+}
 
 /// <summary>How an install ended: the new entry, or why there is none ("" when cancelled).</summary>
 public sealed record GetResult(AppEntry? Added, string Problem);
@@ -59,21 +76,24 @@ public sealed record GetResult(AppEntry? Added, string Problem);
 /// <summary>Get apps: a list of known apps to install with a click. Installs go through <see cref="AddApp"/>.</summary>
 public sealed class GetApps
 {
+    /// <summary>The name 7-Zip has in known-apps.json.</summary>
+    public const string SevenZipName = "7-Zip";
+
     private readonly AddApp add;
     private readonly ReasonLog log;
-    private readonly bool sevenZip;
+    private readonly Func<bool> sevenZip;
     private readonly Func<string, bool> exists;
 
     /// <param name="add">Makes the Add app that installs, writing to the log it is given.</param>
     /// <param name="sevenZip">.7z files can be unpacked on this PC.</param>
     /// <param name="exists">Looks for a program by its full path.</param>
-    public GetApps(IEnumerable<JsonObject> catalog, Func<ILog, AddApp> add, ILog log, bool sevenZip, Func<string, bool>? exists = null)
+    public GetApps(IEnumerable<JsonObject> catalog, Func<ILog, AddApp> add, ILog log, Func<bool> sevenZip, Func<string, bool>? exists = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(add);
         this.log = new ReasonLog(log ?? throw new ArgumentNullException(nameof(log)));
         this.add = add(this.log);
-        this.sevenZip = sevenZip;
+        this.sevenZip = sevenZip ?? throw new ArgumentNullException(nameof(sevenZip));
         this.exists = exists ?? File.Exists;
         Apps = [.. catalog.Select(KnownApp.From).OfType<KnownApp>()];
     }
@@ -81,10 +101,14 @@ public sealed class GetApps
     public IReadOnlyList<KnownApp> Apps { get; }
 
     /// <summary>What can be installed first, then what opens a page, then what is here already; by name.</summary>
-    public IReadOnlyList<GetRow> Rows() =>
-        [.. Apps.Select(Row).OrderBy(r => r.State).ThenBy(r => r.App.Name, StringComparer.OrdinalIgnoreCase)];
+    public IReadOnlyList<GetRow> Rows()
+    {
+        bool unpacks = sevenZip();
+        bool canGetIt = !unpacks && Apps.FirstOrDefault(a => a.Name == SevenZipName) is KnownApp z && Row(z, false, false).State == GetState.Ready;
+        return [.. Apps.Select(a => Row(a, unpacks, canGetIt)).OrderBy(r => r.State).ThenBy(r => r.App.Name, StringComparer.OrdinalIgnoreCase)];
+    }
 
-    private GetRow Row(KnownApp a)
+    private GetRow Row(KnownApp a, bool unpacks, bool canGetIt)
     {
         if (add.AlreadyListed(a.Source, a.Name) is not null)
         {
@@ -99,8 +123,10 @@ public sealed class GetApps
         return a.How switch
         {
             "zip" => new GetRow(a, GetState.Ready, ""),
-            "7z" when sevenZip => new GetRow(a, GetState.Ready, ""),
-            "7z" => new GetRow(a, GetState.Page, "Needs EmuDeck's 7-Zip to unpack"),
+            "setup" => new GetRow(a, GetState.Ready, "Opens its own setup"),
+            "7z" when unpacks => new GetRow(a, GetState.Ready, ""),
+            "7z" when canGetIt => new GetRow(a, GetState.Ready, "Installs 7-Zip too") { NeedsSevenZip = true },
+            "7z" => new GetRow(a, GetState.Page, "Needs 7-Zip to unpack"),
             "installer" => new GetRow(a, GetState.Page, "Has its own installer"),
             _ => new GetRow(a, GetState.Page, ""),
         };
@@ -118,12 +144,20 @@ public sealed class GetApps
     /// Installs the latest release into the default folder and adds the app. Never guesses a file: when the
     /// release doesn't hold exactly the one that was checked for this app, nothing is downloaded.
     /// </summary>
-    public async Task<GetResult> InstallAsync(KnownApp app, CancellationToken cancel = default)
+    /// <param name="step">For one of several setups: which one it is, from <see cref="SetupStep"/>.</param>
+    public async Task<GetResult> InstallAsync(KnownApp app, string step = "", CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(app);
         log.Forget();
         log.Write("");
         log.Write($"Getting {app.Name}...", LogColor.Cyan);
+        if (app.How == "7z" && !sevenZip())
+        {
+            const string Why = "It needs 7-Zip to unpack, which isn't installed.";
+            log.Write($"  {Why}", LogColor.Yellow);
+            return new GetResult(null, Why);
+        }
+
         try
         {
             AddRelease release = await add.LookUpAsync(app.Source, app.Prerelease, cancel).ConfigureAwait(false);
@@ -140,9 +174,11 @@ public sealed class GetApps
                 return new GetResult(null, why);
             }
 
-            AddPlan plan = add.Plan(app.Source, release, app.Asset, [.. app.Exe.Select(FileName)]);
+            AddPlan plan = add.Plan(app.Source, release, app.Asset, [.. app.Exe.Select(FileName)], app.IsSetup ? Places(app) : []);
             plan.Name = app.Name;
             plan.File = files[0];
+            plan.RunSetup = app.IsSetup;
+            plan.Step = step;
             AppEntry? added = await add.CarryOutAsync(plan, cancel).ConfigureAwait(false);
             // no reason was logged when a question was answered with No or Cancel
             return new GetResult(added, added is not null || cancel.IsCancellationRequested ? "" : log.Reason);
@@ -188,6 +224,34 @@ public sealed class GetApps
 
         public void Progress(string text) => inner.Progress(text);
     }
+
+    /// <summary>Which setup this is and what comes next; "" for an app without a setup, or when it's the only one.</summary>
+    /// <param name="apps">Everything that is installed in one go, in order.</param>
+    public static string SetupStep(IEnumerable<KnownApp> apps, KnownApp app)
+    {
+        KnownApp[] setups = [.. apps.Where(a => a.IsSetup)];
+        int at = Array.IndexOf(setups, app);
+        return at < 0 || setups.Length < 2 ? ""
+            : $"Setup {at + 1} of {setups.Length}, " + (at + 1 < setups.Length ? $"next is {setups[at + 1].Name}" : "the last one");
+    }
+
+    /// <summary>How it went, once everything that was selected had its turn.</summary>
+    public static string Outcome(IReadOnlyList<string> added, IReadOnlyList<string> missed)
+    {
+        ArgumentNullException.ThrowIfNull(added);
+        ArgumentNullException.ThrowIfNull(missed);
+        int all = added.Count + missed.Count;
+        return added.Count == 0 ? "Nothing was installed."
+            : missed.Count > 0 ? $"{added.Count} of {all} apps are installed and in your list. Not installed: {string.Join(", ", missed)}. Press Install to try again."
+            : all == 1 ? $"{added[0]} is installed and in your list."
+            : $"All {all} apps are installed and in your list.";
+    }
+
+    private static UsualPlace[] Places(KnownApp app) =>
+    [
+        .. app.Exe.Where(e => !e.Contains('{', StringComparison.Ordinal)).Select(AppEntry.Expand)
+            .Select(e => new UsualPlace(app.Launch.Length > 0 ? AppEntry.Expand(app.Launch) : e, e)),
+    ];
 
     // catalog paths use backslashes, also where the tests run
     private static string FileName(string path) => path[(path.LastIndexOf('\\') + 1)..];

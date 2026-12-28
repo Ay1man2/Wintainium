@@ -157,7 +157,8 @@ public sealed class ScanTests : IDisposable
         public string Expand(string s) => s
             .Replace("%APPDATA%", Dir.File("Roaming"), StringComparison.OrdinalIgnoreCase)
             .Replace("%LOCALAPPDATA%", Dir.File("Local"), StringComparison.OrdinalIgnoreCase)
-            .Replace("%USERPROFILE%", Dir.File("User"), StringComparison.OrdinalIgnoreCase);
+            .Replace("%USERPROFILE%", Dir.File("User"), StringComparison.OrdinalIgnoreCase)
+            .Replace("%ProgramFiles%", Dir.File("Programs"), StringComparison.OrdinalIgnoreCase);
 
         public ScanResult Run()
         {
@@ -208,6 +209,19 @@ public sealed class ScanTests : IDisposable
         pcsx2 = Named(p.Run(), "PCSX2")!;
         Assert.Equal("emudeck,inapp,page", Update(pcsx2.Def)); // with EmuDeck installed, updates go through EmuDeck
         Assert.Equal("PCSX2QT_install", pcsx2.Def.GetString("emudeckFn"));
+    }
+
+    [Fact]
+    public void Flycast_and_Moonlight_are_recognized()
+    {
+        var p = new Profile(dir);
+        p.New("Roaming/EmuDeck/Emulators/flycast/flycast.exe");
+        p.New("Roaming/EmuDeck/backend/functions/all.ps1");
+        p.New("Programs/Moonlight Game Streaming/Moonlight.exe");
+        ScanResult res = p.Run();
+        Assert.Equal("zip,page", Update(Named(res, "Flycast")!.Def)); // EmuDeck's own function can't replace the program
+        Assert.Equal("page", Update(Named(res, "Moonlight")!.Def)); // a setup put it there: no portable files over it
+        Assert.Equal("", Named(res, "Moonlight")!.Def.GetString("asset"));
     }
 
     [Fact(DisplayName = "Wintainium offers itself: page for a portable copy, the verified Wintainium.exe when installed, not when tracked")]

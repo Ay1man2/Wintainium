@@ -33,7 +33,7 @@ public static partial class Archives
         ".exe", ".com", ".scr", ".msi", ".msix", ".appx", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".lnk", ".url", ".dll", ".jar",
     };
 
-    /// <summary>.zip always; .7z when EmuDeck's 7-Zip is there.</summary>
+    /// <summary>.zip always; .7z when there is a 7-Zip, EmuDeck's or an installed one.</summary>
     public static bool CanUnpack(string file, string sevenZip)
     {
         string ext = Path.GetExtension(file);
@@ -64,9 +64,12 @@ public static partial class Archives
         Directory.CreateDirectory(tmp);
         try
         {
-            if (File.Exists(ctx.SevenZip))
+            // an installed 7-Zip is only for .7z; without EmuDeck a .zip needs no other program
+            bool zip = Path.GetExtension(file).Equals(".zip", StringComparison.OrdinalIgnoreCase);
+            string sevenZip = zip ? ctx.EmuDeckSevenZip : ctx.SevenZip;
+            if (File.Exists(sevenZip))
             {
-                ProcessOutcome r = await ctx.Processes.RunAsync(ctx.SevenZip, ["x", "-o" + tmp, "-aoa", "-snl-", "--", file], () => { }, TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
+                ProcessOutcome r = await ctx.Processes.RunAsync(sevenZip, ["x", "-o" + tmp, "-aoa", "-snl-", "--", file], () => { }, TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
                 if (r.ExitCode != 0)
                 {
                     throw new InvalidDataException($"7-Zip could not unpack {Path.GetFileName(file)}: {r.Errors}");

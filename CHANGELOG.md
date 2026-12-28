@@ -12,12 +12,17 @@
 - A **VirusTotal** column in the list. **Check** looks up an app's latest file and shows how many of VirusTotal's antivirus engines flag it, such as **0/67**, and when they looked at it. Click the score for details and the full report. Only the file's SHA-256 is sent, never the file, and a score never blocks an update. A score is kept until Wintainium is closed. Apps show "-" when no SHA-256 is known for their file; only GitHub lists them.
 - Scores need a free VirusTotal key of your own, which you can add in **Setup**, next to the GitHub token. It is stored encrypted on your PC. Without a key, or when its limit of 4 checks a minute is reached, **Check** says so and offers the report in your browser instead.
 - Add new tags in **Tags** > **Manage tags**: click **Add tag** and type a name. Before, that was only possible in **Edit** and **Add app**.
+- **Packs** in **Get apps**: one click selects a group of apps, and you can still deselect any of them. There are five: Emulation pack, PC gaming pack, Content creation pack, Essentials pack and Developer pack. Apps you already have are left out, and the window says roughly how much it will download.
+- **Get apps** can run an app's own setup. Setups open one at a time after the other apps are installed, and Wintainium says which one it is and which comes next. When a setup closes, the app is added to your list and the next one starts. You can skip any of them. At the end the window says what was installed and what wasn't.
+- **Get apps** has 24 more apps: 7-Zip, Audacity, Brave, Bruno, DB Browser for SQLite, Flycast, Git, GitHub CLI, HandBrake, Heroic Games Launcher, LocalSend, LosslessCut, Moonlight, NeoStation, Notepad++, OBS Studio, PowerShell, PowerToys, Prism Launcher, ScreenToGif, Sunshine, Upscayl, Visual Studio Code (opens its download page) and WinMerge. **Scan** recognizes them too, except LosslessCut and NeoStation, which have no usual place.
+- Apps that come as a `.7z` file no longer need EmuDeck: Wintainium also uses a normally installed 7-Zip. Without one, **Get apps** installs 7-Zip first when an app you selected needs it.
 
 ### Changed
 - The window opens a little wider, to fit the new column. The **...** button at the end of each row is a bit smaller.
 - Setup explains the GitHub token more briefly, on the same step as the VirusTotal key.
 
 ### Fixed
+- **Scan** recognizes Audacity 4, which installs into its own folder. Audacity 3 is listed as "Audacity 3" and opens the download page for updates, because version 4 is installed next to it.
 - Clicking the **Installed** or **Latest** header sorts by version number, so 2.6.3 comes before 2.18.9. Apps with only a build date are sorted by date below the numbered ones, whichever way you sort.
 - When Wintainium updates itself, it now also refreshes its own Desktop, Start menu and taskbar shortcuts if they are old or broken. An old one could give the open window a second taskbar button, and one to a deleted copy had a blank icon. It never adds a shortcut, and leaves alone those that open another copy you still have. The taskbar may show the change only after you sign in to Windows again.
 - Closing Wintainium while it only checks for updates no longer asks "Wintainium is still working". It still asks while an app is being downloaded, installed, updated or undone.
