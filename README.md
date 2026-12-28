@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" alt="The Wintainium window listing tracked emulators and tools with their tags and update status" width="820">
+  <img src="assets/screenshot.png" alt="The Wintainium window listing tracked emulators and tools with their tags, update status and VirusTotal scores" width="820">
 </p>
 
 > **Shared as-is.** Wintainium is a personal project I'm sharing for others to clone, fork and tinker with. I'm not maintaining it for others: issues are open, but they're my own backlog for developing it with Claude, and I'm not taking feature requests or pull requests (suggestions for apps to add to [Get apps](#get-apps) are the exception); see [Contributing](#contributing). It downloads and runs programs, so please review the code and use it at your own discretion; see [Before you run it](#before-you-run-it).
