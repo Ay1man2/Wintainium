@@ -9,6 +9,9 @@
 - Setup is shorter: the font and the folders share one step, and after a first install it has three steps instead of five.
 - **More** > **Setup** shows which shortcuts you have. Clearing a tick there now removes that shortcut; before, it did nothing.
 
+### Fixed
+- **Scan** offers Audacity 4 when Audacity 3 is in your list, and the other way round. The same goes for other apps that share a page with one in your list, but those aren't selected for you. An app you already have in the list isn't offered again.
+
 ## v0.7.0 - 2026-12-28
 
 ### Added

@@ -127,6 +127,43 @@ public sealed partial class PcScanner
 
     private bool IsTrackedRepo(string repo) => repo.Length > 0 && trackedRepos.Contains(repo.ToLowerInvariant());
 
+    private static bool IsRepoOf(AppEntry t, string repo) =>
+        repo.Length > 0 && (repo.Equals(t.Repo, StringComparison.OrdinalIgnoreCase) || repo.Equals(RepoFromApi(t.Api), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The catalog lists two programs of one project (Audacity 3 and 4), and the tracked entry's program is
+    /// the other one. Told apart by the program file: older entries can have the other one's name.
+    /// </summary>
+    private bool IsOtherVersion(AppEntry t, JsonObject known, string repo)
+    {
+        string file = FileName(t.Exe);
+        return file.Length > 0 && IsRepoOf(t, repo) && !HasFile(known)
+            && o.Catalog.Any(k => k != known && repo.Equals(k.GetString("repo"), StringComparison.OrdinalIgnoreCase) && HasFile(k));
+
+        bool HasFile(JsonObject k) => k.GetStringList("exe").Any(e => FileName(e).Equals(file, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// The page is tracked, and this isn't clearly another app of the same project. It is another one only when
+    /// the tracked program is still there, and both the names and the program files differ.
+    /// </summary>
+    private bool IsTrackedApp(string repo, string url, string name, string exe)
+    {
+        if (!IsTrackedRepo(repo) && !IsTrackedUrl(url))
+        {
+            return false;
+        }
+
+        return exe.Length == 0
+            || o.Tracked.Any(t => (IsRepoOf(t, repo) || (url.Length > 0 && Key(t.Url) == Key(url)))
+                && (t.Exe.Length == 0 || !File.Exists(Native(o.Expand(t.Exe))) || PlainApp(t.Name) == PlainApp(name) || PlainApp(Stem(t.Exe)) == PlainApp(Stem(exe))));
+
+        static string PlainApp(string s) => MainProgram.Plain(InstalledApps.PlainName(s));
+        static string Stem(string path) => Path.GetFileNameWithoutExtension(FileName(path));
+    }
+
+    private static string FileName(string path) => path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
+
     private bool IsTrackedUrl(string url) => url.Length > 0 && trackedUrls.Contains(url.TrimEnd('/').ToLowerInvariant());
 
     private bool IsTrackedDir(string dir)
@@ -218,8 +255,8 @@ public sealed partial class PcScanner
             string repo = k.GetString("repo");
             string repoKey = repo.Length > 0 ? repo : RepoFromApi(k.GetString("api")) ?? "";
             string name = k.GetString("name");
-            bool isTracked = trackedExes.Contains(Key(fullPath)) || IsTrackedRepo(repoKey)
-                || o.Tracked.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+            bool isTracked = trackedExes.Contains(Key(fullPath))
+                || o.Tracked.Any(t => (IsRepoOf(t, repoKey) || string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)) && !IsOtherVersion(t, k, repoKey));
             var def = k.DeepClone().AsObject();
             def.RemoveField("get"); // only for Get apps
             def.RemoveField("installed"); // only for finding it
@@ -370,8 +407,9 @@ public sealed partial class PcScanner
         foreach (InstalledApp a in installed)
         {
             bool isTracked = o.Tracked.Any(t => string.Equals(t.Name, a.Name, StringComparison.OrdinalIgnoreCase))
-                || (a.Source is not null && (IsTrackedRepo(a.Source.Repo) || IsTrackedUrl(a.Source.Url)))
+                || (a.Source is not null && IsTrackedApp(a.Source.Repo, a.Source.Url, a.Name, a.Exe))
                 || (a.Exe.Length > 0 && (trackedExes.Contains(Key(a.Exe)) || IsTrackedDir(Parent(a.Exe))))
+                || (a.Exe.Length > 0 && rows.Exists(r => r.Kind == ScanKind.Known && r.Tracked && Key(r.Path) == Key(a.Exe)))
                 || a.Name.Equals("Wintainium", StringComparison.OrdinalIgnoreCase);
             rows.Add(new ScanRow(ScanKind.Installed, a.Name, a.Source?.Site ?? "", a.Source?.Repo ?? "", isTracked, a.Exe, a.Version, a.Source?.Url ?? "") { App = a });
         }
@@ -514,7 +552,8 @@ public sealed partial class PcScanner
             if (key.Length > 0 && !keys.TryAdd(key, (kind, name, exe)))
             {
                 // a second app with the same page, or a second copy in another folder, gets a row of its own
-                if (kind is not (CandidateKind.Linked or CandidateKind.Website or CandidateKind.Unknown) || IsSame(keys[key], name, exe))
+                bool both = kind == CandidateKind.Known && keys[key].Kind == CandidateKind.Known;
+                if (!(both || kind is CandidateKind.Linked or CandidateKind.Website or CandidateKind.Unknown) || IsSame(keys[key], name, exe))
                 {
                     return;
                 }
@@ -572,14 +611,16 @@ public sealed partial class PcScanner
                 continue;
             }
 
-            if (IsTrackedRepo(r.Repo) || IsTrackedUrl(r.Url))
+            if (IsTrackedApp(r.Repo, r.Url, r.Name, r.Path) || rows.Exists(k => k.Kind == ScanKind.Known && k.Tracked && Key(k.Path) == Key(r.Path)))
             {
                 continue;
             }
 
+            // another app of a project in the list: the person decides
+            bool second = IsTrackedRepo(r.Repo) || IsTrackedUrl(r.Url);
             var info = new RepoInfo(r.Source, r.Repo, r.Url);
             string from = r.Repo.Length > 0 ? $"{r.Repo} ({r.Source})" : $"{r.Url} (itch.io)";
-            Add(CandidateKind.Found, r.Name, from, r.Path, NewAppDef(r.Name, info, r.Path), true, "Its files came from this page", (r.Repo.Length > 0 ? r.Repo : r.Url).ToLowerInvariant());
+            Add(CandidateKind.Found, r.Name, from, r.Path, NewAppDef(r.Name, info, r.Path), !second, second ? "Another app from this page is in your list" : "Its files came from this page", (r.Repo.Length > 0 ? r.Repo : r.Url).ToLowerInvariant());
         }
 
         // 3. installed apps that recorded a project page themselves, or that were downloaded from one.
