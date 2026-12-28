@@ -4,9 +4,13 @@
 
 ### Added
 - Add new tags in **Tags** > **Manage tags**: click **Add tag** and type a name. Before, that was only possible in **Edit** and **Add app**.
-- **Get apps** has three more apps: Flycast (Dreamcast and Naomi emulator), Moonlight (plays games streamed from another PC) and NeoStation (front end for your emulators). **Scan** recognizes Flycast from EmuDeck and an installed Moonlight.
+- **Packs** in **Get apps**: one click selects a group of apps, and you can still deselect any of them. There are five: Emulation pack, PC gaming pack, Content creation pack, Essentials pack and Developer pack. Apps you already have are left out, and the window says roughly how much it will download.
+- **Get apps** can run an app's own setup. Setups open one at a time after the other apps are installed, and Wintainium says which one it is and which comes next. When a setup closes, the app is added to your list and the next one starts. You can skip any of them. At the end the window says what was installed and what wasn't.
+- **Get apps** has 24 more apps: 7-Zip, Audacity, Brave, Bruno, DB Browser for SQLite, Flycast, Git, GitHub CLI, HandBrake, Heroic Games Launcher, LocalSend, LosslessCut, Moonlight, NeoStation, Notepad++, OBS Studio, PowerShell, PowerToys, Prism Launcher, ScreenToGif, Sunshine, Upscayl, Visual Studio Code (opens its download page) and WinMerge. **Scan** recognizes them too, except LosslessCut and NeoStation, which have no usual place.
+- Apps that come as a `.7z` file no longer need EmuDeck: Wintainium also uses a normally installed 7-Zip. Without one, **Get apps** installs 7-Zip first when an app you selected needs it.
 
 ### Fixed
+- **Scan** gives Audacity 4 the right file for updates. Its downloads have new names.
 - Clicking the **Installed** or **Latest** header sorts by version number, so 2.6.3 comes before 2.18.9. Apps with only a build date are sorted by date below the numbered ones, whichever way you sort.
 - When Wintainium updates itself, it now also refreshes its own Desktop, Start menu and taskbar shortcuts if they are old or broken. An old one could give the open window a second taskbar button, and one to a deleted copy had a blank icon. It never adds a shortcut, and leaves alone those that open another copy you still have. The taskbar may show the change only after you sign in to Windows again.
 

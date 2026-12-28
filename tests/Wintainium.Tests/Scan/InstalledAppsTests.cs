@@ -23,6 +23,7 @@ public sealed class InstalledAppsTests : IDisposable
         { "OBS Studio", "OBS-Studio-33.0.3-Windows-x64-Installer.exe", ["OBS-Studio-33.0.3-Windows-arm64-Installer.exe", "OBS-Studio-33.0.3-Windows-x64.zip"] },
         { "ShareX", "ShareX-22.5.0-setup-x64.exe", ["ShareX-22.5.0-setup-arm64.exe", "ShareX-22.5.0-portable-x64.zip"] },
         { "Audacity", "audacity-win-3.7.9-64bit.exe", ["audacity-win-3.7.9-32bit.exe", "audacity-win-3.7.9-64bit.zip"] },
+        { "Audacity", "audacity-win-4.0.2-x86_64.msi", ["audacity-win-4.0.2-arm64.msi", "audacity-win-4.0.2-x86_64.7z"] },
         { "HandBrake", "HandBrake-1.10.2-x86_64-Win_GUI.exe", ["HandBrake-1.10.2-arm64-Win_GUI.exe", "HandBrake-1.10.2-x86_64-Win_GUI.zip", "HandBrake-1.10.2-x86_64-Win_GUI.exe.sig"] },
         { "KeePassXC", "KeePassXC-2.8.0-x64.msi", ["KeePassXC-2.8.0-x64.zip"] },
         { "WinMerge", "WinMerge-2.16.60.2-x64-Setup.exe", ["WinMerge-2.16.60.2-Setup.exe", "WinMerge-2.16.60.2-x64-PerUser-Setup.exe"] },

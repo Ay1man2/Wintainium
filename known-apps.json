@@ -5,7 +5,7 @@
     "source": "github", "repo": "PCSX2/pcsx2", "prerelease": true, "graceDays": 30,
     "update": ["emudeck", "inapp", "page"], "emudeckFn": "PCSX2QT_install", "hint": "Help > Check for Updates",
     "asset": "^pcsx2-v[\\d.]+-windows-x64-Qt\\.7z$",
-    "get": { "about": "PlayStation 2 emulator", "how": "7z" }
+    "get": { "about": "PlayStation 2 emulator", "how": "7z", "mb": 30 }
   },
   {
     "name": "DuckStation",
@@ -13,7 +13,7 @@
     "source": "github", "repo": "stenzek/duckstation", "tag": "latest", "graceDays": 30,
     "update": ["emudeck", "inapp", "page"], "emudeckFn": "DuckStation_install", "hint": "Help > Check for Updates",
     "asset": "^duckstation-windows-x64-release\\.zip$",
-    "get": { "about": "PlayStation emulator", "how": "zip" }
+    "get": { "about": "PlayStation emulator", "how": "zip", "mb": 74 }
   },
   {
     "name": "RPCS3",
@@ -21,7 +21,7 @@
     "source": "github", "repo": "RPCS3/rpcs3-binaries-win", "graceDays": 30,
     "update": ["emudeck", "inapp", "page"], "emudeckFn": "RPCS3_install", "hint": "Help > Check for Updates",
     "asset": "^rpcs3-v[\\w.-]+_win64_msvc\\.7z$",
-    "get": { "about": "PlayStation 3 emulator", "how": "7z" }
+    "get": { "about": "PlayStation 3 emulator", "how": "7z", "mb": 35 }
   },
   {
     "name": "xemu",
@@ -29,7 +29,7 @@
     "source": "github", "repo": "xemu-project/xemu",
     "update": ["emudeck", "inapp", "page"], "emudeckFn": "Xemu_install",
     "asset": "^xemu-[\\d.]+-windows-x86_64\\.zip$",
-    "get": { "about": "Original Xbox emulator", "how": "zip" }
+    "get": { "about": "Original Xbox emulator", "how": "zip", "mb": 11 }
   },
   {
     "name": "Vita3K",
@@ -37,7 +37,7 @@
     "source": "github", "repo": "Vita3K/Vita3K", "tag": "continuous", "graceDays": 30,
     "update": ["emudeck", "page"], "emudeckFn": "Vita3K_install",
     "asset": "^windows-latest\\.zip$",
-    "get": { "about": "PlayStation Vita emulator", "how": "zip" }
+    "get": { "about": "PlayStation Vita emulator", "how": "zip", "mb": 36 }
   },
   {
     "name": "PPSSPP",
@@ -45,7 +45,7 @@
     "source": "github", "repo": "hrydgard/ppsspp",
     "update": ["emudeck", "page"], "emudeckFn": "PPSSPP_install",
     "asset": "^PPSSPP-v[\\d.]+-Windows-x64\\.zip$",
-    "get": { "about": "PlayStation Portable emulator", "how": "zip" }
+    "get": { "about": "PlayStation Portable emulator", "how": "zip", "mb": 19 }
   },
   {
     "name": "shadPS4 QtLauncher",
@@ -60,7 +60,7 @@
     "source": "github", "repo": "xenia-canary/xenia-canary", "graceDays": 30,
     "update": ["emudeck", "page"], "emudeckFn": "Xenia_install",
     "asset": "^xenia_canary_windows\\.7z$",
-    "get": { "about": "Xbox 360 emulator", "how": "7z" }
+    "get": { "about": "Xbox 360 emulator", "how": "7z", "mb": 4 }
   },
   {
     "name": "RetroArch",
@@ -75,7 +75,7 @@
     "source": "github", "repo": "azahar-emu/azahar",
     "update": ["emudeck", "page"], "emudeckFn": "Azahar_install",
     "asset": "^azahar-windows-msvc-[\\d.]+\\.zip$",
-    "get": { "about": "Nintendo 3DS emulator", "how": "zip" }
+    "get": { "about": "Nintendo 3DS emulator", "how": "zip", "mb": 51 }
   },
   {
     "name": "Cemu",
@@ -83,7 +83,7 @@
     "source": "github", "repo": "cemu-project/Cemu",
     "update": ["emudeck", "inapp", "page"], "emudeckFn": "Cemu_install", "hint": "Help > Check for Updates",
     "asset": "^cemu-[\\d.]+-windows-x64\\.zip$",
-    "get": { "about": "Wii U emulator", "how": "zip" }
+    "get": { "about": "Wii U emulator", "how": "zip", "mb": 25 }
   },
   {
     "name": "Dolphin",
@@ -106,7 +106,7 @@
     "source": "github", "repo": "melonDS-emu/melonDS",
     "update": ["emudeck", "page"], "emudeckFn": "melonDS_install",
     "asset": "^melonDS-([\\d.]+-)?windows-x86_64\\.zip$",
-    "get": { "about": "Nintendo DS emulator", "how": "zip" }
+    "get": { "about": "Nintendo DS emulator", "how": "zip", "mb": 18 }
   },
   {
     "name": "mGBA",
@@ -114,7 +114,7 @@
     "source": "github", "repo": "mgba-emu/mgba",
     "update": ["zip", "page"], "asset": "(?i)win64\\.7z$",
     "note": "EmuDeck pins an old build, so this installs from the mGBA release",
-    "get": { "about": "Game Boy Advance emulator", "how": "7z" }
+    "get": { "about": "Game Boy Advance emulator", "how": "7z", "mb": 14 }
   },
   {
     "name": "Flycast",
@@ -122,7 +122,7 @@
     "source": "github", "repo": "flyinghead/flycast",
     "update": ["zip", "page"],
     "asset": "^flycast-win64-[\\d.]+\\.zip$",
-    "get": { "about": "Dreamcast and Naomi emulator", "how": "zip" }
+    "get": { "about": "Dreamcast and Naomi emulator", "how": "zip", "mb": 10 }
   },
   {
     "name": "ES-DE",
@@ -136,7 +136,7 @@
     "source": "github", "repo": "misobadev/neostation-frontend",
     "update": ["zip", "page"],
     "asset": "^neostation-windows-x64-\\d[\\w.+-]*\\.zip$",
-    "get": { "about": "Front end for your emulators", "how": "zip" }
+    "get": { "about": "Front end for your emulators", "how": "zip", "mb": 33 }
   },
   {
     "name": "Steam ROM Manager",
@@ -166,8 +166,7 @@
     "exe": ["%ProgramFiles%\\Moonlight Game Streaming\\Moonlight.exe"],
     "source": "github", "repo": "moonlight-stream/moonlight-qt",
     "update": ["page"],
-    "asset": "^MoonlightPortable-x64-[\\d.]+\\.zip$",
-    "get": { "about": "Plays games streamed from another PC", "how": "zip" }
+    "get": { "about": "Plays games streamed from another PC", "how": "zip", "asset": "^MoonlightPortable-x64-[\\d.]+\\.zip$", "mb": 36 }
   },
   {
     "name": "Playnite",
@@ -175,28 +174,31 @@
     "launch": "%LOCALAPPDATA%\\Playnite\\Playnite.DesktopApp.exe",
     "source": "github", "repo": "JosefNemec/Playnite",
     "update": ["inapp", "page"], "hint": "Menu > Check for updates",
-    "get": { "about": "One library for all your PC games", "how": "installer", "site": "https://playnite.link/" }
+    "get": { "about": "One library for all your PC games", "how": "setup", "asset": "^Playnite\\d+\\.exe$", "site": "https://playnite.link/", "mb": 156 }
   },
   {
     "name": "Notepad++",
     "exe": ["%ProgramFiles%\\Notepad++\\notepad++.exe"],
     "installed": ["Notepad++"],
     "source": "github", "repo": "notepad-plus-plus/notepad-plus-plus",
-    "update": ["installer", "page"], "asset": "^npp\\.[\\d.]+\\.Installer\\.x64\\.exe$"
+    "update": ["installer", "page"], "asset": "^npp\\.[\\d.]+\\.Installer\\.x64\\.exe$",
+    "get": { "about": "Text editor", "how": "zip", "asset": "^npp\\.[\\d.]+\\.portable\\.x64\\.zip$", "mb": 8 }
   },
   {
     "name": "7-Zip",
     "exe": ["%ProgramFiles%\\7-Zip\\7zFM.exe"],
     "installed": ["7-Zip"],
     "source": "github", "repo": "ip7z/7zip",
-    "update": ["installer", "page"], "asset": "^7z\\d+-x64\\.exe$"
+    "update": ["installer", "page"], "asset": "^7z\\d+-x64\\.exe$",
+    "get": { "about": "Packs and unpacks archives", "how": "setup", "mb": 2 }
   },
   {
     "name": "OBS Studio",
     "exe": ["%ProgramFiles%\\obs-studio\\bin\\64bit\\obs64.exe"],
     "installed": ["OBS Studio"],
     "source": "github", "repo": "obsproject/obs-studio",
-    "update": ["installer", "page"], "asset": "^OBS-Studio-[\\d.]+-Windows-x64-Installer\\.exe$"
+    "update": ["installer", "page"], "asset": "^OBS-Studio-[\\d.]+-Windows-x64-Installer\\.exe$",
+    "get": { "about": "Records and streams your screen", "how": "zip", "asset": "^OBS-Studio-[\\d.]+-Windows-x64\\.zip$", "mb": 225 }
   },
   {
     "name": "ShareX",
@@ -210,21 +212,24 @@
     "exe": ["%ProgramFiles%\\Audacity\\Audacity.exe"],
     "installed": ["Audacity"],
     "source": "github", "repo": "audacity/audacity",
-    "update": ["installer", "page"], "asset": "^audacity-win-[\\d.]+-64bit\\.exe$"
+    "update": ["installer", "page"], "asset": "^audacity-win-[\\d.]+-(64bit\\.exe|x86_64\\.msi)$",
+    "get": { "about": "Audio editor", "how": "7z", "asset": "^audacity-win-[\\d.]+-x86_64\\.7z$", "mb": 42 }
   },
   {
     "name": "HandBrake",
     "exe": ["%ProgramFiles%\\HandBrake\\HandBrake.exe"],
     "installed": ["HandBrake"],
     "source": "github", "repo": "HandBrake/HandBrake",
-    "update": ["installer", "page"], "asset": "^HandBrake-[\\d.]+-x86_64-Win_GUI\\.exe$"
+    "update": ["installer", "page"], "asset": "^HandBrake-[\\d.]+-x86_64-Win_GUI\\.exe$",
+    "get": { "about": "Converts videos", "how": "zip", "asset": "^HandBrake-[\\d.]+-x86_64-Win_GUI\\.zip$", "mb": 35 }
   },
   {
     "name": "PowerToys",
     "exe": ["%LOCALAPPDATA%\\PowerToys\\PowerToys.exe", "%ProgramFiles%\\PowerToys\\PowerToys.exe"],
     "installed": ["PowerToys", "PowerToys (Preview)", "PowerToys (Preview) x64"],
     "source": "github", "repo": "microsoft/PowerToys",
-    "update": ["inapp", "page"], "hint": "Settings > General > Check for updates"
+    "update": ["inapp", "page"], "hint": "Settings > General > Check for updates",
+    "get": { "about": "Extra tools for Windows", "how": "setup", "asset": "^PowerToysUserSetup-[\\d.]+-x64\\.exe$", "mb": 303 }
   },
   {
     "name": "KeePassXC",
@@ -238,14 +243,16 @@
     "exe": ["%ProgramFiles%\\WinMerge\\WinMergeU.exe"],
     "installed": ["WinMerge"],
     "source": "github", "repo": "WinMerge/winmerge",
-    "update": ["installer", "page"], "asset": "^WinMerge-[\\d.]+-x64-Setup\\.exe$"
+    "update": ["installer", "page"], "asset": "^WinMerge-[\\d.]+-x64-Setup\\.exe$",
+    "get": { "about": "Compares files and folders", "how": "zip", "asset": "^winmerge-[\\d.]+-x64-exe\\.zip$", "mb": 25 }
   },
   {
     "name": "Git",
     "exe": ["%ProgramFiles%\\Git\\git-bash.exe"],
     "installed": ["Git"],
     "source": "github", "repo": "git-for-windows/git",
-    "update": ["installer", "page"], "asset": "^Git-[\\d.]+-64-bit\\.exe$"
+    "update": ["installer", "page"], "asset": "^Git-[\\d.]+-64-bit\\.exe$",
+    "get": { "about": "Version control", "how": "setup", "mb": 72 }
   },
   {
     "name": "Joplin",
@@ -259,13 +266,91 @@
     "exe": ["%LOCALAPPDATA%\\Programs\\LocalSend\\localsend_app.exe", "%ProgramFiles%\\LocalSend\\localsend_app.exe"],
     "installed": ["LocalSend"],
     "source": "github", "repo": "localsend/localsend",
-    "update": ["installer", "page"], "asset": "^LocalSend-[\\d.]+-windows-x86-64\\.exe$"
+    "update": ["installer", "page"], "asset": "^LocalSend-[\\d.]+-windows-x86-64\\.exe$",
+    "get": { "about": "Sends files to nearby devices", "how": "zip", "asset": "^LocalSend-[\\d.]+-windows-x86-64\\.zip$", "mb": 25 }
   },
   {
     "name": "Prism Launcher",
     "exe": ["%LOCALAPPDATA%\\Programs\\PrismLauncher\\prismlauncher.exe"],
     "installed": ["Prism Launcher"],
     "source": "github", "repo": "PrismLauncher/PrismLauncher",
-    "update": ["installer", "page"], "asset": "^PrismLauncher-Windows-MSVC-Setup-[\\d.]+\\.exe$"
+    "update": ["installer", "page"], "asset": "^PrismLauncher-Windows-MSVC-Setup-[\\d.]+\\.exe$",
+    "get": { "about": "Minecraft launcher", "how": "zip", "asset": "^PrismLauncher-Windows-MSVC-Portable-[\\d.]+\\.zip$", "mb": 19 }
+  },
+  {
+    "name": "Heroic Games Launcher",
+    "exe": ["%LOCALAPPDATA%\\Programs\\heroic\\Heroic.exe"],
+    "source": "github", "repo": "Heroic-Games-Launcher/HeroicGamesLauncher",
+    "update": ["page"],
+    "get": { "about": "Epic, GOG and Amazon games", "how": "setup", "asset": "^Heroic-[\\d.]+-Setup-x64\\.exe$", "mb": 148 }
+  },
+  {
+    "name": "Sunshine",
+    "exe": ["%ProgramFiles%\\Sunshine\\sunshine.exe"],
+    "source": "github", "repo": "LizardByte/Sunshine",
+    "update": ["page"],
+    "get": { "about": "Streams this PC's games to Moonlight", "how": "setup", "asset": "^Sunshine-Windows-AMD64-installer\\.msi$", "mb": 32 }
+  },
+  {
+    "name": "LosslessCut",
+    "source": "github", "repo": "mifi/lossless-cut",
+    "update": ["page"],
+    "get": { "about": "Cuts videos without converting them", "how": "7z", "asset": "^LosslessCut-win-x64\\.7z$", "mb": 145 }
+  },
+  {
+    "name": "ScreenToGif",
+    "exe": ["%ProgramFiles%\\ScreenToGif\\ScreenToGif.exe"],
+    "source": "github", "repo": "NickeManarin/ScreenToGif",
+    "update": ["page"],
+    "get": { "about": "Records the screen as a GIF", "how": "zip", "asset": "^ScreenToGif\\.[\\d.]+\\.Portable\\.x64\\.zip$", "mb": 70 }
+  },
+  {
+    "name": "Upscayl",
+    "exe": ["%ProgramFiles%\\Upscayl\\Upscayl.exe"],
+    "source": "github", "repo": "upscayl/upscayl",
+    "update": ["page"],
+    "get": { "about": "Makes pictures larger and sharper", "how": "zip", "asset": "^upscayl-[\\d.]+-win\\.zip$", "mb": 290 }
+  },
+  {
+    "name": "PowerShell",
+    "exe": ["%ProgramFiles%\\PowerShell\\7\\pwsh.exe"],
+    "source": "github", "repo": "PowerShell/PowerShell",
+    "update": ["page"],
+    "get": { "about": "Command line and scripts", "how": "zip", "asset": "^PowerShell-[\\d.]+-win-x64\\.zip$", "mb": 110 }
+  },
+  {
+    "name": "Visual Studio Code",
+    "exe": ["%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe", "%ProgramFiles%\\Microsoft VS Code\\Code.exe"],
+    "source": "github", "repo": "microsoft/vscode",
+    "update": ["inapp", "page"], "hint": "Help > Check for Updates",
+    "get": { "about": "Code editor", "how": "installer", "site": "https://code.visualstudio.com/Download" }
+  },
+  {
+    "name": "Brave",
+    "exe": ["%ProgramFiles%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe", "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"],
+    "source": "github", "repo": "brave/brave-browser",
+    "update": ["inapp", "page"], "hint": "Menu > About Brave",
+    "get": { "about": "Web browser that blocks ads", "how": "setup", "asset": "^BraveBrowserStandaloneSetup\\.exe$", "site": "https://brave.com/download/", "mb": 168 }
+  },
+  {
+    "name": "Bruno",
+    "exe": ["%LOCALAPPDATA%\\Programs\\bruno\\Bruno.exe", "%ProgramFiles%\\Bruno\\Bruno.exe"],
+    "source": "github", "repo": "usebruno/bruno",
+    "update": ["page"],
+    "get": { "about": "Tests web APIs", "how": "zip", "asset": "^bruno_[\\d.]+_x64_win\\.zip$", "mb": 205 }
+  },
+  {
+    "name": "GitHub CLI",
+    "exe": ["%ProgramFiles%\\GitHub CLI\\gh.exe"],
+    "source": "github", "repo": "cli/cli",
+    "update": ["page"],
+    "get": { "about": "GitHub on the command line", "how": "setup", "asset": "^gh_[\\d.]+_windows_amd64\\.msi$", "mb": 15 }
+  },
+  {
+    "name": "DB Browser for SQLite",
+    "exe": ["%ProgramFiles%\\DB Browser for SQLite\\DB Browser for SQLite.exe"],
+    "source": "github", "repo": "sqlitebrowser/sqlitebrowser",
+    "update": ["page"],
+    "get": { "about": "Opens and edits SQLite databases", "how": "zip", "asset": "^DB\\.Browser\\.for\\.SQLite-v[\\d.]+-win64\\.zip$", "mb": 20 }
   }
 ]

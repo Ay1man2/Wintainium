@@ -45,10 +45,31 @@ public sealed class GetAppsTests : IDisposable
         { "Dolphin", "dolphin-2609b-x64.7z", ["dolphin-2609b-arm64.7z"] },
         { "melonDS", "melonDS-1.1-windows-x86_64.zip", ["melonDS-1.1-windows-aarch64.zip", "melonDS-1.1-ubuntu-x86_64.zip", "melonDS-1.1-appimage-x86_64.zip"] },
         { "mGBA", "mGBA-0.11.0-win64.7z", ["mGBA-0.11.0-win32.7z", "mGBA-0.11.0-win64-installer.exe", "mGBA-0.11.0-vita.7z"] },
-        // these three were looked up 2026-12-28
+        // the rest were looked up 2026-12-28
         { "Flycast", "flycast-win64-2.7.zip", ["flycast-macOS-2.7.zip", "flycast-2.7.appx", "flycast-x86_64-2.7.AppImage"] },
         { "NeoStation", "neostation-windows-x64-1.0.0-rc.2+3002.zip", [] },
         { "Moonlight", "MoonlightPortable-x64-6.2.0.zip", ["MoonlightPortable-arm64-6.2.0.zip", "Moonlight-SteamLink-6.2.0.zip", "MoonlightSetup-6.2.0.exe"] },
+        { "Prism Launcher", "PrismLauncher-Windows-MSVC-Portable-12.0.0.zip", ["PrismLauncher-Windows-MSVC-12.0.0.zip", "PrismLauncher-Windows-MinGW-w64-Portable-12.0.0.zip", "PrismLauncher-Windows-MSVC-Setup-12.0.0.exe"] },
+        { "Notepad++", "npp.8.9.9.1.portable.x64.zip", ["npp.8.9.9.1.Installer.x64.exe", "npp.8.9.9.1.portable.zip", "npp.8.9.9.1.portable.arm64.zip"] },
+        { "LocalSend", "LocalSend-1.19.1-windows-x86-64.zip", ["LocalSend-1.19.1-windows-arm-64.zip", "LocalSend-1.19.1-windows-x86-64.exe", "LocalSend-CLI-1.19.1-windows-x86-64.exe"] },
+        { "OBS Studio", "OBS-Studio-33.0.3-Windows-x64.zip", ["OBS-Studio-33.0.3-Windows-x64-PDBs.zip", "OBS-Studio-33.0.3-Windows-arm64.zip", "OBS-Studio-33.0.3-Windows-x64-Installer.exe"] },
+        { "HandBrake", "HandBrake-1.12.0-x86_64-Win_GUI.zip", ["HandBrake-1.12.0-arm64-Win_GUI.zip", "HandBrake-1.12.0-x86_64-Win_GUI.zip.sig", "HandBrakeCLI-1.12.0-win-x86_64.zip", "LibHB-1.12.0-win-x86_64.zip"] },
+        { "Audacity", "audacity-win-4.0.2-x86_64.7z", ["audacity-win-4.0.2-arm64.7z", "audacity-win-4.0.2-x86_64.msi"] },
+        { "LosslessCut", "LosslessCut-win-x64.7z", ["LosslessCut-win-arm64.7z", "LosslessCut-win-x64-DONT-USE-THIS-FILE.appx"] },
+        { "ScreenToGif", "ScreenToGif.2.43.2.Portable.x64.zip", ["ScreenToGif.2.43.2.Light.Portable.x64.zip", "ScreenToGif.2.43.2.Portable.x86.zip", "ScreenToGif.2.43.2.Portable.Arm64.zip"] },
+        { "Upscayl", "upscayl-2.15.0-win.zip", ["upscayl-2.15.0-win.exe"] },
+        { "PowerShell", "PowerShell-7.7.1-win-x64.zip", ["PowerShell-7.7.1-win-x86.zip", "PowerShell-7.7.1-win-fxdependent.zip", "PowerShell-7.7.1-win-x64.msi"] },
+        { "DB Browser for SQLite", "DB.Browser.for.SQLite-v3.13.1-win64.zip", ["DB.Browser.for.SQLite-v3.13.1-win32.zip", "DB.Browser.for.SQLite-v3.13.1-win64.msi"] },
+        { "Bruno", "bruno_4.4.0_x64_win.zip", ["bruno_4.4.0_x64_win.exe", "bruno_4.4.0_x64_win.msi"] },
+        { "7-Zip", "7z2606-x64.exe", ["7z2606-arm64.exe", "7z2606.exe", "7z2606-x64.msi"] },
+        { "Brave", "BraveBrowserStandaloneSetup.exe", ["BraveBrowserSetup.exe", "BraveBrowserStandaloneSetup32.exe", "BraveBrowserStandaloneSetupArm64.exe", "BraveBrowserStandaloneSilentSetup.exe"] },
+        { "Git", "Git-2.56.1.2-64-bit.exe", ["Git-2.56.1.2-arm64.exe", "PortableGit-2.56.1.2-64-bit.7z.exe"] },
+        { "GitHub CLI", "gh_2.108.0_windows_amd64.msi", ["gh_2.108.0_windows_arm64.msi", "gh_2.108.0_windows_amd64.zip"] },
+        { "Heroic Games Launcher", "Heroic-2.22.4-Setup-x64.exe", ["Heroic-2.22.4-Setup-arm64.exe", "Heroic-2.22.4-Portable-x64.exe"] },
+        { "Playnite", "Playnite1068.exe", [] },
+        { "PowerToys", "PowerToysUserSetup-0.103.3551.0-x64.exe", ["PowerToysSetup-0.103.3551.0-x64.exe", "PowerToysUserSetup-0.103.3551.0-arm64.exe"] },
+        { "Sunshine", "Sunshine-Windows-AMD64-installer.msi", ["Sunshine-Windows-ARM64-installer.msi", "Sunshine-Windows-AMD64-lite.zip"] },
+        { "WinMerge", "winmerge-2.16.60.2-x64-exe.zip", ["winmerge-2.16.60.2-exe.zip"] },
     };
 
     private readonly InstallRig rig;
@@ -98,7 +119,7 @@ public sealed class GetAppsTests : IDisposable
             });
         }
 
-        return new GetApps(Catalog.Parse(Made), Add, rig.Log, sevenZip, onDisk.Contains);
+        return new GetApps(Catalog.Parse(Made), Add, rig.Log, () => sevenZip, onDisk.Contains);
     }
 
     private InstallContext Logging(ILog log) => new()
@@ -127,17 +148,16 @@ public sealed class GetAppsTests : IDisposable
     {
         foreach (JsonObject json in Catalog.LoadBuiltIn())
         {
-            if (json.ContainsKey("installed"))
+            KnownApp? a = KnownApp.From(json);
+            if (a is null)
             {
-                Assert.Null(KnownApp.From(json)); // only Scan uses these
+                Assert.True(json.ContainsKey("installed")); // only Scan uses these
                 continue;
             }
 
-            KnownApp? a = KnownApp.From(json);
-            Assert.NotNull(a);
             Assert.NotEmpty(a.About);
             Assert.True(Links.IsHttps(a.Page), a.Name);
-            Assert.True(a.How is "zip" or "7z" or "installer" or "page", a.Name);
+            Assert.True(a.How is "zip" or "7z" or "setup" or "installer" or "page", a.Name);
             if (a.How is "zip" or "7z")
             {
                 Assert.EndsWith(@"\." + a.How + "$", a.Asset, StringComparison.Ordinal);
@@ -151,14 +171,19 @@ public sealed class GetAppsTests : IDisposable
     {
         KnownApp a = Catalog.LoadBuiltIn().Select(KnownApp.From).Single(x => x?.Name == name)!;
         Assert.Equal([file], others.Append(file).Where(f => Regex.IsMatch(f, a.Asset, RegexOptions.IgnoreCase)));
-        Assert.EndsWith("." + a.How, file, StringComparison.Ordinal);
+        Assert.EndsWith(a.IsSetup ? Path.GetExtension(a.Asset.TrimEnd('$')) : "." + a.How, file, StringComparison.Ordinal);
+        if (a.IsSetup)
+        {
+            Assert.True(Path.GetExtension(file) is ".exe" or ".msi", name);
+            Assert.All(a.Exe, e => Assert.StartsWith("%", e, StringComparison.Ordinal)); // where its setup puts it
+        }
     }
 
     [Fact]
     public void Every_app_that_installs_has_a_checked_file()
     {
         // ScummVM's file isn't on its release: "downloadUrl" makes it, and the pattern has to fit that
-        KnownApp[] apps = [.. Catalog.LoadBuiltIn().Select(KnownApp.From).OfType<KnownApp>().Where(a => a.How is "zip" or "7z")];
+        KnownApp[] apps = [.. Catalog.LoadBuiltIn().Select(KnownApp.From).OfType<KnownApp>().Where(a => a.How is "zip" or "7z" or "setup")];
         KnownApp made = Assert.Single(apps, a => a.Source.DownloadUrl.Length > 0);
         Assert.Matches(made.Asset, AssetPicker.FromTemplate(made.Source.DownloadUrl, "v2026.4.0").Name);
         Assert.Equal(apps.Where(a => a != made).Select(a => a.Name).Order(), RealFiles.Select(r => (string)r[0]).Order());
@@ -309,7 +334,7 @@ public sealed class GetAppsTests : IDisposable
                 cancel.Cancel();
             }
         };
-        GetResult r = await get.InstallAsync(App(get, "Boat"), cancel.Token);
+        GetResult r = await get.InstallAsync(App(get, "Boat"), cancel: cancel.Token);
         Assert.True(seen > 0); // the download had started
         Assert.Null(r.Added);
         Assert.Equal("", r.Problem);
@@ -325,7 +350,7 @@ public sealed class GetAppsTests : IDisposable
         GetApps get = Get();
         using var cancel = new CancellationTokenSource();
         await cancel.CancelAsync();
-        GetResult r = await get.InstallAsync(App(get, "Kite"), cancel.Token);
+        GetResult r = await get.InstallAsync(App(get, "Kite"), cancel: cancel.Token);
         Assert.Null(r.Added);
         Assert.Equal("", r.Problem);
         Assert.Empty(list.Entries);

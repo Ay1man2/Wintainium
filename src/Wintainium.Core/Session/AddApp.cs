@@ -150,8 +150,8 @@ public sealed partial class AddApp
     }
 
     /// <summary>A plan for a known app, with what is known about its file and program.</summary>
-    internal AddPlan Plan(AddSource source, AddRelease release, string asset, IReadOnlyList<string> programs) =>
-        new(source, installRoot, release) { Asset = asset, Programs = programs };
+    internal AddPlan Plan(AddSource source, AddRelease release, string asset, IReadOnlyList<string> programs, IReadOnlyList<UsualPlace> places) =>
+        new(source, installRoot, release) { Asset = asset, Programs = programs, Places = places };
 
     /// <summary>Looks the release up. A failure is logged and explained in the result; only a cancel throws.</summary>
     public async Task<AddRelease> LookUpAsync(AddSource source, bool prerelease, CancellationToken cancel = default)
@@ -588,16 +588,30 @@ public sealed partial class AddApp
             ?? (Path.GetFileName(path.Trim().Trim('"')).Equals(Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
                 ? "That is the setup file. Pick the app it installed." : null);
 
-        FoundPrograms Find() => InstalledFinder.Find(before, ctx.Installed?.List() ?? [], [plan.AppName, plan.Source.ShortName], EntryEdits.BroadFolders());
+        FoundPrograms Find()
+        {
+            return plan.Places.Select(p => p.Program).FirstOrDefault(File.Exists) is string usual
+                ? new FoundPrograms([usual], 0) { Sure = true }
+                : InstalledFinder.Find(before, ctx.Installed?.List() ?? [], [plan.AppName, plan.Source.ShortName], EntryEdits.BroadFolders());
+        }
 
-        string? exe = ctx.Prompts.PickInstalled(new InstalledQuestion(plan.AppName, ended, Find, Check));
+        string? exe = ctx.Prompts.PickInstalled(new InstalledQuestion(plan.AppName, ended, Find, Check) { Step = plan.Step });
         if (exe is null || Check(exe) is not null)
         {
-            log.Write($"  Not adding {def.Name}. If its setup finished, add it again: choose Edit, then I already have it.", LogColor.Yellow);
+            log.Write(
+                plan.Places.Count > 0 ? $"  Skipped {def.Name}. If its setup finished, Scan can add it."
+                    : $"  Not adding {def.Name}. If its setup finished, add it again: choose Edit, then I already have it.",
+                LogColor.Yellow);
             return false;
         }
 
         def.Exe = Path.GetFullPath(exe.Trim().Trim('"'));
+        if (plan.Places.FirstOrDefault(p => p.Program != p.Exe && p.Program.Equals(def.Exe, StringComparison.OrdinalIgnoreCase)) is UsualPlace place && File.Exists(place.Exe))
+        {
+            def.Launch = def.Exe;
+            def.Exe = place.Exe;
+        }
+
         def.Asset = plan.Asset.Length > 0 ? plan.Asset : AssetPattern(Path.GetFileName(file), plan.Release.Latest!.Tag);
         def.Update = ["installer", "page"];
         log.Write($"  Main program: {def.Exe}");

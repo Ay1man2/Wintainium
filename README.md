@@ -154,7 +154,9 @@ In the window:
 
 ## Get apps
 
-**Get apps** in the toolbar lists the emulators and tools Wintainium knows, with a search box. Select the ones you want and press **Install**: the latest release of each is downloaded, checked, unpacked into its own folder and added to your list. Apps you already have say so. Apps with their own installer, or without a file that could be checked beforehand, have an **Open page** button instead. Apps that come as a `.7z` file need EmuDeck's 7-Zip.
+**Get apps** in the toolbar lists the emulators and tools Wintainium knows, with a search box. Select the ones you want and press **Install**: the latest release of each is downloaded, checked, unpacked into its own folder and added to your list. Apps you already have say so. Apps with their own setup come last, one setup at a time. A few apps have an **Open page** button instead. For apps that come as a `.7z` file, Wintainium uses EmuDeck's 7-Zip or an installed one, and installs 7-Zip first if you have neither.
+
+**Packs** select several apps at once: Emulation, PC gaming, Content creation, Essentials and Developer. You can deselect any app, and those you already have are left out. The packs are in [`known-packs.json`](known-packs.json).
 
 This list is a first draft that will grow with future releases, so suggestions for apps to add here are welcome: use the [Recognize an app](https://github.com/Ay1man2/Wintainium/issues/new?template=3-known-app.yml) issue form.
 

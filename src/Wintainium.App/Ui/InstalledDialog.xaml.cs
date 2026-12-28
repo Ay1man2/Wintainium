@@ -27,6 +27,15 @@ public partial class InstalledDialog : BoxWindow
         ShowActivated = false;
         Question = $"Finish the setup of {question.App}";
         Note.Text = "Its setup is open in its own window. When it closes, Wintainium looks for the installed app.";
+        if (question.Step.Length > 0)
+        {
+            // Cancel would sound as if it stopped the other apps too
+            Step.Text = question.Step;
+            Step.Visibility = Visibility.Visible;
+            CancelButton.Content = "Skip";
+            CancelButton.ToolTip = "Go on without adding this app";
+        }
+
         Loaded += async (_, _) =>
         {
             await question.Ended;
@@ -69,6 +78,13 @@ public partial class InstalledDialog : BoxWindow
         }
 
         looking = false;
+        if (found is { Sure: true, Likely: int sure } && question.Check(found.Programs[sure]) is null)
+        {
+            picked = found.Programs[sure];
+            Answered();
+            return;
+        }
+
         Choices.Items.Clear();
         foreach (string exe in found.Programs)
         {

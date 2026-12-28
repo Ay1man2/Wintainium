@@ -221,6 +221,7 @@ public sealed class ScanTests : IDisposable
         ScanResult res = p.Run();
         Assert.Equal("zip,page", Update(Named(res, "Flycast")!.Def)); // EmuDeck's own function can't replace the program
         Assert.Equal("page", Update(Named(res, "Moonlight")!.Def)); // a setup put it there: no portable files over it
+        Assert.Equal("", Named(res, "Moonlight")!.Def.GetString("asset"));
     }
 
     [Fact(DisplayName = "Wintainium offers itself: page for a portable copy, the verified Wintainium.exe when installed, not when tracked")]

@@ -223,6 +223,15 @@ internal static class Steps
         app.Shot("open");
         True(AppWindow.Ticks(get).Count > 3 && AppWindow.Ticks(get).All(t => !t.Ticked), "apps should be offered, none ticked");
         True(!AppWindow.IsOn(get, "Install"), "Install is on with nothing ticked");
+        AppWindow.Tick(get, "PC gaming pack");
+        app.WaitFor("the pack to select its apps", () => AppWindow.IsOn(get, "Install 5 apps"));
+        True(AppWindow.Ticks(get).Where(t => t.Ticked).Select(t => t.Name).Order(StringComparer.Ordinal).SequenceEqual(["Heroic Games Launcher", "Moonlight", "PC gaming pack", "Playnite", "Prism Launcher", "Sunshine"]), "the pack should select its apps");
+        app.WaitForText(get, "3 apps open their own setup");
+        app.Shot("pack");
+        AppWindow.Tick(get, "Moonlight");
+        app.WaitForText(get, "4 of 5 selected");
+        AppWindow.Tick(get, "PC gaming pack");
+        app.WaitFor("the pack to let go of its apps", () => AppWindow.Ticks(get).All(t => !t.Ticked) && !AppWindow.IsOn(get, "Install"));
         app.Type(get, "SearchBox", "no such app");
         app.WaitFor("the search to leave nothing", () => AppWindow.Ticks(get).Count == 0);
         app.Type(get, "SearchBox", "MELON");

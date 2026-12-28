@@ -23,6 +23,9 @@ public sealed record InstalledProgram(string Key, string Name, string Program, s
 
     /// <summary>An entry of Settings > Apps, not a shortcut.</summary>
     public bool IsApp { get; init; }
+
+    /// <summary>Recorded for every user, which takes administrator rights.</summary>
+    public bool ForWholePc { get; init; }
 }
 
 /// <summary>Reads what is installed on this PC. Nothing is changed.</summary>
@@ -36,10 +39,18 @@ public interface IInstalledPrograms
 
 /// <summary>The programs a setup may have installed, best first.</summary>
 /// <param name="Likely">The index of the one that is clearly the app, or null.</param>
-public sealed record FoundPrograms(IReadOnlyList<string> Programs, int? Likely);
+public sealed record FoundPrograms(IReadOnlyList<string> Programs, int? Likely)
+{
+    /// <summary>The likely one is where this known app always goes, so nobody has to confirm it.</summary>
+    public bool Sure { get; init; }
+}
 
 /// <summary>What the box needs that waits for a setup and then asks which program it installed (X-36).</summary>
 /// <param name="Ended">Completes when the setup closed. It may never do so, or too early when the setup goes on in another process.</param>
 /// <param name="Find">Looks for the installed program; slow enough to run off the window's thread.</param>
 /// <param name="Check">Why a program can't be the app, or null when it can.</param>
-public sealed record InstalledQuestion(string App, Task Ended, Func<FoundPrograms> Find, Func<string, string?> Check);
+public sealed record InstalledQuestion(string App, Task Ended, Func<FoundPrograms> Find, Func<string, string?> Check)
+{
+    /// <summary>Which of several setups this is, such as "Setup 1 of 3, next is Kite"; "" when it's the only one.</summary>
+    public string Step { get; init; } = "";
+}
