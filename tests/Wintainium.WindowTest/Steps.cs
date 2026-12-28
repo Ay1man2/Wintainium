@@ -495,11 +495,12 @@ internal static class Steps
 
     private static void Sorting(AppWindow app, SampleData data)
     {
+        string[] sorted = [.. SampleData.InListOrder.Order(StringComparer.CurrentCultureIgnoreCase)];
+        True(!sorted.Reverse().SequenceEqual(SampleData.InListOrder), "the list looks the same sorted and unsorted, so this step shows nothing");
         app.SortBy("App");
-        string[] sorted = [.. app.Apps];
+        app.WaitForApps(sorted);
         app.SortBy("App");
         app.WaitForApps([.. sorted.Reverse()]);
-        True(!app.Apps.SequenceEqual(SampleData.InListOrder), "the list looks the same sorted and unsorted, so this step shows nothing");
 
         // a refresh and a saved edit put new rows in the list
         app.Click("BtnRefresh");

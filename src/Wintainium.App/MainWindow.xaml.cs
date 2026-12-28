@@ -328,8 +328,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Installed and Latest: apps without a version number stay below the others in both directions, and the
-    /// same version sorts by name.
+    /// Apps that are the same in the picked columns sort by name. Installed and Latest: apps without a version
+    /// number stay below the others in both directions.
     /// </summary>
     private void SortRows()
     {
@@ -346,7 +346,7 @@ public partial class MainWindow : Window
                 Grid.Items.SortDescriptions.Add(new SortDescription(column.SortMemberPath, column.SortDirection ?? ListSortDirection.Ascending));
             }
 
-            if (sortedBy.Any(IsVersion) && !sortedBy.Any(c => c.SortMemberPath == nameof(AppRow.App)))
+            if (!sortedBy.Any(c => c.SortMemberPath == nameof(AppRow.App)))
             {
                 Grid.Items.SortDescriptions.Add(new SortDescription(nameof(AppRow.App), ListSortDirection.Ascending));
             }
