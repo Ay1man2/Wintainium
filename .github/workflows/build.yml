@@ -3,12 +3,23 @@ name: build
 # Builds and tests Wintainium and publishes the single-file exe as a build artifact.
 # A v* tag also builds the four release files and puts them, with build attestations,
 # on a draft release that the maintainer tests before publishing.
+#
+# Skipped when every changed file is on the list below: text and pictures that neither the build
+# nor the tests read. Any other file runs everything. Tags always run (GitHub ignores path
+# filters for them). Take a file off the list if the app or a test starts to use it.
 on:
   pull_request:
     branches: [dev, main]
+    paths-ignore: &docs
+      - '**.md'
+      - LICENSE
+      - 'assets/*.png'
+      - 'assets/*.svg'
+      - '.github/ISSUE_TEMPLATE/**'
   push:
     branches: [dev, main]
     tags: ['v*']
+    paths-ignore: *docs
   workflow_dispatch:
 
 permissions:
