@@ -48,7 +48,15 @@ internal sealed class SampleData : IDisposable
             ["downloadDir"] = Path.Combine(Folder, "downloads"),
         }.ToJsonString());
         listAtStart = File.ReadAllBytes(ListFile);
+
+        // a save that was cut off yesterday
+        string leftover = Path.Combine(Folder, $".wintainium-cache.json.{Guid.NewGuid():N}.tmp");
+        File.WriteAllText(leftover, "{");
+        File.SetLastWriteTimeUtc(leftover, DateTime.UtcNow.AddDays(-1));
     }
+
+    /// <summary>Temp files of saves in the data folder.</summary>
+    public IReadOnlyList<string> TempFiles => [.. Directory.GetFiles(Folder, "*.tmp").Select(f => Path.GetFileName(f))];
 
     public string Folder { get; }
 

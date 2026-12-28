@@ -26,6 +26,7 @@
 - Clicking the **Installed** or **Latest** header sorts by version number, so 2.6.3 comes before 2.18.9. Apps with only a build date are sorted by date below the numbered ones, whichever way you sort.
 - When Wintainium updates itself, it now also refreshes its own Desktop, Start menu and taskbar shortcuts if they are old or broken. An old one could give the open window a second taskbar button, and one to a deleted copy had a blank icon. It never adds a shortcut, and leaves alone those that open another copy you still have. The taskbar may show the change only after you sign in to Windows again.
 - Closing Wintainium while it only checks for updates no longer asks "Wintainium is still working". It still asks while an app is being downloaded, installed, updated or undone.
+- Closing Wintainium lets a save of its data files finish first, so no temporary file stays behind. Old ones are removed at the next start.
 
 ## v0.6.0 - 2026-12-27
 

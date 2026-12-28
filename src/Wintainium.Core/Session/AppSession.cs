@@ -73,6 +73,7 @@ public sealed class AppSession : IDisposable
         var data = new DataFolder(dataFolder);
         Directory.CreateDirectory(data.Path);
         data.MigrateLegacyFiles(log);
+        data.DeleteLeftovers(DateTime.UtcNow);
         bool owns = http is null;
         http ??= NewHttpClient();
         try
