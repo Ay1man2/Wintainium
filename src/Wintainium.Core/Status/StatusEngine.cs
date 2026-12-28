@@ -46,7 +46,7 @@ public static class StatusEngine
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(exe);
         string exePath = app.ExpandedExe;
-        string installedVer = exe.Exists ? exe.ProductVersion : "";
+        string installedVer = exe.Exists ? VersionCompare.AsReleased(exe.ProductVersion, app.Repo) : "";
         if (exe.Exists && self is not null && IsOwnProgram(exePath, self.AppFolder))
         {
             // Wintainium's own entry: the app knows its version

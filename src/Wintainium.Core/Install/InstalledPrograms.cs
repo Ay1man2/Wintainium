@@ -53,4 +53,32 @@ public sealed record InstalledQuestion(string App, Task Ended, Func<FoundProgram
 {
     /// <summary>Which of several setups this is, such as "Setup 1 of 3, next is Kite"; "" when it's the only one.</summary>
     public string Step { get; init; } = "";
+
+    /// <summary>For a known app: its program at the usual place, once it is there. A setup can close before it is done.</summary>
+    public ArrivalWatch? Arrival { get; init; }
+}
+
+/// <summary>Waits for a program a setup is still copying: it is there once two looks in a row find it unchanged.</summary>
+/// <param name="places">Where it can be, best first.</param>
+public sealed class ArrivalWatch(IReadOnlyList<string> places)
+{
+    private (string Path, long Size, DateTime Written)? last;
+
+    /// <summary>One look, to be repeated about every second. The program's path once it has arrived, else null.</summary>
+    public string? Look()
+    {
+        (string, long, DateTime)? now = null;
+        try
+        {
+            now = places.Select(p => new FileInfo(p)).FirstOrDefault(f => f.Exists && f.Length > 0) is FileInfo f ? (f.FullName, f.Length, f.LastWriteTimeUtc) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // gone again or locked: look later
+        }
+
+        string? arrived = now is not null && now == last ? now.Value.Item1 : null;
+        last = now;
+        return arrived;
+    }
 }

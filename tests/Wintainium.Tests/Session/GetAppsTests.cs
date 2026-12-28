@@ -51,7 +51,7 @@ public sealed class GetAppsTests : IDisposable
         { "Moonlight", "MoonlightPortable-x64-6.2.0.zip", ["MoonlightPortable-arm64-6.2.0.zip", "Moonlight-SteamLink-6.2.0.zip", "MoonlightSetup-6.2.0.exe"] },
         { "Prism Launcher", "PrismLauncher-Windows-MSVC-Portable-12.0.0.zip", ["PrismLauncher-Windows-MSVC-12.0.0.zip", "PrismLauncher-Windows-MinGW-w64-Portable-12.0.0.zip", "PrismLauncher-Windows-MSVC-Setup-12.0.0.exe"] },
         { "Notepad++", "npp.8.9.9.1.portable.x64.zip", ["npp.8.9.9.1.Installer.x64.exe", "npp.8.9.9.1.portable.zip", "npp.8.9.9.1.portable.arm64.zip"] },
-        { "LocalSend", "LocalSend-1.19.1-windows-x86-64.zip", ["LocalSend-1.19.1-windows-arm-64.zip", "LocalSend-1.19.1-windows-x86-64.exe", "LocalSend-CLI-1.19.1-windows-x86-64.exe"] },
+        { "LocalSend", "LocalSend-1.19.1-windows-x86-64.exe", ["LocalSend-1.19.1-windows-arm-64.exe", "LocalSend-1.19.1-windows-x86-64.zip", "LocalSend-CLI-1.19.1-windows-x86-64.exe"] },
         { "OBS Studio", "OBS-Studio-33.0.3-Windows-x64.zip", ["OBS-Studio-33.0.3-Windows-x64-PDBs.zip", "OBS-Studio-33.0.3-Windows-arm64.zip", "OBS-Studio-33.0.3-Windows-x64-Installer.exe"] },
         { "HandBrake", "HandBrake-1.12.0-x86_64-Win_GUI.zip", ["HandBrake-1.12.0-arm64-Win_GUI.zip", "HandBrake-1.12.0-x86_64-Win_GUI.zip.sig", "HandBrakeCLI-1.12.0-win-x86_64.zip", "LibHB-1.12.0-win-x86_64.zip"] },
         { "Audacity", "audacity-win-4.0.2-x86_64.7z", ["audacity-win-4.0.2-arm64.7z", "audacity-win-4.0.2-x86_64.msi"] },

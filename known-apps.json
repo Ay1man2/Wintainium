@@ -209,11 +209,18 @@
   },
   {
     "name": "Audacity",
-    "exe": ["%ProgramFiles%\\Audacity\\Audacity.exe"],
-    "installed": ["Audacity"],
+    "exe": ["%ProgramFiles%\\Audacity 4\\bin\\Audacity4.exe"],
+    "installed": ["Audacity", "Audacity 4"],
     "source": "github", "repo": "audacity/audacity",
-    "update": ["installer", "page"], "asset": "^audacity-win-[\\d.]+-(64bit\\.exe|x86_64\\.msi)$",
+    "update": ["installer", "page"], "asset": "^audacity-win-[\\d.]+-x86_64\\.msi$",
     "get": { "about": "Audio editor", "how": "7z", "asset": "^audacity-win-[\\d.]+-x86_64\\.7z$", "mb": 42 }
+  },
+  {
+    "name": "Audacity 3",
+    "exe": ["%ProgramFiles%\\Audacity\\Audacity.exe"],
+    "installed": ["Audacity", "Audacity 3"],
+    "source": "github", "repo": "audacity/audacity",
+    "update": ["page"]
   },
   {
     "name": "HandBrake",
@@ -267,7 +274,7 @@
     "installed": ["LocalSend"],
     "source": "github", "repo": "localsend/localsend",
     "update": ["installer", "page"], "asset": "^LocalSend-[\\d.]+-windows-x86-64\\.exe$",
-    "get": { "about": "Sends files to nearby devices", "how": "zip", "asset": "^LocalSend-[\\d.]+-windows-x86-64\\.zip$", "mb": 25 }
+    "get": { "about": "Sends files to nearby devices", "how": "setup", "mb": 20 }
   },
   {
     "name": "Prism Launcher",

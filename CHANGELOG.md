@@ -10,7 +10,7 @@
 - Apps that come as a `.7z` file no longer need EmuDeck: Wintainium also uses a normally installed 7-Zip. Without one, **Get apps** installs 7-Zip first when an app you selected needs it.
 
 ### Fixed
-- **Scan** gives Audacity 4 the right file for updates. Its downloads have new names.
+- **Scan** recognizes Audacity 4, which installs into its own folder. Audacity 3 is listed as "Audacity 3" and opens the download page for updates, because version 4 is installed next to it.
 - Clicking the **Installed** or **Latest** header sorts by version number, so 2.6.3 comes before 2.18.9. Apps with only a build date are sorted by date below the numbered ones, whichever way you sort.
 - When Wintainium updates itself, it now also refreshes its own Desktop, Start menu and taskbar shortcuts if they are old or broken. An old one could give the open window a second taskbar button, and one to a deleted copy had a blank icon. It never adds a shortcut, and leaves alone those that open another copy you still have. The taskbar may show the change only after you sign in to Windows again.
 

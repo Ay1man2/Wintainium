@@ -99,6 +99,32 @@ public sealed class GetAppsSetupTests : IDisposable
     }
 
     [Fact]
+    public async Task A_setup_that_closes_before_it_is_done_is_waited_for()
+    {
+        string app = rig.Dir.File("Programs/Crow/crow-app.exe");
+        var looks = new List<string?>();
+        rig.Prompts.Installed = q =>
+        {
+            Assert.Empty(q.Find().Programs); // the setup closed, but nothing is there yet
+            looks.Add(q.Arrival!.Look());
+            rig.Dir.Write("Programs/Crow/crow.dll", "x");
+            rig.Dir.Write("Programs/Crow/crow-app.exe", "");
+            looks.Add(q.Arrival.Look());
+            looks.Add(q.Arrival.Look()); // still empty
+            File.WriteAllText(app, "x");
+            looks.Add(q.Arrival.Look());
+            File.WriteAllText(app, "xx");
+            looks.Add(q.Arrival.Look()); // still growing
+            looks.Add(q.Arrival.Look());
+            return looks[^1];
+        };
+        GetApps get = Get();
+        AppEntry e = (await get.InstallAsync(App(get, "Crow"))).Added!;
+        Assert.Equal([null, null, null, null, null, app], looks);
+        Assert.Equal(app, e.Launch);
+    }
+
+    [Fact]
     public async Task Another_program_can_be_picked_after_a_setup()
     {
         string mine = rig.Dir.Write("Elsewhere/crow.exe", "x");

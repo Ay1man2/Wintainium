@@ -595,7 +595,11 @@ public sealed partial class AddApp
                 : InstalledFinder.Find(before, ctx.Installed?.List() ?? [], [plan.AppName, plan.Source.ShortName], EntryEdits.BroadFolders());
         }
 
-        string? exe = ctx.Prompts.PickInstalled(new InstalledQuestion(plan.AppName, ended, Find, Check) { Step = plan.Step });
+        string? exe = ctx.Prompts.PickInstalled(new InstalledQuestion(plan.AppName, ended, Find, Check)
+        {
+            Step = plan.Step,
+            Arrival = plan.Places.Count > 0 ? new ArrivalWatch([.. plan.Places.Select(p => p.Program)]) : null,
+        });
         if (exe is null || Check(exe) is not null)
         {
             log.Write(
