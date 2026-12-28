@@ -233,9 +233,9 @@ internal static class Steps
         AppWindow.Tick(get, "PC gaming pack");
         app.WaitFor("the pack to let go of its apps", () => AppWindow.Ticks(get).All(t => !t.Ticked) && !AppWindow.IsOn(get, "Install"));
         app.Type(get, "SearchBox", "no such app");
-        app.WaitFor("the search to leave nothing", () => AppWindow.Ticks(get).Count == 0);
+        app.WaitFor("the search to leave nothing", () => !AppTicks(get).Any());
         app.Type(get, "SearchBox", "MELON");
-        app.WaitFor("the search to leave one app", () => AppWindow.Ticks(get).Select(t => t.Name).SequenceEqual([wanted]));
+        app.WaitFor("the search to leave one app", () => AppTicks(get).SequenceEqual([wanted]));
         AppWindow.Tick(get, wanted);
         app.WaitFor("Install to be on", () => AppWindow.IsOn(get, "Install"));
         app.Shot("ticked");
@@ -248,6 +248,9 @@ internal static class Steps
         app.WaitUntilReady();
         True(data.ListUnchanged, "a failed install changed wintainium-apps.json");
     }
+
+    /// <summary>The apps that can be ticked. A search hides the packs, but UI Automation still finds them.</summary>
+    private static IEnumerable<string> AppTicks(AutomationElement get) => AppWindow.Ticks(get).Select(t => t.Name).Where(n => !n.EndsWith(" pack", StringComparison.Ordinal));
 
     /// <summary>The toolbar's Scan opens the scan window; it lists what Windows says is installed, and closing it adds nothing.</summary>
     private static void Scan(AppWindow app, SampleData data)
