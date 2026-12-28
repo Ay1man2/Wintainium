@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using Wintainium.App.SelfSetup;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
@@ -12,13 +13,13 @@ using Wintainium.Core.VirusTotal;
 
 namespace Wintainium.App.Ui;
 
-/// <summary>The 5-step setup wizard: welcome, folders, free keys, scan, shortcuts (Show-SetupWizard).</summary>
+/// <summary>The setup wizard: font and folders, free keys, scan, and shortcuts unless the install window asked for them (Show-SetupWizard).</summary>
 public partial class SetupWizard : Window
 {
     private readonly AppSession session;
     private readonly IShell shell;
     private readonly Func<Window, IReadOnlyList<string>, int> scan;
-    private readonly Action<bool, bool> makeShortcuts;
+    private readonly OwnShortcuts? shortcuts;
     private readonly UIElement[] pages;
     private int page = 1;
     private int scanned;
@@ -26,8 +27,8 @@ public partial class SetupWizard : Window
     private bool keySaved;
 
     /// <param name="scan">Opens the scan window over the wizard with extra folders; returns how many apps were added.</param>
-    /// <param name="makeShortcuts">Creates the Desktop and/or Start menu shortcut.</param>
-    public SetupWizard(Window owner, AppSession session, IShell shell, Func<Window, IReadOnlyList<string>, int> scan, Action<bool, bool> makeShortcuts)
+    /// <param name="shortcuts">For the shortcut step; null right after the install window, which asked already.</param>
+    public SetupWizard(Window owner, AppSession session, IShell shell, Func<Window, IReadOnlyList<string>, int> scan, OwnShortcuts? shortcuts)
     {
         ArgumentNullException.ThrowIfNull(owner);
         InitializeComponent();
@@ -36,8 +37,16 @@ public partial class SetupWizard : Window
         this.session = session;
         this.shell = shell;
         this.scan = scan;
-        this.makeShortcuts = makeShortcuts;
-        pages = [P1, P2, P3, P4, P5];
+        this.shortcuts = shortcuts;
+        pages = shortcuts is null ? [P1, P2, P3] : [P1, P2, P3, P4];
+        bool firstTime = !session.Settings.SetupDone;
+        Before.Visibility = shortcuts is not null && firstTime ? Visibility.Visible : Visibility.Collapsed;
+        Set.Visibility = firstTime && shortcuts is null ? Visibility.Visible : Visibility.Collapsed;
+
+        // both to start with, afterwards the ones there are
+        bool both = firstTime && shortcuts is { Desktop: false, StartMenu: false };
+        SCDesktop.IsChecked = both || shortcuts?.Desktop == true;
+        SCStart.IsChecked = both || shortcuts?.StartMenu == true;
         InstallBox.Text = session.InstallRoot;
         DownloadBox.Text = session.DownloadDir;
         session.Token.ReadSaved(NullLog.Instance);
@@ -50,17 +59,17 @@ public partial class SetupWizard : Window
     }
 
     /// <summary>Shows the wizard; closing or cancelling still counts as seen (N-08).</summary>
-    public static void Run(Window owner, AppSession session, IShell shell, Func<Window, IReadOnlyList<string>, int> scan, Action<bool, bool> makeShortcuts)
+    public static void Run(Window owner, AppSession session, IShell shell, Func<Window, IReadOnlyList<string>, int> scan, OwnShortcuts? shortcuts)
     {
-        new SetupWizard(owner, session, shell, scan, makeShortcuts).ShowDialog();
+        new SetupWizard(owner, session, shell, scan, shortcuts).ShowDialog();
         SetupSteps.MarkSeen(session);
     }
 
     /// <summary>Only the step with the keys, from a VirusTotal box. True when a VirusTotal key was saved.</summary>
     public static bool RunKeys(Window owner, AppSession session, IShell shell)
     {
-        var w = new SetupWizard(owner, session, shell, (_, _) => 0, (_, _) => { }) { keysOnly = true };
-        w.SetPage(3);
+        var w = new SetupWizard(owner, session, shell, (_, _) => 0, null) { keysOnly = true };
+        w.SetPage(2);
         w.StepLabel.Visibility = Visibility.Collapsed;
         w.WBack.Visibility = Visibility.Collapsed;
         w.WNext.Content = "Done";
@@ -92,9 +101,9 @@ public partial class SetupWizard : Window
             pages[i].Visibility = i + 1 == n ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        StepLabel.Text = SetupSteps.StepLabel(n);
+        StepLabel.Text = SetupSteps.StepLabel(n, pages.Length);
         WBack.Visibility = n > 1 ? Visibility.Visible : Visibility.Hidden;
-        WNext.Content = n == SetupSteps.Pages ? "Finish" : "Next";
+        WNext.Content = n == pages.Length ? "Finish" : "Next";
     }
 
     private void WBack_Click(object sender, RoutedEventArgs e)
@@ -118,14 +127,14 @@ public partial class SetupWizard : Window
             return;
         }
 
-        if (page < SetupSteps.Pages)
+        if (page < pages.Length)
         {
             SetPage(page + 1);
             return;
         }
 
         SetupSteps.Finish(session, InstallBox.Text, DownloadBox.Text);
-        makeShortcuts(SCDesktop.IsChecked == true, SCStart.IsChecked == true);
+        shortcuts?.Save(SCDesktop.IsChecked == true, SCStart.IsChecked == true);
         Close();
     }
 
@@ -229,7 +238,7 @@ public partial class SetupWizard : Window
 
     private void ScanNow_Click(object sender, RoutedEventArgs e)
     {
-        // the scan should look in the folder picked on step 2 as well
+        // the scan should look in the folder picked on step 1 as well
         string inst = InstallBox.Text.Trim();
         scanned += scan(this, inst.Length > 0 ? [inst] : []);
         ScanResultText.Text = SetupSteps.ScanResult(scanned);

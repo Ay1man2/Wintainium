@@ -64,9 +64,11 @@ public partial class App : Application
             return;
         }
 
+        bool justInstalled = SelfSetup.SelfStart.TakeJustInstalled();
+
         // before the window opens, so it never shows the other font first
         Ui.UiFonts.Apply(await Task.Run(() => Settings.Load(new DataFolder(data).SettingsFile).Font));
-        var main = new MainWindow(data, setupFirst: cl.Setup);
+        var main = new MainWindow(data, setupFirst: cl.Setup, justInstalled: justInstalled);
         MainWindow = main;
         main.Show();
     }

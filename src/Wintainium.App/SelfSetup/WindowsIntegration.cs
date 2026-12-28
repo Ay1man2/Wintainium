@@ -31,10 +31,9 @@ internal static class WindowsIntegration
         }
     }
 
-    /// <summary>N-07 / H-01 / H-02: Desktop and Start menu shortcuts to this exe, with its icon and taskbar ID.</summary>
-    public static void CreateShortcuts(bool desktop, bool startMenu, ILog log)
+    /// <summary>N-07 / H-01 / H-02: Desktop and Start menu shortcuts to <paramref name="exe"/>, with its icon and taskbar ID.</summary>
+    public static void CreateShortcuts(string? exe, bool desktop, bool startMenu, ILog log)
     {
-        string? exe = Environment.ProcessPath;
         if (exe is null)
         {
             log.Write("Could not create shortcuts: Wintainium's own location is unknown.", LogColor.Yellow);
@@ -92,30 +91,20 @@ internal static class WindowsIntegration
     /// </summary>
     private static List<string> ExistingShortcuts()
     {
-        string desktop, programs, pins;
-        if (SelfInstaller.IsTestInstall())
+        List<string> folders = ShortcutFolders(true, true);
+        if (folders.Count == 0)
         {
-            string? test = Environment.GetEnvironmentVariable("WINTAINIUM_SHORTCUT_DIR");
-            if (string.IsNullOrEmpty(test))
-            {
-                return [];
-            }
-
-            desktop = Path.Combine(test, "Desktop");
-            programs = Path.Combine(test, "Programs");
-            pins = Path.Combine(test, "TaskBar");
+            return [];
         }
-        else
-        {
-            desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-            pins = Path.Combine(
+
+        string pins = SelfInstaller.IsTestInstall()
+            ? Path.Combine(Path.GetDirectoryName(folders[0])!, "TaskBar")
+            : Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar");
-        }
 
         var found = new List<string>();
-        foreach (string folder in new[] { desktop, programs })
+        foreach (string folder in folders)
         {
             string lnk = Path.Combine(folder, ShortcutRefresh.FileName);
             if (folder.Length > 0 && File.Exists(lnk))
@@ -139,10 +128,37 @@ internal static class WindowsIntegration
         return found;
     }
 
-    /// <summary>I-06: deletes the Desktop and Start menu shortcuts that point into the install folder.</summary>
-    public static void RemoveShortcuts(string dir)
+    /// <summary>Which of the Desktop and Start menu shortcuts exist and open the copy in <paramref name="dir"/>.</summary>
+    public static (bool Desktop, bool StartMenu) OwnShortcuts(string dir)
     {
-        foreach (string folder in ShortcutFolders(true, true))
+        return (Has(ShortcutFolders(true, false)), Has(ShortcutFolders(false, true)));
+
+        bool Has(List<string> folders)
+        {
+            if (folders.Count == 0 || folders[0].Length == 0)
+            {
+                return false;
+            }
+
+            string lnk = Path.Combine(folders[0], ShortcutRefresh.FileName);
+            try
+            {
+                return File.Exists(lnk) && ShellLink.Target(lnk) is { Length: > 0 } target
+                    && SelfInstaller.SameFolder(Path.GetDirectoryName(target) ?? "", dir);
+            }
+#pragma warning disable CA1031 // a shortcut that can't be read isn't ours, whatever the shell throws
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <summary>I-06: deletes the Desktop and Start menu shortcuts that point into the install folder.</summary>
+    public static void RemoveShortcuts(string dir, bool desktop = true, bool startMenu = true, ILog? log = null)
+    {
+        foreach (string folder in ShortcutFolders(desktop, startMenu))
         {
             if (folder.Length == 0)
             {
@@ -164,10 +180,11 @@ internal static class WindowsIntegration
                 }
             }
 #pragma warning disable CA1031 // uninstall goes on whatever the shell throws for one shortcut
-            catch (Exception)
+            catch (Exception ex)
 #pragma warning restore CA1031
             {
-                // a shortcut left behind only points at nothing
+                // after an uninstall, a shortcut left behind only points at nothing
+                log?.Write($"Could not remove the shortcut in {folder}: {ex.Message}", LogColor.Yellow);
             }
         }
     }
@@ -270,17 +287,27 @@ internal static class WindowsIntegration
         return false;
     }
 
+    /// <summary>
+    /// The Desktop and Start menu folders. A test install (WINTAINIUM_INSTALL_DIR) never touches the
+    /// real ones: it gets those inside WINTAINIUM_SHORTCUT_DIR, or none.
+    /// </summary>
     private static List<string> ShortcutFolders(bool desktop, bool startMenu)
     {
+        string? test = Environment.GetEnvironmentVariable("WINTAINIUM_SHORTCUT_DIR");
+        if (SelfInstaller.IsTestInstall() && string.IsNullOrEmpty(test))
+        {
+            return [];
+        }
+
         var folders = new List<string>();
         if (desktop)
         {
-            folders.Add(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+            folders.Add(SelfInstaller.IsTestInstall() ? Path.Combine(test!, "Desktop") : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
         }
 
         if (startMenu)
         {
-            folders.Add(Environment.GetFolderPath(Environment.SpecialFolder.Programs));
+            folders.Add(SelfInstaller.IsTestInstall() ? Path.Combine(test!, "Programs") : Environment.GetFolderPath(Environment.SpecialFolder.Programs));
         }
 
         return folders;

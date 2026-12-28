@@ -101,6 +101,12 @@ public static class SelfInstaller
         }
     }
 
+    /// <summary>
+    /// True when Wintainium was never installed here, or was uninstalled: the only time it asks
+    /// before installing. An app list kept by an uninstall doesn't count as an install.
+    /// </summary>
+    public static bool IsFirstInstall(string dir) => ReadMarker(dir) is null && !File.Exists(Path.Combine(dir, ExeName));
+
     public static bool SameFolder(string a, string b) =>
         string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 

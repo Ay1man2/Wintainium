@@ -4,6 +4,8 @@ using System.Reflection;
 using System.Runtime.Versioning;
 using System.Windows;
 using Wintainium.Core;
+using Wintainium.Core.Data;
+using Wintainium.Core.Logging;
 using Wintainium.Core.SelfInstall;
 
 namespace Wintainium.App.SelfSetup;
@@ -56,15 +58,16 @@ internal static class SelfStart
                 bool ok = RefreshInstalledCopy(here, dir, ownExe, installOnly);
                 return installOnly ? (ok ? 0 : 1) : null;
             case StartMode.InstallAndStart:
-                if (ownExe is null || !Install(ownExe, dir, installOnly))
+                bool first = !installOnly && SelfInstaller.IsFirstInstall(dir);
+                if (ownExe is null || !(first ? AskAndInstall(ownExe, dir) : Install(ownExe, dir, installOnly)))
                 {
                     return 1;
                 }
 
-                break;
+                return installOnly ? 0 : StartInstalled(dir, args, first);
         }
 
-        return installOnly ? 0 : StartInstalled(dir, args);
+        return installOnly ? 0 : StartInstalled(dir, args, justInstalled: false);
     }
 
     /// <summary>The installed copy, replaced by hand with a newer exe, updates its marker, Settings > Apps entry and shortcuts.</summary>
@@ -103,6 +106,52 @@ internal static class SelfStart
             return false;
         }
     }
+
+    /// <summary>The first install: a window says what will happen and asks for the shortcuts. False when cancelled or failed.</summary>
+    private static bool AskAndInstall(string ownExe, string dir)
+    {
+        // an app list kept by an earlier uninstall also kept the font
+        Ui.UiFonts.Apply(Settings.Load(new DataFolder(dir).SettingsFile).Font);
+
+        var problems = new MemoryLog();
+
+        // otherwise closing this window, the first one, would end the app before the installed copy starts
+        Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var window = new Ui.InstallWindow(SelfInstaller.ShortVersion(Own), dir, (desktop, startMenu) =>
+        {
+            if (!Install(ownExe, dir, quiet: false))
+            {
+                return false;
+            }
+
+            WindowsIntegration.CreateShortcuts(Path.Combine(dir, SelfInstaller.ExeName), desktop, startMenu, problems);
+            if (problems.Lines.Count > 0)
+            {
+                MessageBox.Show(
+                    $"Wintainium is installed, but not every shortcut could be made.\n\n{string.Join("\n\n", problems.Lines.Select(l => l.Text))}\n\nYou can try again later with More > Setup.",
+                    AppInfo.Name,
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
+            return true;
+        });
+        window.ShowDialog();
+        return window.Installed;
+    }
+
+    /// <summary>
+    /// True once in the copy that the install window started: Setup then leaves out what that window
+    /// asked already. Cleared at once, so apps started from Wintainium don't get it.
+    /// </summary>
+    public static bool TakeJustInstalled()
+    {
+        bool yes = Environment.GetEnvironmentVariable(JustInstalled) == "1";
+        Environment.SetEnvironmentVariable(JustInstalled, null);
+        return yes;
+    }
+
+    private const string JustInstalled = "WINTAINIUM_JUST_INSTALLED";
 
     /// <summary>I-01 to I-04: installs or updates the copy in the install folder. False when cancelled or failed.</summary>
     private static bool Install(string ownExe, string dir, bool quiet)
@@ -145,7 +194,7 @@ internal static class SelfStart
     }
 
     /// <summary>Starts the installed copy and lets this one exit, so the download can be deleted.</summary>
-    private static int StartInstalled(string dir, IReadOnlyList<string> args)
+    private static int StartInstalled(string dir, IReadOnlyList<string> args, bool justInstalled)
     {
         try
         {
@@ -153,6 +202,11 @@ internal static class SelfStart
             foreach (string a in args)
             {
                 psi.ArgumentList.Add(a);
+            }
+
+            if (justInstalled)
+            {
+                psi.Environment[JustInstalled] = "1";
             }
 
             using Process? p = Process.Start(psi);

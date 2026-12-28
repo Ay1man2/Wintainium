@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Wintainium asks before it installs itself for the first time. A small window shows the version, the folder and what it does, and lets you choose the Desktop and Start menu shortcuts. **Cancel** installs nothing. Updates, `--install-only` and the portable zip don't ask.
+
+### Changed
+- Setup is shorter: the font and the folders share one step, and after a first install it has three steps instead of five.
+- **More** > **Setup** shows which shortcuts you have. Clearing a tick there now removes that shortcut; before, it did nothing.
+
 ## v0.7.0 - 2026-12-28
 
 ### Added

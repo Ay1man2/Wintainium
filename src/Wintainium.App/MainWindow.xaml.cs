@@ -24,6 +24,7 @@ public partial class MainWindow : Window
 {
     private readonly string dataFolder;
     private readonly bool setupFirst;
+    private readonly bool justInstalled;
     private readonly List<string> scanExtra = [];
 
     /// <summary>The columns the list is sorted by, first one first; each holds its direction.</summary>
@@ -48,13 +49,15 @@ public partial class MainWindow : Window
     private CancellationTokenSource? updating;
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
-    public MainWindow(string dataFolder, bool setupFirst = false)
+    /// <param name="justInstalled">The install window asked for the shortcuts already.</param>
+    public MainWindow(string dataFolder, bool setupFirst = false, bool justInstalled = false)
     {
         InitializeComponent();
         Title = $"{AppInfo.Name} {AppInfo.Version}";
         VersionText.Text = $"v{AppInfo.Version}";
         this.dataFolder = dataFolder;
         this.setupFirst = setupFirst;
+        this.justInstalled = justInstalled;
         log = new WindowLog(Dispatcher, LogScroll, StatusText);
         Log.ItemsSource = log.Lines;
         log.Written += Log_Written;
@@ -149,7 +152,7 @@ public partial class MainWindow : Window
         // M-13: the setup wizard comes first when setup was never done (or with --setup)
         if (setupFirst || !session.Settings.SetupDone)
         {
-            ShowSetup();
+            ShowSetup(justInstalled);
         }
 
         await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
@@ -692,7 +695,7 @@ public partial class MainWindow : Window
         await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
     }
 
-    private void ShowSetup() => SetupWizard.Run(
+    private void ShowSetup(bool shortcutsAsked = false) => SetupWizard.Run(
         this,
         session!,
         shell,
@@ -711,7 +714,7 @@ public partial class MainWindow : Window
 
             return added;
         },
-        (desktop, start) => SelfSetup.WindowsIntegration.CreateShortcuts(desktop, start, log));
+        shortcutsAsked ? null : new SelfSetup.OwnShortcuts(log));
 
     private async void BtnRefresh_Click(object sender, RoutedEventArgs e) =>
         await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));

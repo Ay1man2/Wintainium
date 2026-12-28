@@ -101,7 +101,7 @@ internal static class ShortcutCheck
         }
     }
 
-    private static void Good(string lnk, string installed)
+    internal static void Good(string lnk, string installed)
     {
         dynamic s = Open(lnk);
         string where = Path.GetFileName(Path.GetDirectoryName(lnk))!;
@@ -130,7 +130,7 @@ internal static class ShortcutCheck
         Same("0", p.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture), "exit code");
     }
 
-    private static void Write(string lnk, string target, string arguments, string icon, string hotkey = "")
+    internal static void Write(string lnk, string target, string arguments, string icon, string hotkey = "")
     {
         File.Delete(lnk);
         dynamic s = Open(lnk);
