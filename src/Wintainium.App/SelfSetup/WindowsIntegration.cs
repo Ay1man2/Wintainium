@@ -156,7 +156,7 @@ internal static class WindowsIntegration
     }
 
     /// <summary>I-06: deletes the Desktop and Start menu shortcuts that point into the install folder.</summary>
-    public static void RemoveShortcuts(string dir, bool desktop = true, bool startMenu = true)
+    public static void RemoveShortcuts(string dir, bool desktop = true, bool startMenu = true, ILog? log = null)
     {
         foreach (string folder in ShortcutFolders(desktop, startMenu))
         {
@@ -180,10 +180,11 @@ internal static class WindowsIntegration
                 }
             }
 #pragma warning disable CA1031 // uninstall goes on whatever the shell throws for one shortcut
-            catch (Exception)
+            catch (Exception ex)
 #pragma warning restore CA1031
             {
-                // a shortcut left behind only points at nothing
+                // after an uninstall, a shortcut left behind only points at nothing
+                log?.Write($"Could not remove the shortcut in {folder}: {ex.Message}", LogColor.Yellow);
             }
         }
     }

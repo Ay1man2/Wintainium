@@ -66,6 +66,28 @@ internal static class InstallCheck
                 CloseMain(p);
             }
 
+            // an unticked shortcut of another copy isn't ours to remove
+            string otherCopy = Path.Combine(root, "other", "Wintainium.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(otherCopy)!);
+            File.WriteAllText(otherCopy, "another copy");
+            ShortcutCheck.Write(start, otherCopy, "", otherCopy);
+            byte[] otherBefore = File.ReadAllBytes(start);
+            using (Process p = Start(installed, install, links, "--setup"))
+            {
+                AutomationElement setup = Window("Setup", () => p, "Wintainium setup");
+                for (int i = 0; i < 3; i++)
+                {
+                    Press(setup, "Next");
+                }
+
+                Check(!IsTicked(setup, "Start menu shortcut"), "Setup takes a shortcut to another copy for its own");
+                Press(setup, "Finish");
+                CloseMain(p);
+            }
+
+            Check(File.Exists(start) && File.ReadAllBytes(start).AsSpan().SequenceEqual(otherBefore), "the shortcut to another copy changed");
+            File.Delete(start);
+
             using (Process p = Start(installed, install, links, "--setup"))
             {
                 AutomationElement setup = Window("Setup", () => p, "Wintainium setup");

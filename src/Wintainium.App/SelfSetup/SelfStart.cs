@@ -113,6 +113,8 @@ internal static class SelfStart
         // an app list kept by an earlier uninstall also kept the font
         Ui.UiFonts.Apply(Settings.Load(new DataFolder(dir).SettingsFile).Font);
 
+        var problems = new MemoryLog();
+
         // otherwise closing this window, the first one, would end the app before the installed copy starts
         Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var window = new Ui.InstallWindow(SelfInstaller.ShortVersion(Own), dir, (desktop, startMenu) =>
@@ -122,7 +124,16 @@ internal static class SelfStart
                 return false;
             }
 
-            WindowsIntegration.CreateShortcuts(Path.Combine(dir, SelfInstaller.ExeName), desktop, startMenu, NullLog.Instance);
+            WindowsIntegration.CreateShortcuts(Path.Combine(dir, SelfInstaller.ExeName), desktop, startMenu, problems);
+            if (problems.Lines.Count > 0)
+            {
+                MessageBox.Show(
+                    $"Wintainium is installed, but not every shortcut could be made.\n\n{string.Join("\n\n", problems.Lines.Select(l => l.Text))}\n\nYou can try again later with More > Setup.",
+                    AppInfo.Name,
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
             return true;
         });
         window.ShowDialog();
