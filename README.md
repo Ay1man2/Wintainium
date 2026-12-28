@@ -14,7 +14,7 @@
   <img src="assets/screenshot.png" alt="The Wintainium window listing tracked emulators and tools with their tags, update status and VirusTotal scores" width="820">
 </p>
 
-> **Shared as-is.** Wintainium is a personal project I'm sharing for others to clone, fork and tinker with. I'm not maintaining it for others: issues are open, but they're my own backlog for developing it with Claude, and I'm not taking feature requests or pull requests (suggestions for apps to add to [Get apps](#get-apps) are the exception); see [Contributing](#contributing). It downloads and runs programs, so please review the code and use it at your own discretion; see [Before you run it](#before-you-run-it).
+> **Shared as-is.** Wintainium is a personal project I'm sharing for others to clone, fork and tinker with. I actively maintain it for my own use, without support for others: issues are open, but they're my own backlog for developing it with Claude, and I'm not taking feature requests or pull requests (suggestions for apps to add to [Get apps](#get-apps) are the exception); see [Contributing](#contributing). It downloads and runs programs, so please review the code and use it at your own discretion; see [Before you run it](#before-you-run-it).
 
 **Wintainium** keeps the Windows apps you install by hand up to date: emulators, PC ports, mods and tools that live on release pages instead of in a store or package manager. It is inspired by [Obtainium](https://github.com/ImranR98/Obtainium) on Android, but is an independent project with no affiliation to Obtainium, EmuDeck or Microsoft.
 
@@ -52,7 +52,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 
 ## Contents
 
-[Features](#features) - [Before you run it](#before-you-run-it) - [Official downloads](#official-downloads) - [Install](#install) - [Updating and uninstalling](#updating-and-uninstalling) - [Use](#use) - [Get apps](#get-apps) - [Your app list](#your-app-list) - [GitHub token](#github-token-optional) - [VirusTotal key](#virustotal-key-optional) - [Find what you have](#find-what-you-have) - [Notes and limits](#notes-and-limits) - [Tests](#tests) - [Security](#security) - [Contributing](#contributing)
+[Features](#features) - [Before you run it](#before-you-run-it) - [Official downloads](#official-downloads) - [Code signing policy](#code-signing-policy) - [Install](#install) - [Updating and uninstalling](#updating-and-uninstalling) - [Use](#use) - [Get apps](#get-apps) - [Your app list](#your-app-list) - [GitHub token](#github-token-optional) - [VirusTotal key](#virustotal-key-optional) - [Find what you have](#find-what-you-have) - [Notes and limits](#notes-and-limits) - [Tests](#tests) - [Security](#security) - [Contributing](#contributing)
 
 ## Before you run it
 
@@ -60,7 +60,7 @@ Wintainium is an **unsigned program that downloads and runs other programs**. Th
 
 What it does to keep that reasonable:
 
-- **Open source:** all of it is the C# code in this repository ([`src/`](src/)), with no obfuscation and no telemetry. It only talks to the release sources you add, plus GitHub's API. Each release's `Wintainium.exe` is built from a tagged commit by this repository's GitHub Actions workflow, with a build attestation you can check with `gh attestation verify Wintainium.exe --repo Ay1man2/Wintainium`.
+- **Open source:** all of it is the C# code in this repository ([`src/`](src/)), with no obfuscation and no telemetry. What it sends, and to whom, is in the [privacy policy](#code-signing-policy). Each release's `Wintainium.exe` is built from a tagged commit by this repository's GitHub Actions workflow, with a build attestation you can check with `gh attestation verify Wintainium.exe --repo Ay1man2/Wintainium`.
 - **Integrity check on downloads:** where a release publishes a SHA-256 checksum, or GitHub lists one for the file, the download is checked against it and deleted on a mismatch. This catches corrupted or altered downloads, not a compromised release: the checksum comes from the same place as the file. A file without any checksum is downloaded anyway, and Wintainium says so. A checksum file that is there but can't be used stops the download.
 - **SmartScreen for downloads:** a downloaded installer or file keeps Windows' "downloaded from the internet" mark, so Windows checks it before it runs. Programs and scripts unpacked from a zip keep that mark too.
 - **Hands off your security settings:** it never restores quarantined files, allows threats, or adds Defender exclusions. When Windows Security removes something, it explains why and leaves the decision to you.
@@ -72,7 +72,7 @@ A safe way to start is `Wintainium.exe --list` from a terminal, which only reads
 
 ## Official downloads
 
-Official builds of Wintainium come only from this repository's [Releases page](https://github.com/Ay1man2/Wintainium/releases). Forks and builds shared anywhere else are unofficial: they may contain different code, and they aren't supported here. I don't review, build or vouch for them, so if you use one, you do so at your own risk and I'm not responsible for what it does.
+Official builds of Wintainium come only from this repository's [Releases page](https://github.com/Ay1man2/Wintainium/releases). Forks and builds shared anywhere else are unofficial: they may contain different code, and they aren't supported here. I don't review, build or vouch for them, so if you use one, you do so at your own risk and I'm not responsible for what it does. How official builds will be signed is in the [Code signing policy](#code-signing-policy).
 
 To check that a `Wintainium.exe` or portable zip is an official build:
 
@@ -84,6 +84,26 @@ gh attestation verify .\Wintainium.exe --repo Ay1man2/Wintainium --signer-workfl
 For the portable zip, use its file name in both commands and compare with `Wintainium-<version>-portable.zip.sha256`. The second command needs the [GitHub CLI](https://cli.github.com/), signed in once with `gh auth login`.
 
 The second check is the stronger one: it confirms the file was built by this repository's GitHub Actions release workflow, not just that it matches a checksum.
+
+## Code signing policy
+
+Wintainium is applying for free code signing for open source projects. **Releases aren't signed yet.** Once the application is accepted, this will apply to signed releases:
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Windows will then show SignPath Foundation as the publisher.
+
+- **What gets signed:** only `Wintainium.exe`, built from a tagged commit in this repository by its GitHub Actions release workflow. The portable zip contains the same file.
+- **Committer and reviewer:** [Ay1man2](https://github.com/Ay1man2)
+- **Approver:** [Ay1man2](https://github.com/Ay1man2), who approves each release by hand before it is signed
+
+**Privacy policy:** Wintainium has no telemetry, accounts or ads, and collects nothing about you. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. What it does send:
+
+- **Update checks run by themselves** when the window opens, and after Setup or a change to your list. They contact the release sites of the apps in your list, unless a check from the last hour is saved. Downloads start only when you ask for them.
+- Get apps and Add app contact the release sites of the apps you look up. **Scan** also asks GitHub which repository a file you downloaded from GitHub came from, and contacts the release site of a link you choose there.
+- Like any website, those sites see your IP address.
+- Your [GitHub token](#github-token-optional), if you add one or have set the `GITHUB_TOKEN` environment variable, goes only to GitHub's API.
+- Your [VirusTotal key](#virustotal-key-optional), if you add one, goes only to VirusTotal: once to test it, and with the SHA-256 of a file when you click **Check**.
+
+Those sites have their own privacy policies, such as [GitHub's](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) and [VirusTotal's](https://docs.virustotal.com/docs/privacy-policy).
 
 ## Install
 
@@ -251,7 +271,7 @@ Found a security problem? Please don't open a public issue. Report it privately 
 
 Wintainium is a personal project, shared as-is for anyone who finds it useful. **You're very welcome to fork it** and make it your own: add sources, change the look, rework it for your setup.
 
-I'm not maintaining it for others. Issues are turned on, but they're my own backlog for developing Wintainium with Claude, not a support channel: I'm not taking feature requests or pull requests from others at the moment. The one exception is suggestions for apps to add to [Get apps](#get-apps). If you build something on top of it, a fork is the place for it. More in [CONTRIBUTING.md](CONTRIBUTING.md).
+I actively maintain it for my own use, but I don't offer support. Issues are turned on, but they're my own backlog for developing Wintainium with Claude, not a support channel: I'm not taking feature requests or pull requests from others at the moment. The one exception is suggestions for apps to add to [Get apps](#get-apps). If you build something on top of it, a fork is the place for it. More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Changelog
 
