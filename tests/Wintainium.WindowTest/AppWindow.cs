@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Windows.Automation;
 
 namespace Wintainium.WindowTest;
@@ -15,6 +17,7 @@ internal sealed class AppWindow : IDisposable
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     private readonly Process process;
+    private readonly TcpListener proxy = new(IPAddress.Loopback, 0);
     private readonly Stopwatch sinceStart = Stopwatch.StartNew();
     private IntPtr main;
     private System.Windows.Point clicked;
@@ -32,14 +35,20 @@ internal sealed class AppWindow : IDisposable
             start.Environment.Remove(token);
         }
 
-        foreach (string proxy in new[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY" })
+        proxy.Start();
+        var address = (IPEndPoint)proxy.LocalEndpoint; // a free port, where nothing answers from here on
+        proxy.Stop();
+        foreach (string name in new[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY" })
         {
-            start.Environment[proxy] = "http://127.0.0.1:9";
+            start.Environment[name] = $"http://{address}";
         }
 
         start.Environment.Remove("NO_PROXY");
         process = Process.Start(start) ?? throw new StepFailedException($"{exe} did not start");
     }
+
+    /// <summary>From here on every request waits for an answer that never comes, as on a very slow network.</summary>
+    public void MakeNetworkHang() => proxy.Start();
 
     /// <summary>Takes a screenshot named after the current step; false when it is blank.</summary>
     public Func<string, bool> OnShot { get; set; } = _ => true;
@@ -312,10 +321,13 @@ internal sealed class AppWindow : IDisposable
 
     public static void Press(AutomationElement e) => ((InvokePattern)e.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
 
+    /// <summary>Asks the main window to close, as its X does, without waiting: a question may follow.</summary>
+    public void AskToClose() => Native.AskToClose(main);
+
     /// <summary>Closes the main window and returns the exit code.</summary>
     public int Close()
     {
-        ((WindowPattern)Main.GetCurrentPattern(WindowPattern.Pattern)).Close();
+        AskToClose();
         if (!process.WaitForExit(Patience))
         {
             throw new StepFailedException("Wintainium is still running after its window was closed");
@@ -352,6 +364,7 @@ internal sealed class AppWindow : IDisposable
         }
 
         process.Dispose();
+        proxy.Dispose();
     }
 
     public void WaitFor(string what, Func<bool> done, Func<string>? now = null) => Wait(what, () => done() ? "yes" : null, now);

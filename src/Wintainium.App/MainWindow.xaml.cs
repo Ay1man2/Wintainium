@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private Button[] buttons = [];
     private AppSession? session;
     private bool busy;
+    private bool checking; // the busy part is only looking for updates
     private bool closeConfirmed;
     private bool closed;
     private readonly RowFilter filter = new();
@@ -76,10 +77,10 @@ public partial class MainWindow : Window
     /// <summary>The log pane, for errors nothing else caught (App.DispatcherUnhandledException).</summary>
     internal ILog WindowLog => log;
 
-    /// <summary>Closing mid-update would cut a download or unpack short: ask first.</summary>
+    /// <summary>Closing mid-update would cut a download or unpack short: ask first. A check for updates can just stop.</summary>
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
-        if (busy && !closeConfirmed)
+        if (busy && !checking && !closeConfirmed)
         {
             closeConfirmed = prompts.Confirm($"Wintainium is still working ({StatusText.Text}). Closing now stops it part-way. Close anyway?");
             e.Cancel = !closeConfirmed;
@@ -183,6 +184,7 @@ public partial class MainWindow : Window
     private void SetBusy(bool on, string label)
     {
         busy = on;
+        checking = false;
         foreach (Button b in buttons)
         {
             b.IsEnabled = !on;
@@ -236,6 +238,7 @@ public partial class MainWindow : Window
     /// </param>
     private async Task RefreshGridAsync(bool force, AppRow? updatedRow = null)
     {
+        checking = true; // always the last part of an action; SetBusy ends it
         AppSession s = session!;
         filter.Refreshing(updatedRow?.App);
         IReadOnlyList<AppRow>? keepOrder = updatedRow is null ? null : [.. Grid.Items.OfType<AppRow>()];

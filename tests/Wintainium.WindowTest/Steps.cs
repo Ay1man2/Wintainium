@@ -31,6 +31,7 @@ internal static class Steps
         ("menus and log", MenusAndLog),
         ("switch away", SwitchAway),
         ("sorting", Sorting), // stays sorted, so it goes last
+        ("close while updating", CloseWhileUpdating),
         ("close", Close),
     ];
 
@@ -576,11 +577,34 @@ internal static class Steps
         app.WaitFor("the log to open again", () => app.Has("LogScroll"));
     }
 
+    /// <summary>During a download, closing asks first, and No keeps it going.</summary>
+    private static void CloseWhileUpdating(AppWindow app, SampleData data)
+    {
+        app.MakeNetworkHang();
+        app.PickFromMenu(SampleData.Updatable, "Update");
+        app.Press(app.Dialog($"How do you want to update {SampleData.Updatable}?"), "Confirm");
+        app.Answer(app.Dialog("Which file?"), "Confirm");
+        app.WaitFor("the download to start", () => app.Has("BtnCancel"));
+        app.AskToClose();
+        AutomationElement question = app.Dialog("Wintainium is still working");
+        app.Shot();
+        app.Answer(question, "No");
+        True(app.Has("BtnCancel"), "the download stopped although closing was answered with No");
+        app.Click("BtnCancel");
+        app.WaitUntilReady();
+        Row(app, SampleData.Updatable, "UPDATE");
+    }
+
+    /// <summary>Closes during a check for updates, which needs no question. A missing program is already shown as missing then.</summary>
     private static void Close(AppWindow app, SampleData data)
     {
         app.Shot();
         IReadOnlyList<string> errors = [.. app.Log.Where(l => l.StartsWith("Error", StringComparison.Ordinal))];
         True(errors.Count == 0, $"the log shows: {string.Join(" / ", errors)}");
+        AppWindow.Press(app.MoreMenu()["Re-check all"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the check to start", () => app.RowTexts(SampleData.Missing).Contains("exe not found ..."));
+        app.Shot("checking");
         int code = app.Close();
         True(code == 0, $"Wintainium exited with code {code}");
         True(data.ListUnchanged, "wintainium-apps.json changed although nothing was");

@@ -13,11 +13,15 @@ internal static class Native
     private const uint RightUp = 0x0010;
     private const uint KeyUp = 0x0002;
     private const byte VkEscape = 0x1B;
+    private const uint WmClose = 0x0010;
 
     private delegate bool EnumWindowsProc(IntPtr window, IntPtr param);
 
     /// <summary>Per-monitor DPI awareness, so clicks and screenshots use the same pixels UI Automation reports.</summary>
     public static void UseRealPixels() => SetProcessDpiAwarenessContext(-4);
+
+    /// <summary>What a click on a window's X ends in. Doesn't wait for the window to handle it.</summary>
+    public static void AskToClose(IntPtr window) => PostMessage(window, WmClose, IntPtr.Zero, IntPtr.Zero);
 
     /// <summary>The visible windows of one process with their titles; menus have an empty title.</summary>
     public static IReadOnlyList<(IntPtr Handle, string Title)> VisibleWindows(int processId)
@@ -154,6 +158,10 @@ internal static class Native
     [DllImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
