@@ -9,6 +9,9 @@
 - Setup is shorter: the font and the folders share one step, and after a first install it has three steps instead of five.
 - **More** > **Setup** shows which shortcuts you have. Clearing a tick there now removes that shortcut; before, it did nothing.
 
+### Fixed
+- Signing out of Windows while the first Setup is open no longer leaves Wintainium running without a window. Setup opens again the next time you start it.
+
 ## v0.7.0 - 2026-12-28
 
 ### Added
