@@ -8,9 +8,7 @@ namespace Wintainium.Core.Session;
 /// <summary>What the setup wizard says and saves (Show-SetupWizard, Complete-Wizard), kept out of the window so it is tested.</summary>
 public static class SetupSteps
 {
-    public const int Pages = 5;
-
-    public static string StepLabel(int page) => $"Step {page} of {Pages}";
+    public static string StepLabel(int page, int pages) => $"Step {page} of {pages}";
 
     /// <summary>N-04: the line under the token box before anything is checked.</summary>
     public static string TokenStatus(bool saved, DateTime? expires)

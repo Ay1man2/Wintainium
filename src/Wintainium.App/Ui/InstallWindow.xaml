@@ -1,0 +1,60 @@
+<Window x:Class="Wintainium.App.Ui.InstallWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Install Wintainium" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        Icon="pack://application:,,,/Assets/icon.ico"
+        WindowStartupLocation="CenterScreen" Background="#1E1E2E" Foreground="#CDD6F4"
+        FontFamily="{DynamicResource UiFont}" FontSize="13">
+  <Window.Resources>
+    <Style TargetType="TextBlock" x:Key="Body">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="#BAC2DE"/>
+      <Setter Property="LineHeight" Value="19"/>
+    </Style>
+    <Style TargetType="TextBlock" x:Key="Label">
+      <Setter Property="Foreground" Value="#A6ADC8"/>
+      <Setter Property="LineHeight" Value="19"/>
+      <Setter Property="Margin" Value="0,0,18,6"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="24,20,24,22">
+    <!-- the same buttons as Setup -->
+    <DockPanel DockPanel.Dock="Bottom" Margin="-2,18,-2,-2" LastChildFill="False">
+      <Button x:Name="CancelButton" DockPanel.Dock="Left" Style="{StaticResource BoxButton}" Content="Cancel" Margin="0" IsCancel="True"/>
+      <Button x:Name="InstallButton" DockPanel.Dock="Right" Style="{StaticResource BoxPrimary}" Content="Install" IsDefault="True" Click="Install_Click"/>
+    </DockPanel>
+    <ScrollViewer Margin="-2,0" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel Margin="2,0">
+        <TextBlock FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10" AutomationProperties.Name="Install Wintainium">
+          <Run Text="Install "/><InlineUIContainer BaselineAlignment="Baseline"><TextBlock Style="{StaticResource NameText}" Text="Wintainium"/></InlineUIContainer>
+        </TextBlock>
+        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,14" Text="Keeps the apps you install by hand up to date."/>
+
+        <Border Background="#181825" CornerRadius="8" Padding="14,12,14,6" Margin="0,0,0,10">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+            <TextBlock Style="{StaticResource Label}" Text="Version"/>
+            <TextBlock x:Name="VersionText" Grid.Column="1" Style="{StaticResource Body}"/>
+            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Folder"/>
+            <TextBlock x:Name="FolderText" Grid.Row="1" Grid.Column="1" Style="{StaticResource Body}" Margin="0,0,0,6"/>
+            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="For"/>
+            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Body}" Margin="0,0,0,6" Text="Your Windows user only, without administrator rights"/>
+            <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Uninstall"/>
+            <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Body}" Margin="0,0,0,6" Text="Any time in Windows Settings > Apps"/>
+          </Grid>
+        </Border>
+
+        <Border Background="#2A2A3C" CornerRadius="8" Padding="14,10" Margin="0,0,0,14">
+          <StackPanel>
+            <TextBlock Text="Before you install" FontWeight="SemiBold" Foreground="#F9E2AF" Margin="0,0,0,6"/>
+            <TextBlock Style="{StaticResource Body}" Text="Wintainium is an unsigned program that downloads and runs programs. Its full source code is public on GitHub if you want to read it. Only add apps you trust; it checks published checksums when a project provides them and never turns off Windows Security."/>
+          </StackPanel>
+        </Border>
+
+        <CheckBox x:Name="DesktopTick" Style="{StaticResource BoxTick}" Content="Desktop shortcut" IsChecked="True" Margin="-2,0,-2,4"/>
+        <CheckBox x:Name="StartTick" Style="{StaticResource BoxTick}" Content="Start menu shortcut" IsChecked="True" Margin="-2,0"/>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

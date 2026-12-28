@@ -31,10 +31,9 @@ internal static class WindowsIntegration
         }
     }
 
-    /// <summary>N-07 / H-01 / H-02: Desktop and Start menu shortcuts to this exe, with its icon and taskbar ID.</summary>
-    public static void CreateShortcuts(bool desktop, bool startMenu, ILog log)
+    /// <summary>N-07 / H-01 / H-02: Desktop and Start menu shortcuts to <paramref name="exe"/>, with its icon and taskbar ID.</summary>
+    public static void CreateShortcuts(string? exe, bool desktop, bool startMenu, ILog log)
     {
-        string? exe = Environment.ProcessPath;
         if (exe is null)
         {
             log.Write("Could not create shortcuts: Wintainium's own location is unknown.", LogColor.Yellow);
@@ -139,10 +138,32 @@ internal static class WindowsIntegration
         return found;
     }
 
-    /// <summary>I-06: deletes the Desktop and Start menu shortcuts that point into the install folder.</summary>
-    public static void RemoveShortcuts(string dir)
+    /// <summary>Which of the Desktop and Start menu shortcuts exist and open the copy in <paramref name="dir"/>.</summary>
+    public static (bool Desktop, bool StartMenu) OwnShortcuts(string dir)
     {
-        foreach (string folder in ShortcutFolders(true, true))
+        return (Has(ShortcutFolders(true, false)), Has(ShortcutFolders(false, true)));
+
+        bool Has(List<string> folders)
+        {
+            string lnk = Path.Combine(folders[0], ShortcutRefresh.FileName);
+            try
+            {
+                return File.Exists(lnk) && ShellLink.Target(lnk) is { Length: > 0 } target
+                    && SelfInstaller.SameFolder(Path.GetDirectoryName(target) ?? "", dir);
+            }
+#pragma warning disable CA1031 // a shortcut that can't be read isn't ours, whatever the shell throws
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <summary>I-06: deletes the Desktop and Start menu shortcuts that point into the install folder.</summary>
+    public static void RemoveShortcuts(string dir, bool desktop = true, bool startMenu = true)
+    {
+        foreach (string folder in ShortcutFolders(desktop, startMenu))
         {
             if (folder.Length == 0)
             {
