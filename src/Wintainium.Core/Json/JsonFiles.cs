@@ -76,7 +76,10 @@ public static class JsonFiles
     /// Writes text so the file is never half-written: a temp file in the same folder, then a
     /// replace. When <paramref name="keepBackup"/> is set, the previous copy is kept as path.bak.
     /// </summary>
-    public static void WriteTextAtomic(string path, string text, bool keepBackup = true)
+    public static void WriteTextAtomic(string path, string text, bool keepBackup = true) =>
+        SaveGate.Files.Run(() => WriteText(path, text, keepBackup));
+
+    private static void WriteText(string path, string text, bool keepBackup)
     {
         string full = Path.GetFullPath(path);
         string dir = Path.GetDirectoryName(full) ?? ".";

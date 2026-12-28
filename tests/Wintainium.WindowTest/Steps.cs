@@ -558,6 +558,7 @@ internal static class Steps
         app.Shot("checking");
         int code = app.Close();
         True(code == 0, $"Wintainium exited with code {code}");
+        True(data.TempFiles.Count == 0, $"the data folder still has: {string.Join(", ", data.TempFiles)}");
         True(data.ListUnchanged, "wintainium-apps.json changed although nothing was");
     }
 

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using Wintainium.Core;
 using Wintainium.Core.Data;
+using Wintainium.Core.Json;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Session;
 using Wintainium.Core.Status;
@@ -68,6 +69,13 @@ public partial class App : Application
         var main = new MainWindow(data, setupFirst: cl.Setup);
         MainWindow = main;
         main.Show();
+    }
+
+    /// <summary>The window is gone by now; a check that was still running may be saving its answers.</summary>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        SaveGate.Files.Close(TimeSpan.FromSeconds(3));
+        base.OnExit(e);
     }
 
     /// <summary>L-02: the table to the console Wintainium was started from, then exit.</summary>
