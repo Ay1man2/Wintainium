@@ -9,7 +9,13 @@
 ## v0.6.5 - 2026-12-27
 
 ### Added
+- A **VirusTotal** column in the list. **Check** looks up an app's latest file and shows how many of VirusTotal's antivirus engines flag it, such as **0/67**, and when they looked at it. Click the score for details and the full report. Only the file's SHA-256 is sent, never the file, and a score never blocks an update. A score is kept until Wintainium is closed. Apps show "-" when no SHA-256 is known for their file; only GitHub lists them.
+- Scores need a free VirusTotal key of your own, which you can add in **Setup**, next to the GitHub token. It is stored encrypted on your PC. Without a key, or when its limit of 4 checks a minute is reached, **Check** says so and offers the report in your browser instead.
 - Add new tags in **Tags** > **Manage tags**: click **Add tag** and type a name. Before, that was only possible in **Edit** and **Add app**.
+
+### Changed
+- The window opens a little wider, to fit the new column. The **...** button at the end of each row is a bit smaller.
+- Setup explains the GitHub token more briefly, on the same step as the VirusTotal key.
 
 ### Fixed
 - Clicking the **Installed** or **Latest** header sorts by version number, so 2.6.3 comes before 2.18.9. Apps with only a build date are sorted by date below the numbered ones, whichever way you sort.

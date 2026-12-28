@@ -5,6 +5,7 @@ using Wintainium.Core.Releases;
 using Wintainium.Core.Scan;
 using Wintainium.Core.Status;
 using Wintainium.Core.Token;
+using Wintainium.Core.VirusTotal;
 
 namespace Wintainium.Core.Session;
 
@@ -32,6 +33,7 @@ public sealed class AppSession : IDisposable
         Cache = ReleaseCache.Load(data.CacheFile);
         Token = new TokenStore(data.TokenFile, protector);
         List = AppList.Load(data.AppsFile, log);
+        VirusTotal = new VirusTotalReports(ownsHttp ? VirusTotalClient.NewHttpClient() : http, new VirusTotalKeyStore(data.VirusTotalKeyFile, protector), TimeProvider.System, log);
     }
 
     public DataFolder Data { get; }
@@ -47,6 +49,8 @@ public sealed class AppSession : IDisposable
     public ReleaseCache Cache { get; }
 
     public TokenStore Token { get; }
+
+    public VirusTotalReports VirusTotal { get; }
 
     /// <summary>The rows of the last refresh, in grid order. While one runs with a display, the rows it shows.</summary>
     public IReadOnlyList<AppRow> Rows { get; private set; } = [];
@@ -260,6 +264,7 @@ public sealed class AppSession : IDisposable
         if (ownsHttp)
         {
             Http.Dispose();
+            VirusTotal.Http.Dispose();
         }
     }
 }

@@ -24,6 +24,20 @@
       <Setter Property="Padding" Value="6,5"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
+    <Style TargetType="PasswordBox" x:Key="Key" BasedOn="{StaticResource {x:Type PasswordBox}}">
+      <Setter Property="Background" Value="#313244"/>
+      <Setter Property="Foreground" Value="#CDD6F4"/>
+      <Setter Property="BorderBrush" Value="#45475A"/>
+      <Setter Property="CaretBrush" Value="#CDD6F4"/>
+      <Setter Property="Padding" Value="6,5"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style TargetType="Border" x:Key="Card">
+      <Setter Property="Background" Value="#181825"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
+    </Style>
     <!-- one of a few choices side by side; the picked one has the purple border -->
     <Style TargetType="RadioButton" x:Key="Pick">
       <Setter Property="Foreground" Value="#CDD6F4"/>
@@ -95,23 +109,42 @@
         </DockPanel>
       </StackPanel>
 
-      <!-- 3: token -->
-      <ScrollViewer x:Name="P3" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+      <!-- 3: free keys -->
+      <ScrollViewer x:Name="P3" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel>
-          <TextBlock Style="{StaticResource H}" Text="GitHub token (optional, recommended)"/>
-          <TextBlock Style="{StaticResource Body}" Text="Most apps are checked on GitHub, which allows only 60 checks an hour without a token. A list of 30 apps can use that up in two refreshes. A free token raises it to 5,000."/>
-          <Border Background="#26352B" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
-            <TextBlock Style="{StaticResource Body}" Margin="0" Foreground="#A6E3A1" Text="The token has no permissions at all: it can't see your private repositories or change anything on your account. It only tells GitHub who is asking, so you get the higher limit. It is stored encrypted for your Windows account only and never leaves this PC except to talk to GitHub."/>
+          <TextBlock Style="{StaticResource H}" Text="Free keys (both optional)"/>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" FontSize="14" Margin="0,0,0,4"><Run Text="GitHub token"/><Run Text="  recommended" FontWeight="Normal" FontSize="13" Foreground="#A6E3A1"/></TextBlock>
+              <TextBlock Style="{StaticResource Body}" Margin="0,0,0,6" Text="Raises GitHub's limit from 60 checks an hour to 5,000, so big lists refresh without waiting. It has no permissions on your account."/>
+              <TextBlock Style="{StaticResource Body}" Margin="0" Text="1.  Open GitHub, leave every box empty and click Generate token."/>
+              <TextBlock Style="{StaticResource Body}" Margin="0,0,0,8" Text="2.  Copy the token (it starts with ghp_) and paste it here."/>
+              <DockPanel>
+                <Button x:Name="OpenGitHub" DockPanel.Dock="Left" Style="{StaticResource Btn}" Content="Open GitHub" Margin="0,0,8,0" Click="OpenGitHub_Click"/>
+                <Button x:Name="CheckToken" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Check and save" Margin="8,0,0,0"
+                        AutomationProperties.Name="Check and save the GitHub token" Click="CheckToken_Click"/>
+                <PasswordBox x:Name="TokenBox" Style="{StaticResource Key}" AutomationProperties.Name="GitHub token"/>
+              </DockPanel>
+              <TextBlock x:Name="TokenResult" Style="{StaticResource Body}" Margin="0,6,0,0"/>
+            </StackPanel>
           </Border>
-          <TextBlock Style="{StaticResource Body}" Text="1.  Click Open GitHub and sign in if asked. The page opens with no boxes selected: leave it that way."/>
-          <TextBlock Style="{StaticResource Body}" Text="2.  Pick an expiration (1 year is fine; Wintainium reminds you a week before) and click Generate token at the bottom."/>
-          <TextBlock Style="{StaticResource Body}" Text="3.  Copy the token (it starts with ghp_), paste it below and click Check and save. Don't reuse a token you made for something else, such as pushing code."/>
-          <Button x:Name="OpenGitHub" Style="{StaticResource Btn}" Content="Open GitHub" HorizontalAlignment="Left" Margin="0,2,0,12" Click="OpenGitHub_Click"/>
-          <DockPanel>
-            <Button x:Name="CheckToken" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Check and save" Margin="8,0,0,0" Click="CheckToken_Click"/>
-            <PasswordBox x:Name="TokenBox" Background="#313244" Foreground="#CDD6F4" BorderBrush="#45475A" Padding="6,5" CaretBrush="#CDD6F4" VerticalContentAlignment="Center"/>
-          </DockPanel>
-          <TextBlock x:Name="TokenResult" Style="{StaticResource Body}" Margin="0,10,0,0"/>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="VirusTotal key" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,4"/>
+              <TextBlock Style="{StaticResource Body}" Margin="0,0,0,6" Text="VirusTotal looks at a file with about 70 antivirus engines. With a key, Check in the main window shows how many flag an app's latest file, such as 0/67. Without one, it gives you a link to the report."/>
+              <TextBlock Style="{StaticResource Body}" Margin="0" Text="1.  Open VirusTotal and sign in, or make a free account."/>
+              <TextBlock Style="{StaticResource Body}" Margin="0,0,0,8" Text="2.  Copy your API key (or click your name, then API key, to find it) and paste it here."/>
+              <DockPanel>
+                <Button x:Name="OpenVirusTotal" DockPanel.Dock="Left" Style="{StaticResource Btn}" Content="Open VirusTotal" Margin="0,0,8,0" Click="OpenVirusTotal_Click"/>
+                <Button x:Name="CheckKey" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Check and save" Margin="8,0,0,0"
+                        AutomationProperties.Name="Check and save the VirusTotal key" Click="CheckKey_Click"/>
+                <PasswordBox x:Name="KeyBox" Style="{StaticResource Key}" AutomationProperties.Name="VirusTotal key"/>
+              </DockPanel>
+              <TextBlock x:Name="KeyResult" Style="{StaticResource Body}" Margin="0,6,0,0"/>
+              <TextBlock Style="{StaticResource Body}" Foreground="#A6ADC8" Margin="0,6,0,0" Text="Free keys allow 4 checks a minute and 500 a day. Files are never uploaded."/>
+            </StackPanel>
+          </Border>
+          <TextBlock Style="{StaticResource Body}" Foreground="#A6ADC8" Margin="0" Text="Both are stored encrypted on this PC, and each is only sent to its own site."/>
         </StackPanel>
       </ScrollViewer>
 

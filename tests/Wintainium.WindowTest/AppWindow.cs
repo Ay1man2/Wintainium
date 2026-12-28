@@ -243,6 +243,9 @@ internal sealed class AppWindow : IDisposable
     /// <summary>The names of the buttons in the list's rows.</summary>
     public IReadOnlyList<string> RowButtons() => [.. RowButtonElements().Select(b => b.Current.Name)];
 
+    /// <summary>Presses a button in a row, when a dialog follows.</summary>
+    public void PressRowButton(string name) => Press(RowButtonElements().First(b => b.Current.Name == name));
+
     /// <summary>Double-clicks a button in a row with the real mouse.</summary>
     public void DoubleClickRowButton(string name) =>
         Native.DoubleClick(Middle(RowButtonElements().First(b => b.Current.Name == name)), TimeSpan.FromMilliseconds(300));

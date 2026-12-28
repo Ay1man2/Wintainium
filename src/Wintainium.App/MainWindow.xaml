@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:Wintainium.App.Ui"
-        Title="Wintainium" Width="1120" Height="740" MinWidth="820" MinHeight="480"
+        Title="Wintainium" Width="1240" Height="740" MinWidth="980" MinHeight="480"
         WindowStartupLocation="CenterScreen" Background="#1E1E2E" Foreground="#CDD6F4"
         FontFamily="{DynamicResource UiFont}" FontSize="13" Icon="/Assets/icon.ico">
   <Grid>
@@ -55,7 +55,7 @@
           <ContextMenu x:Name="MoreMenu">
             <MenuItem Header="Re-check all" Click="MenuForce_Click" ToolTip="Ignore the 60-minute cache and ask every release source again"/>
             <Separator/>
-            <MenuItem Header="Setup" Click="MenuSetup_Click" ToolTip="Folders, GitHub token, font and shortcuts"/>
+            <MenuItem Header="Setup" Click="MenuSetup_Click" ToolTip="Folders, GitHub token, VirusTotal key, font and shortcuts"/>
           </ContextMenu>
         </Button.ContextMenu>
       </Button>
@@ -173,7 +173,7 @@
         </ContextMenu>
       </DataGrid.ContextMenu>
       <DataGrid.Columns>
-        <DataGridTextColumn Header="App" Binding="{Binding App}" Width="2*">
+        <DataGridTextColumn Header="App" Binding="{Binding App}" Width="2*" MinWidth="110">
           <DataGridTextColumn.ElementStyle>
             <Style TargetType="TextBlock">
               <Style.Triggers>
@@ -248,7 +248,7 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="Source and tags" Width="2.8*" MinWidth="110" SortMemberPath="TagsText">
+        <DataGridTemplateColumn Header="Source and tags" Width="3.2*" MinWidth="110" SortMemberPath="TagsText">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <!-- long names are cut off, and tags that don't fit are counted at the end; the tooltip names them all -->
@@ -292,10 +292,47 @@
             </Style>
           </DataGridTextColumn.ElementStyle>
         </DataGridTextColumn>
+        <DataGridTemplateColumn Header="VirusTotal" Width="132" CanUserSort="False">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Grid HorizontalAlignment="Left">
+                <TextBlock x:Name="none" Text="-" Foreground="#7F849C" ToolTip="No SHA-256 is known for this app's file, so it can't be looked up. Only GitHub lists them."/>
+                <Button x:Name="check" Style="{StaticResource CheckButton}" Content="Check" Visibility="Collapsed"
+                        AutomationProperties.Name="{Binding App, StringFormat='Check {0} on VirusTotal'}"
+                        ToolTip="Look up what VirusTotal's antivirus engines say about the latest file" Click="RowCheck_Click"/>
+                <Button x:Name="nothing" Style="{StaticResource LinkButton}" Content="no report yet" Visibility="Collapsed"
+                        AutomationProperties.Name="{Binding App, StringFormat='No VirusTotal report on {0} yet'}"
+                        ToolTip="VirusTotal has no report on this file. Click for more." Click="RowReport_Click"/>
+                <Button x:Name="score" Style="{StaticResource ScoreButton}" Visibility="Collapsed" Content="{Binding VirusTotal}"
+                        AutomationProperties.Name="{Binding App, StringFormat='VirusTotal score of {0}'}"
+                        ToolTip="Antivirus engines that flag the latest file, and when it was scanned. Click for more." Click="RowReport_Click"/>
+              </Grid>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding VirusTotal.Kind}" Value="Check">
+                  <Setter TargetName="none" Property="Visibility" Value="Collapsed"/>
+                  <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding VirusTotal.Kind}" Value="Checking">
+                  <Setter TargetName="none" Property="Visibility" Value="Collapsed"/>
+                  <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+                  <Setter TargetName="check" Property="Content" Value="Checking..."/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding VirusTotal.Kind}" Value="NoReport">
+                  <Setter TargetName="none" Property="Visibility" Value="Collapsed"/>
+                  <Setter TargetName="nothing" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding VirusTotal.Kind}" Value="Score">
+                  <Setter TargetName="none" Property="Visibility" Value="Collapsed"/>
+                  <Setter TargetName="score" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
         <DataGridTextColumn Header="Released" Binding="{Binding Released}" Width="100"/>
         <DataGridTextColumn Header="Update via" Binding="{Binding Via}" Width="110"/>
         <!-- the right-click menu for those who don't right-click -->
-        <DataGridTemplateColumn Width="48" CanUserResize="False" CanUserReorder="False">
+        <DataGridTemplateColumn Width="44" CanUserResize="False" CanUserReorder="False">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <Button Style="{StaticResource RowMenuButton}" IsEnabled="{Binding IsEnabled, ElementName=BtnAll}"

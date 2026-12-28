@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Automation;
 
 namespace Wintainium.WindowTest;
@@ -24,6 +25,7 @@ internal static class Steps
         ("right-click menu", RightClickMenu),
         ("skip a version", SkipVersion),
         ("font choice", FontChoice),
+        ("virustotal", VirusTotal),
         ("edit app", EditApp),
         ("tags", Tags),
         ("menus and log", MenusAndLog),
@@ -315,6 +317,27 @@ internal static class Steps
         app.Answer(setup, "Cancel");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>Check without a key offers one; Setup opens on the keys, and a key that can't be tried isn't saved.</summary>
+    private static void VirusTotal(AppWindow app, SampleData data)
+    {
+        string check = $"Check {SampleData.Updatable} on VirusTotal";
+        True(app.RowButtons().Where(b => b.EndsWith(" on VirusTotal", StringComparison.Ordinal)).SequenceEqual([check]), "only a file with a SHA-256 can be checked");
+        app.PressRowButton(check);
+        AutomationElement box = app.Dialog("To see the score here in the main window");
+        app.Shot("no-key");
+        app.Press(box, "Add a key");
+        AutomationElement keys = app.Dialog("Free keys (both optional)");
+        True(AppWindow.IsShown(keys, "Done") && !AppWindow.IsShown(keys, "Back"), "only the step with the keys should open");
+        app.Type(keys, "KeyBox", new string('0', 64));
+        app.Press(keys, "Check and save the VirusTotal key");
+        app.WaitForText(keys, "Could not reach VirusTotal");
+        app.Shot("key");
+        app.Answer(keys, "Cancel");
+        True(!File.Exists(Path.Combine(data.Folder, "wintainium-virustotal.xml")), "a key that wasn't accepted was saved");
+        True(app.RowButtons().Contains(check), "Check should still be there");
+        app.WaitUntilReady();
     }
 
     /// <summary>Cancel changes nothing; Save writes the name, file and methods, and keeps the saved lookup.</summary>

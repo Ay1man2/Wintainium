@@ -12,6 +12,7 @@ public sealed class DataFolder
     public const string SettingsFileName = "wintainium-settings.json";
     public const string CacheFileName = "wintainium-cache.json";
     public const string TokenFileName = "wintainium-token.xml";
+    public const string VirusTotalKeyFileName = "wintainium-virustotal.xml";
 
     /// <summary>Written next to Wintainium by its installer; marks an installed copy.</summary>
     public const string InstalledVersionFileName = "installed-version.txt";
@@ -31,6 +32,8 @@ public sealed class DataFolder
     public string CacheFile => System.IO.Path.Combine(Path, CacheFileName);
 
     public string TokenFile => System.IO.Path.Combine(Path, TokenFileName);
+
+    public string VirusTotalKeyFile => System.IO.Path.Combine(Path, VirusTotalKeyFileName);
 
     /// <summary>
     /// Versions before 0.2 used emu-*.json / emu-token.xml; copy them to the new names once,
