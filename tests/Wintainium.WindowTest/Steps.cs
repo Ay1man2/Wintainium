@@ -242,8 +242,10 @@ internal static class Steps
         app.Press(get, "Install");
         app.WaitForText(get, "Not installed");
         app.WaitForText(get, "Could not read the releases");
-        app.WaitFor("Install to be back", () => AppWindow.IsOn(get, "Install"));
+        app.WaitForText(get, "Nothing was installed");
         app.Shot("no-network");
+        app.Press(get, "More apps");
+        app.WaitFor("Install to be back", () => AppWindow.IsOn(get, "Install"));
         app.Answer(get, "Cancel");
         app.WaitUntilReady();
         True(data.ListUnchanged, "a failed install changed wintainium-apps.json");

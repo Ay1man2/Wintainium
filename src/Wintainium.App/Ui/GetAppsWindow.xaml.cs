@@ -17,6 +17,7 @@ namespace Wintainium.App.Ui;
 public partial class GetAppsWindow : BoxWindow
 {
     private const int StepLines = 4;
+    private const string Choose = "Select the apps you want to install";
 
     private readonly GetApps get;
     private readonly WindowLog log;
@@ -33,6 +34,7 @@ public partial class GetAppsWindow : BoxWindow
     private GetAppsWindow(Window owner, AppSession session, WindowLog log, IShell shell, IThreatInfo threats)
     {
         InitializeComponent();
+        Question = Choose;
         Over(owner);
         this.log = log;
         this.shell = shell;
@@ -90,10 +92,13 @@ public partial class GetAppsWindow : BoxWindow
         Scroll.ScrollToTop();
     }
 
-    /// <summary>Not Click, which a screen reader's toggle doesn't raise. The row may not have the new value yet.</summary>
+    /// <summary>
+    /// Not Click, which a screen reader's toggle doesn't raise. The row may not have the new value yet. A row that turns into plain
+    /// text drops its tick, which is no click either.
+    /// </summary>
     private void Tick_Changed(object sender, RoutedEventArgs e)
     {
-        if (sender is CheckBox { DataContext: GetAppsItem item } box && item.Ticked != (box.IsChecked == true))
+        if (sender is CheckBox { DataContext: GetAppsItem { CanTick: true } item } box && item.Ticked != (box.IsChecked == true))
         {
             Select(() => choice.Select(item.Name, box.IsChecked == true));
         }
@@ -165,6 +170,8 @@ public partial class GetAppsWindow : BoxWindow
         DoubleClickGuard.ButtonPressed(); // a question may open under the mouse
         using var mine = new CancellationTokenSource();
         work = mine;
+        ShowChoice();
+        Question = todo.Length > 1 ? $"Installing {todo.Length} apps" : $"Installing {todo[0].Name}";
         SearchBox.Text = "";
         ShowRows(todo);
         Apps.IsEnabled = Packs.IsEnabled = false;
@@ -186,7 +193,7 @@ public partial class GetAppsWindow : BoxWindow
                 GetAppsItem i = todo[n];
                 if (mine.IsCancellationRequested)
                 {
-                    i.Reset();
+                    i.Show("Not installed", Palette.Muted);
                     continue;
                 }
 
@@ -211,7 +218,7 @@ public partial class GetAppsWindow : BoxWindow
                 }
                 else if (mine.IsCancellationRequested)
                 {
-                    i.Reset();
+                    i.Show("Not installed", Palette.Muted);
                 }
                 else
                 {
@@ -228,12 +235,49 @@ public partial class GetAppsWindow : BoxWindow
             ProgressText.Visibility = Visibility.Collapsed;
             CancelButton.Content = installed > 0 ? "Close" : "Cancel";
             ShowCount();
-            FolderNote.Text = GetApps.Outcome(added, [.. todo.Select(t => t.Name).Except(added)]);
-            FolderNote.Foreground = Palette.Default;
-            FolderNote.Visibility = Visibility.Visible;
-            Scroll.ScrollToTop();
+            ShowDone(todo, added, mine.IsCancellationRequested);
             Activate();
         }
+    }
+
+    /// <summary>The end of an install: how it went, with only the apps it was about.</summary>
+    private void ShowDone(GetAppsItem[] todo, List<string> added, bool cancelled)
+    {
+        string[] missed = [.. todo.Select(t => t.Name).Except(added)];
+        (DoneTitle.Text, DoneText.Text) = GetApps.Outcome(added, missed, cancelled);
+        DoneTitle.Foreground = added.Count > 0 ? Palette.Green : Palette.Amber;
+        DoneTick.Visibility = When(added.Count > 0);
+        DoneText.Visibility = When(DoneText.Text.Length > 0);
+        AgainButton.Visibility = When(missed.Length > 0);
+        Question = "";
+        SwitchTo(done: true);
+        Array.ForEach(todo, i => i.Finish(true));
+        Apps.ItemsSource = todo;
+        Scroll.ScrollToTop();
+        DoubleClickGuard.ButtonPressed(); // the buttons changed, maybe under the mouse
+        DoneButton.Focus();
+    }
+
+    /// <summary>Back to all apps. What wasn't installed is still selected.</summary>
+    private void ShowChoice()
+    {
+        Question = Choose;
+        items.ForEach(i => i.Finish(false));
+        SwitchTo(done: false);
+    }
+
+    private void SwitchTo(bool done)
+    {
+        DoneArea.Visibility = DoneButtons.Visibility = When(done);
+        SearchArea.Visibility = PackArea.Visibility = FolderNote.Visibility = ChooseButtons.Visibility = When(!done);
+    }
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        DoubleClickGuard.ButtonPressed();
+        ShowChoice();
+        ShowRows([.. items.Where(i => i.Ticked)]);
+        SearchBox.Focus();
     }
 
     private void BringIntoView(GetAppsItem item) => (Apps.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement)?.BringIntoView();
@@ -288,6 +332,8 @@ public partial class GetAppsWindow : BoxWindow
 internal sealed class GetAppsItem(GetRow row, PackChoice choice) : INotifyPropertyChanged
 {
     private string? state;
+    private bool ready = row.State == GetState.Ready;
+    private bool finished;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -301,7 +347,7 @@ internal sealed class GetAppsItem(GetRow row, PackChoice choice) : INotifyProper
 
     public bool OpensPage => Row.State == GetState.Page;
 
-    public bool CanTick { get; private set; } = row.State == GetState.Ready;
+    public bool CanTick => ready && !finished;
 
     /// <summary>One way only: the window hands clicks to the choice.</summary>
     public bool Ticked => choice.IsSelected(Name);
@@ -327,18 +373,16 @@ internal sealed class GetAppsItem(GetRow row, PackChoice choice) : INotifyProper
         Changed();
     }
 
-    /// <summary>Back to how it was before Install.</summary>
-    public void Reset()
+    /// <summary>At the end of an install the row only says how it went.</summary>
+    public void Finish(bool on)
     {
-        state = null;
-        StateBrush = Palette.Muted;
-        Note = "";
+        finished = on;
         Changed();
     }
 
     public void Installed()
     {
-        CanTick = false;
+        ready = false;
         Show("Installed", Palette.Green);
     }
 

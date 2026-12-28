@@ -163,12 +163,14 @@ public sealed class GetAppsSetupTests : IDisposable
     }
 
     [Theory]
-    [InlineData("", "A,B", "Nothing was installed.")]
-    [InlineData("A", "", "A is installed and in your list.")]
-    [InlineData("A,B", "", "All 2 apps are installed and in your list.")]
-    [InlineData("A,B", "C,D", "2 of 4 apps are installed and in your list. Not installed: C, D. Press Install to try again.")]
-    public void Outcome_says_what_is_missing(string added, string missed, string text) =>
-        Assert.Equal(text, GetApps.Outcome(added.Split(',', StringSplitOptions.RemoveEmptyEntries), missed.Split(',', StringSplitOptions.RemoveEmptyEntries)));
+    [InlineData("", "A,B", false, "Nothing was installed", "Not installed: A, B. Press Try again, or close this window and get them later.")]
+    [InlineData("", "A", true, "Cancelled, nothing was installed", "Not installed: A. Press Try again, or close this window and get it later.")]
+    [InlineData("A", "", false, "Done, A is installed", "A is in your list now. You can close this window.")]
+    [InlineData("A,B", "", false, "Done, 2 apps installed", "They're all in your list now. You can close this window.")]
+    [InlineData("A,B,C", "D", false, "Done, 3 of 4 apps installed", "The installed apps are in your list now. Not installed: D. Press Try again, or close this window and get it later.")]
+    [InlineData("A", "B,C", true, "Cancelled, 1 of 3 apps installed", "A is in your list now. Not installed: B, C. Press Try again, or close this window and get them later.")]
+    public void Outcome_says_how_it_went_and_what_is_next(string added, string missed, bool cancelled, string title, string text) =>
+        Assert.Equal((title, text), GetApps.Outcome(added.Split(',', StringSplitOptions.RemoveEmptyEntries), missed.Split(',', StringSplitOptions.RemoveEmptyEntries), cancelled));
 
     [Fact]
     public void Without_7_Zip_its_apps_can_still_be_selected()
