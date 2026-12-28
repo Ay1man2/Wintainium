@@ -24,6 +24,9 @@ public partial class MainWindow : Window
     private readonly string dataFolder;
     private readonly bool setupFirst;
     private readonly List<string> scanExtra = [];
+
+    /// <summary>The columns the list is sorted by, first one first; each holds its direction.</summary>
+    private readonly List<DataGridColumn> sortedBy = [];
     private readonly WindowLog log;
     private readonly WindowPrompts prompts;
     private readonly UiShell shell;
@@ -235,7 +238,7 @@ public partial class MainWindow : Window
         AppSession s = session!;
         filter.Refreshing(updatedRow?.App);
         IReadOnlyList<AppRow>? keepOrder = updatedRow is null ? null : [.. Grid.Items.OfType<AppRow>()];
-        var display = new GridDisplay(this);
+        var display = new GridDisplay(this, sort: updatedRow is null);
         IReadOnlyList<AppRow> rows;
         try
         {
@@ -257,7 +260,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            SetRows(rows);
+            SetRows(rows, sort: updatedRow is null);
         }
 
         (string text, StatusSummary.Tone tone) = StatusSummary.For(rows, DateTime.Now);
@@ -272,62 +275,78 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Puts rows in the grid; the selected app stays selected and the list stays scrolled where it was.</summary>
-    private void SetRows(IReadOnlyList<AppRow> rows)
+    /// <param name="sort">
+    /// Sort them by the columns the user picked. False leaves them in the order given, so that none moves; the next
+    /// refresh sorts again.
+    /// </param>
+    private void SetRows(IReadOnlyList<AppRow> rows, bool sort)
     {
         string? keep = Selected?.App;
+        (DataGridColumn Column, ListSortDirection? Direction)[] picked = [.. sortedBy.Select(c => (c, c.SortDirection))];
         Grid.ItemsSource = rows;
         ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
         ShowTags(rows);
         view.Filter = o => o is AppRow r && filter.Shows(r);
+
+        // new rows make the grid forget its sorting
+        foreach ((DataGridColumn column, ListSortDirection? direction) in picked)
+        {
+            column.SortDirection = direction;
+        }
+
+        if (sort && picked.Length > 0)
+        {
+            SortRows();
+        }
+
         if (keep is not null)
         {
             Grid.SelectedItem = rows.FirstOrDefault(r => r.App == keep);
         }
     }
 
-    /// <summary>
-    /// Installed and Latest: apps without a version number stay below the others in both directions, and the
-    /// same version sorts by name. Shift adds a column to the ones already sorted by, as in any list.
-    /// </summary>
+    private static bool IsVersion(DataGridColumn column) => column.SortMemberPath is nameof(AppRow.InstalledCell) or nameof(AppRow.LatestCell);
+
+    /// <summary>A click on a header sorts by it, a second one the other way round; Shift adds it to the columns already sorted by.</summary>
     private void Grid_Sorting(object sender, DataGridSortingEventArgs e)
     {
-        static bool IsVersion(string path) => path is nameof(AppRow.InstalledCell) or nameof(AppRow.LatestCell);
-        bool add = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        if (!add && !IsVersion(e.Column.SortMemberPath))
-        {
-            return;
-        }
-
         e.Handled = true;
         ListSortDirection direction = e.Column.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
-        if (!add)
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
         {
-            foreach (DataGridColumn column in Grid.Columns)
-            {
-                column.SortDirection = null;
-            }
+            sortedBy.ForEach(c => c.SortDirection = null);
+            sortedBy.Clear();
         }
 
         e.Column.SortDirection = direction;
+        if (!sortedBy.Contains(e.Column))
+        {
+            sortedBy.Add(e.Column);
+        }
 
-        // the columns with an arrow, in the order they were clicked
-        DataGridColumn[] sorted = [.. Grid.Columns.Where(c => c.SortDirection is not null)
-            .OrderBy(c => Grid.Items.SortDescriptions.Select(d => d.PropertyName).ToList().IndexOf(c.SortMemberPath) is >= 0 and int i ? i : int.MaxValue)];
+        SortRows();
+    }
+
+    /// <summary>
+    /// Installed and Latest: apps without a version number stay below the others in both directions, and the
+    /// same version sorts by name.
+    /// </summary>
+    private void SortRows()
+    {
         using (Grid.Items.DeferRefresh())
         {
             Grid.Items.SortDescriptions.Clear();
-            foreach (DataGridColumn column in sorted)
+            foreach (DataGridColumn column in sortedBy)
             {
-                string path = column.SortMemberPath;
-                if (IsVersion(path))
+                if (IsVersion(column))
                 {
-                    Grid.Items.SortDescriptions.Add(new SortDescription($"{path}.{nameof(VersionCell.Kind)}", ListSortDirection.Ascending));
+                    Grid.Items.SortDescriptions.Add(new SortDescription($"{column.SortMemberPath}.{nameof(VersionCell.Kind)}", ListSortDirection.Ascending));
                 }
 
-                Grid.Items.SortDescriptions.Add(new SortDescription(path, column.SortDirection!.Value));
+                Grid.Items.SortDescriptions.Add(new SortDescription(column.SortMemberPath, column.SortDirection ?? ListSortDirection.Ascending));
             }
 
-            if (!sorted.Any(c => c.SortMemberPath == nameof(AppRow.App)))
+            if (sortedBy.Any(IsVersion) && !sortedBy.Any(c => c.SortMemberPath == nameof(AppRow.App)))
             {
                 Grid.Items.SortDescriptions.Add(new SortDescription(nameof(AppRow.App), ListSortDirection.Ascending));
             }
@@ -341,14 +360,14 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Shows a refresh in the grid while it runs, on the window's thread.</summary>
-    private sealed class GridDisplay(MainWindow window) : IRowsDisplay
+    private sealed class GridDisplay(MainWindow window, bool sort) : IRowsDisplay
     {
         private IReadOnlyList<AppRow> rows = [];
 
         public void Show(IReadOnlyList<AppRow> rows) => window.Dispatcher.Invoke(() =>
         {
             this.rows = rows;
-            window.SetRows(rows);
+            window.SetRows(rows, sort);
             window.ShowChecking(rows);
         });
 

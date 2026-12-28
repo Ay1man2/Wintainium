@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The list stays sorted by the column you picked. Saving an app in **Edit**, a refresh, and adding, updating or removing apps put it back in its normal order. After a click on **UPDATE** the rows still stay where they are, and the next refresh sorts them again.
+
 ## v0.6.5 - 2026-12-27
 
 ### Added

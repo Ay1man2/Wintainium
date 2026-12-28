@@ -28,6 +28,7 @@ internal static class Steps
         ("tags", Tags),
         ("menus and log", MenusAndLog),
         ("switch away", SwitchAway),
+        ("sorting", Sorting), // stays sorted, so it goes last
         ("close", Close),
     ];
 
@@ -490,6 +491,30 @@ internal static class Steps
         app.SwitchAway("the list of tags", () => app.OpenTags(), () => app.TagsAreOpen);
         app.SwitchAway("the More menu", () => app.MoreMenu(), () => app.MenuIsOpen);
         app.SwitchAway("a row's menu", () => app.RowMenu(SampleData.UpToDate), () => app.MenuIsOpen);
+    }
+
+    private static void Sorting(AppWindow app, SampleData data)
+    {
+        app.SortBy("App");
+        string[] sorted = [.. app.Apps];
+        app.SortBy("App");
+        app.WaitForApps([.. sorted.Reverse()]);
+        True(!app.Apps.SequenceEqual(SampleData.InListOrder), "the list looks the same sorted and unsorted, so this step shows nothing");
+
+        // a refresh and a saved edit put new rows in the list
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps([.. sorted.Reverse()]);
+        AutomationElement edit = OpenEdit(app, SampleData.Updatable);
+        app.Type(edit, "NewBox", "Sorted");
+        app.Press(edit, "Add tag");
+        app.Answer(edit, "Save");
+        app.WaitUntilReady();
+        app.WaitForApps([.. sorted.Reverse()]);
+        app.Shot("after-edit");
+        data.RestoreList();
+        app.SortBy("App");
+        app.WaitForApps(sorted);
     }
 
     private static AutomationElement OpenEdit(AppWindow app, string name)

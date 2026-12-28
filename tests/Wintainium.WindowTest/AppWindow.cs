@@ -86,6 +86,9 @@ internal sealed class AppWindow : IDisposable
 
     public void DoubleClick(string appName) => Native.DoubleClick(NameOf(appName));
 
+    /// <summary>Clicks a column's header.</summary>
+    public void SortBy(string header) => Press(All(Main, ControlType.HeaderItem).First(h => h.Current.Name == header));
+
     /// <summary>Presses a button of the main window by its x:Name.</summary>
     public void Click(string id) => Press(ById(id));
 
