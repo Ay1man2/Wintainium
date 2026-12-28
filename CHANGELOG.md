@@ -4,6 +4,7 @@
 
 ### Fixed
 - The list stays sorted by the column you picked. Saving an app in **Edit**, a refresh, and adding, updating or removing apps put it back in its normal order. After a click on **UPDATE** the rows still stay where they are, and the next refresh sorts them again.
+- Updates of test versions are found when only the ending changes, such as 1.0.0-rc.2 to 1.0.0-rc.3 or to the final 1.0.0. The app said "up to date" before. The release must also be newer than the installed program, more than a day for the next test version and your grace days for the final one, because some programs still call themselves "rc" or "beta" in the final version.
 
 ## v0.6.5 - 2026-12-27
 

@@ -68,6 +68,40 @@ public class VersionCompareTests
         Assert.Equal((same, (bool?)older), (VersionCompare.IsSameRelease(installed, number), VersionCompare.IsOlder(installed, number)));
     }
 
+    [Theory] // X-48
+    [InlineData("1.0.0-rc.2", "v1.0.0-rc.3", true)]
+    [InlineData("1.0.0-rc.9", "1.0.0-rc.10", true)]
+    [InlineData("1.0.0-rc.2+5f3a2b1", "1.0.0-rc.3", true)]
+    [InlineData("1.0-beta2", "1.0.0-rc1", true)]
+    [InlineData("1.0.0-beta", "1.0.0-rc1", true)]
+    [InlineData("1.0.0 Beta 3", "1.0.0-beta4", true)]
+    [InlineData("v1.0.0-rc.2", "Paper-Kite-v1.0.0", true)]
+    [InlineData("1.0.0-beta", "1.0", true)]
+    [InlineData("1.0.0-rc.3", "1.0.0-rc.3", false)]
+    [InlineData("1.0.0-rc.3", "1.0.0-rc.2", false)]
+    [InlineData("1.0.0-rc.1", "1.0.0-beta.4", false)]
+    [InlineData("1.0.0-rc.2+3002", "v1.0.0-rc.3+3003", true)]
+    [InlineData("1.0.0-rc.2+3002", "v1.0.0+3010", true)]
+    [InlineData("1.0.0-rc.2+3002", "v1.0.0-rc.2+3002", false)]
+    [InlineData("v2.7-1-g44e4c7b50", "v2.7", false)]
+    // the program doesn't say which test version it is, or that it is one
+    [InlineData("1.0.0", "1.0.0-rc.3", false)]
+    [InlineData("1.0.0.0", "1.0.0-rc.3", false)]
+    [InlineData("1.0.0-beta", "1.0.0-beta.4", false)]
+    [InlineData("1.0.0-preview.2", "1.0.0-beta.4", false)]
+    // other endings say nothing about the order
+    [InlineData("2.9.181-qt", "2.9.181", false)]
+    [InlineData("1.3.0-dev", "1.3.0", false)]
+    [InlineData("1.2.3-nightly.4", "1.2.3", false)]
+    [InlineData("1.0.0-rcfoo", "1.0.0", false)]
+    [InlineData("1.0.0-rc.2", "1.0.0-win64", false)]
+    // other numbers are IsOlder's
+    [InlineData("1.0.0-rc.2", "1.0.1", false)]
+    [InlineData("1.0.1-rc.2", "1.0.0", false)]
+    [InlineData("", "1.0.0", false)]
+    public void Test_version_of_the_same_number(string installed, string tag, bool older) =>
+        Assert.Equal(older, VersionCompare.IsOlderTestVersion(installed, VersionCompare.TagNumber(tag)));
+
     [Theory]
     [InlineData("1.9.5", "2.0.0")]
     [InlineData("2.9.181", "2.10.0")]
