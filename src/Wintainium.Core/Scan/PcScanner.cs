@@ -154,13 +154,22 @@ public sealed partial class PcScanner
             return false;
         }
 
-        return exe.Length == 0
+        return exe.Length == 0 || repo.Equals(SelfRepo, StringComparison.OrdinalIgnoreCase)
             || o.Tracked.Any(t => (IsRepoOf(t, repo) || (url.Length > 0 && Key(t.Url) == Key(url)))
                 && (t.Exe.Length == 0 || !File.Exists(Native(o.Expand(t.Exe))) || PlainApp(t.Name) == PlainApp(name) || PlainApp(Stem(t.Exe)) == PlainApp(Stem(exe))));
 
-        static string PlainApp(string s) => MainProgram.Plain(InstalledApps.PlainName(s));
+        static string PlainApp(string s)
+        {
+            string n = InstalledApps.PlainName(Platform().Replace(CopyNumber().Replace(s, ""), ""));
+            string bare = FileVersion().Replace(n, "");
+            return MainProgram.Plain(bare.Length > 0 ? bare : n);
+        }
+
         static string Stem(string path) => Path.GetFileNameWithoutExtension(FileName(path));
     }
+
+    private bool HasSibling(JsonObject known, string repo) =>
+        repo.Length > 0 && o.Catalog.Any(k => k != known && repo.Equals(k.GetString("repo"), StringComparison.OrdinalIgnoreCase));
 
     private static string FileName(string path) => path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
 
@@ -257,7 +266,15 @@ public sealed partial class PcScanner
             string name = k.GetString("name");
             bool isTracked = trackedExes.Contains(Key(fullPath))
                 || o.Tracked.Any(t => (IsRepoOf(t, repoKey) || string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)) && !IsOtherVersion(t, k, repoKey));
+            // the same key in every scan, whichever of the two is found or in the list
+            string ownKey = HasSibling(k, repoKey) ? $"{repoKey}|{MainProgram.Plain(name)}".ToLowerInvariant() : "";
             var def = k.DeepClone().AsObject();
+            if (!isTracked && IsNameTaken(name) && k.GetStringList("installed").LastOrDefault(n => !IsNameTaken(n)) is string free)
+            {
+                name = free;
+                def.SetField("name", name);
+            }
+
             def.RemoveField("get"); // only for Get apps
             def.RemoveField("installed"); // only for finding it
             def.SetField("exe", rawPath);
@@ -276,8 +293,10 @@ public sealed partial class PcScanner
             string source = repo.Length > 0 ? $"{repo} (GitHub)"
                 : k.GetString("source") == "gitlab" ? $"{repoKey} (GitLab)"
                 : k.GetString("source");
-            rows.Add(new ScanRow(ScanKind.Known, name, source, repoKey, isTracked, fullPath, "recognized", "", def) { InstalledNames = [.. k.GetStringList("installed")] });
+            rows.Add(new ScanRow(ScanKind.Known, name, source, repoKey, isTracked, fullPath, "recognized", "", def) { OwnKey = ownKey, InstalledNames = [.. k.GetStringList("installed")] });
         }
+
+        bool IsNameTaken(string n) => o.Tracked.Any(t => string.Equals(t.Name, n, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>The program of a known app in Windows' list: its exact name there ("installed"), and the program file that is expected.</summary>
@@ -552,13 +571,12 @@ public sealed partial class PcScanner
             if (key.Length > 0 && !keys.TryAdd(key, (kind, name, exe)))
             {
                 // a second app with the same page, or a second copy in another folder, gets a row of its own
-                bool both = kind == CandidateKind.Known && keys[key].Kind == CandidateKind.Known;
-                if (!(both || kind is CandidateKind.Linked or CandidateKind.Website or CandidateKind.Unknown) || IsSame(keys[key], name, exe))
+                if (kind is not (CandidateKind.Linked or CandidateKind.Website or CandidateKind.Unknown) || IsSame(keys[key], name, exe))
                 {
                     return;
                 }
 
-                key += $"|{MainProgram.Plain(name)}|{Key(Parent(exe))}";
+                key = SecondKey(key, name, exe);
                 if (!keys.TryAdd(key, (kind, name, exe)))
                 {
                     return;
@@ -600,7 +618,19 @@ public sealed partial class PcScanner
         // 1. recognized apps: complete entries, ticked
         foreach (ScanRow r in rows.Where(r => r.Kind == ScanKind.Known && !r.Tracked))
         {
-            Add(CandidateKind.Known, r.Name, r.Source, r.Path, r.Def!, true, "Recognized app", (r.Repo.Length > 0 ? r.Repo : r.Name).ToLowerInvariant());
+            string page = (r.Repo.Length > 0 ? r.Repo : r.Name).ToLowerInvariant();
+            if (r.OwnKey.Length > 0)
+            {
+                // downloads and links of the same page still belong to it, and hiding the page hides both
+                keys.TryAdd(page, (CandidateKind.Known, r.Name, r.Path));
+                if (ignore.Contains(page))
+                {
+                    hidden++;
+                    continue;
+                }
+            }
+
+            Add(CandidateKind.Known, r.Name, r.Source, r.Path, r.Def!, true, "Recognized app", r.OwnKey.Length > 0 ? r.OwnKey : page);
         }
 
         // 2. programs whose files came from a code host or itch.io page, ticked
@@ -620,7 +650,7 @@ public sealed partial class PcScanner
             bool second = IsTrackedRepo(r.Repo) || IsTrackedUrl(r.Url);
             var info = new RepoInfo(r.Source, r.Repo, r.Url);
             string from = r.Repo.Length > 0 ? $"{r.Repo} ({r.Source})" : $"{r.Url} (itch.io)";
-            Add(CandidateKind.Found, r.Name, from, r.Path, NewAppDef(r.Name, info, r.Path), !second, second ? "Another app from this page is in your list" : "Its files came from this page", (r.Repo.Length > 0 ? r.Repo : r.Url).ToLowerInvariant());
+            Add(CandidateKind.Found, r.Name, from, r.Path, NewAppDef(r.Name, info, r.Path), !second, second ? "Another app from this page is in your list" : "Its files came from this page", second ? SecondKey(Id(r), r.Name, r.Path) : Id(r));
         }
 
         // 3. installed apps that recorded a project page themselves, or that were downloaded from one.
@@ -630,7 +660,7 @@ public sealed partial class PcScanner
         foreach (ScanRow r in apps.Where(r => r.Repo.Length > 0 || r.Url.Length > 0))
         {
             shown.Add(r);
-            Add(CandidateKind.Linked, r.Name, "Link found in the app", r.Path, [], false, "", Id(r), r.App, PageOf(r));
+            Add(CandidateKind.Linked, r.Name, "Link found in the app", r.Path, [], false, "", IsTrackedRepo(r.Repo) || IsTrackedUrl(r.Url) ? SecondKey(Id(r), r.Name, r.Path) : Id(r), r.App, PageOf(r));
         }
 
         foreach (ScanRow d in rows.Where(r => r.Kind == ScanKind.Download && !r.Tracked && r.Repo.Length > 0 && !NotWindows().IsMatch(r.Name)))
@@ -674,6 +704,9 @@ public sealed partial class PcScanner
     private bool IsRecognized(ScanRow r) =>
         r.Path.Length == 0 && rows.Exists(k => k.Kind == ScanKind.Known && k.InstalledNames.Contains(r.Name, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>For another app of a page, so hiding it never hides the first one.</summary>
+    private static string SecondKey(string key, string name, string exe) => $"{key}|{MainProgram.Plain(name)}|{Key(Parent(exe))}";
+
     private static string Id(ScanRow r) => (r.Repo.Length > 0 ? r.Repo : r.Url).ToLowerInvariant();
 
     private static string PageOf(ScanRow r) => r.Repo.Length > 0 ? $"https://{r.Source}/{r.Repo}" : r.Url;
@@ -685,6 +718,18 @@ public sealed partial class PcScanner
         rows.AddRange(given);
         return Candidates();
     }
+
+    /// <summary>"kite (1)": a file downloaded twice.</summary>
+    [GeneratedRegex(@"\s*\(\d+\)$")]
+    private static partial Regex CopyNumber();
+
+    /// <summary>"kite-x64", "kite_win64", "kite-windows-amd64".</summary>
+    [GeneratedRegex(@"([\s_.-]+(x64|x86|x86[_-]64|amd64|arm64|win|win32|win64|windows|32-?bit|64-?bit|portable))+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Platform();
+
+    /// <summary>The version in a file name, with what follows it: "kite_1.3", "kite-v13", "kite-1.3-win64".</summary>
+    [GeneratedRegex(@"[\s_.-]+v?\d+([._-]\d+)*([\s_.-].*)?$|(?<=[a-z])v?\d+(\.\d+)+.*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FileVersion();
 
     [GeneratedRegex(@"/repos/([^/]+/[^/]+)/releases", RegexOptions.IgnoreCase)]
     private static partial Regex ReposApi();

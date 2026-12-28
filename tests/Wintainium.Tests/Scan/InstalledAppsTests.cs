@@ -411,7 +411,7 @@ public sealed class InstalledAppsTests : IDisposable
 
         Assert.Equal(["Known Audacity", "Known Audacity 3"], Offered());
         Assert.Equal(["Known Audacity"], Offered(Entry("Audacity 3", three, "audacity/audacity")));
-        Assert.Equal(["Known Audacity"], Offered(Entry("Audacity", three, "Audacity/audacity"))); // what v0.6.0 called version 3
+        Assert.Equal(["Known Audacity 4"], Offered(Entry("Audacity", three, "Audacity/audacity"))); // what v0.6.0 called version 3
         Assert.Equal(["Known Audacity 3"], Offered(Entry("Audacity", four, "audacity/audacity")));
         Assert.Empty(Offered(Entry("Audacity 3", three, "audacity/audacity"), Entry("Audacity", four, "audacity/audacity")));
         // tracked in another folder, renamed, or with a program that can't be told: not offered again
@@ -449,5 +449,58 @@ public sealed class InstalledAppsTests : IDisposable
         c = Assert.Single(Scan([], tracked: tracked).Candidates);
         Assert.Equal((CandidateKind.Found, "Kite Tools", false), (c.Kind, c.Name, c.Selected));
         Assert.True(Assert.Single(Scan([]).Candidates).Selected);
+    }
+
+    [Fact]
+    public void Hiding_one_Audacity_never_touches_the_other()
+    {
+        string catalog = new JsonArray([.. Catalog.LoadBuiltIn().Where(k => k.GetString("repo") == "audacity/audacity").Select(k => k.DeepClone())]).ToJsonString();
+        InstalledProgram a3 = App("Audacity 3.7.9", "P/Audacity/Audacity.exe", key: "3"), a4 = App("Audacity 4.0.2", "P/Audacity 4/bin/Audacity4.exe", key: "4");
+        string[] Recognized(InstalledProgram[] apps, string hide, params string[] tracked) =>
+            [.. Scan(apps, catalog, tracked, [hide]).Candidates.Where(c => c.Kind == CandidateKind.Known).Select(c => c.Name)];
+
+        string three = Assert.Single(Scan([a3], catalog).Candidates).Key;
+        Assert.Equal([three], Scan([a3, a4], catalog).Candidates.Where(c => c.Name == "Audacity 3").Select(c => c.Key));
+        Assert.Equal(["Audacity"], Recognized([a3, a4], three));
+        Assert.Empty(Recognized([a3, a4], three, Entry("Audacity", dir.File("P/Audacity 4/bin/Audacity4.exe"), "audacity/audacity")));
+        Assert.Empty(Recognized([a3, a4], "audacity/audacity")); // hidden before each had its own key
+    }
+
+    [Theory]
+    [InlineData("kite_1.2", "kite_1.3")]
+    [InlineData("kite-v12", "kite-v13")]
+    [InlineData("kite", "kite (1)")]
+    [InlineData("kite-1.2-win64", "kite-1.3-win64")]
+    [InlineData("kite1.2", "kite1.3")]
+    [InlineData("kite", "kite-1.3")]
+    [InlineData("kite_v1.2_x64", "kite_v1.3_x64")]
+    [InlineData("kite", "kite-x64")]
+    [InlineData("kite", "kite-windows-amd64 (2)")]
+    public void Another_version_or_copy_of_a_tracked_program_is_not_offered(string tracked, string found)
+    {
+        string mine = dir.Write($"Q/{tracked}.exe", "x");
+        marks.Mark(dir.Write($"Apps/Some folder/{found}.exe", "x"), "https://github.com/o/kite/releases/download/v1/kite.exe");
+        Assert.Empty(Scan([], tracked: [Entry("Mine", mine, "o/kite")]).Candidates);
+    }
+
+    [Theory]
+    [InlineData("Wintainium (1)")]
+    [InlineData("Wintainium-test")]
+    public void Another_copy_of_Wintainium_is_never_offered(string found)
+    {
+        string mine = dir.Write("Q/Wintainium.exe", "x");
+        marks.Mark(dir.Write($"Apps/Some folder/{found}.exe", "x"), "https://github.com/Ay1man2/Wintainium/releases/download/v0.7.0/Wintainium.exe");
+        Assert.Empty(Scan([], tracked: [Entry("Wintainium", mine, "Ay1man2/Wintainium")]).Candidates);
+    }
+
+    [Fact]
+    public void A_hidden_second_app_stays_hidden_once_the_first_is_tracked()
+    {
+        const string Page = "https://github.com/o/kite";
+        InstalledProgram[] apps = [App("Kite", "P/Kite/kite.exe", Page), App("Kite Studio", "P/Studio/studio.exe", Page)];
+        string studio = Scan(apps).Candidates[1].Key;
+        string[] tracked = [Entry("Kite", dir.File("P/Kite/kite.exe"), "o/kite")];
+        Assert.Equal(studio, Assert.Single(Scan(apps, tracked: tracked).Candidates).Key);
+        Assert.Empty(Scan(apps, tracked: tracked, ignore: [studio]).Candidates);
     }
 }

@@ -18,6 +18,9 @@ public sealed record ScanRow(ScanKind Kind, string Name, string Source, string R
 {
     internal InstalledApp? App { get; init; }
 
+    /// <summary>The key that hides a recognized app, when the catalog has another one with the same page.</summary>
+    internal string OwnKey { get; init; } = "";
+
     /// <summary>What Windows calls a recognized app in its list.</summary>
     internal IReadOnlyList<string> InstalledNames { get; init; } = [];
 }
