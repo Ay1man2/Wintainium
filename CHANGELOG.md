@@ -1,12 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-- The list stays sorted by the column you picked. Saving an app in **Edit**, a refresh, and adding, updating or removing apps put it back in its normal order. After a click on **UPDATE** the rows still stay where they are, and the next refresh sorts them again.
-- Updates of test versions are found when only the ending changes, such as 1.0.0-rc.2 to 1.0.0-rc.3 or to the final 1.0.0. The app said "up to date" before. The release must also be newer than the installed program, more than a day for the next test version and your grace days for the final one, because some programs still call themselves "rc" or "beta" in the final version.
-
-## v0.6.5 - 2026-12-27
+## v0.7.0 - 2026-12-28
 
 ### Added
 - A **VirusTotal** column in the list. **Check** looks up an app's latest file and shows how many of VirusTotal's antivirus engines flag it, such as **0/67**, and when they looked at it. Click the score for details and the full report. Only the file's SHA-256 is sent, never the file, and a score never blocks an update. A score is kept until Wintainium is closed. Apps show "-" when no SHA-256 is known for their file; only GitHub lists them.
@@ -22,6 +16,8 @@
 - Setup explains the GitHub token more briefly, on the same step as the VirusTotal key.
 
 ### Fixed
+- The list stays sorted by the column you picked. Saving an app in **Edit**, a refresh, and adding, updating or removing apps put it back in its normal order. After a click on **UPDATE** the rows still stay where they are, and the next refresh sorts them again.
+- Updates of test versions are found when only the ending changes, such as 1.0.0-rc.2 to 1.0.0-rc.3 or to the final 1.0.0. The app said "up to date" before. The release must also be newer than the installed program, more than a day for the next test version and your grace days for the final one, because some programs still call themselves "rc" or "beta" in the final version.
 - **Scan** recognizes Audacity 4, which installs into its own folder. Audacity 3 is listed as "Audacity 3" and opens the download page for updates, because version 4 is installed next to it.
 - Clicking the **Installed** or **Latest** header sorts by version number, so 2.6.3 comes before 2.18.9. Apps with only a build date are sorted by date below the numbered ones, whichever way you sort.
 - When Wintainium updates itself, it now also refreshes its own Desktop, Start menu and taskbar shortcuts if they are old or broken. An old one could give the open window a second taskbar button, and one to a deleted copy had a blank icon. It never adds a shortcut, and leaves alone those that open another copy you still have. The taskbar may show the change only after you sign in to Windows again.
