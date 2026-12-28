@@ -9,6 +9,9 @@
 - Setup is shorter: the font and the folders share one step, and after a first install it has three steps instead of five.
 - **More** > **Setup** shows which shortcuts you have. Clearing a tick there now removes that shortcut; before, it did nothing.
 
+### Fixed
+- Build dates in the **Installed** and **Latest** columns, such as "Build 2026-10-04", are no longer cut off when the window has its normal size.
+
 ## v0.7.0 - 2026-12-28
 
 ### Added
