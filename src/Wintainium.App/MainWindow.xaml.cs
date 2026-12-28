@@ -15,6 +15,7 @@ using Wintainium.Core.Releases;
 using Wintainium.Core.Session;
 using Wintainium.Core.Status;
 using Wintainium.Core.Token;
+using Wintainium.Core.VirusTotal;
 
 namespace Wintainium.App;
 
@@ -24,6 +25,9 @@ public partial class MainWindow : Window
     private readonly string dataFolder;
     private readonly bool setupFirst;
     private readonly List<string> scanExtra = [];
+
+    /// <summary>The columns the list is sorted by, first one first; each holds its direction.</summary>
+    private readonly List<DataGridColumn> sortedBy = [];
     private readonly WindowLog log;
     private readonly WindowPrompts prompts;
     private readonly UiShell shell;
@@ -33,6 +37,7 @@ public partial class MainWindow : Window
     private Button[] buttons = [];
     private AppSession? session;
     private bool busy;
+    private bool checking; // the busy part is only looking for updates
     private bool closeConfirmed;
     private bool closed;
     private readonly RowFilter filter = new();
@@ -72,10 +77,10 @@ public partial class MainWindow : Window
     /// <summary>The log pane, for errors nothing else caught (App.DispatcherUnhandledException).</summary>
     internal ILog WindowLog => log;
 
-    /// <summary>Closing mid-update would cut a download or unpack short: ask first.</summary>
+    /// <summary>Closing mid-update would cut a download or unpack short: ask first. A check for updates can just stop.</summary>
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
-        if (busy && !closeConfirmed)
+        if (busy && !checking && !closeConfirmed)
         {
             closeConfirmed = prompts.Confirm($"Wintainium is still working ({StatusText.Text}). Closing now stops it part-way. Close anyway?");
             e.Cancel = !closeConfirmed;
@@ -179,6 +184,7 @@ public partial class MainWindow : Window
     private void SetBusy(bool on, string label)
     {
         busy = on;
+        checking = false;
         foreach (Button b in buttons)
         {
             b.IsEnabled = !on;
@@ -232,10 +238,11 @@ public partial class MainWindow : Window
     /// </param>
     private async Task RefreshGridAsync(bool force, AppRow? updatedRow = null)
     {
+        checking = true; // always the last part of an action; SetBusy ends it
         AppSession s = session!;
         filter.Refreshing(updatedRow?.App);
         IReadOnlyList<AppRow>? keepOrder = updatedRow is null ? null : [.. Grid.Items.OfType<AppRow>()];
-        var display = new GridDisplay(this);
+        var display = new GridDisplay(this, sort: updatedRow is null);
         IReadOnlyList<AppRow> rows;
         try
         {
@@ -257,7 +264,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            SetRows(rows);
+            SetRows(rows, sort: updatedRow is null);
         }
 
         (string text, StatusSummary.Tone tone) = StatusSummary.For(rows, DateTime.Now);
@@ -272,16 +279,81 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Puts rows in the grid; the selected app stays selected and the list stays scrolled where it was.</summary>
-    private void SetRows(IReadOnlyList<AppRow> rows)
+    /// <param name="sort">
+    /// Sort them by the columns the user picked. False leaves them in the order given, so that none moves; the next
+    /// refresh sorts again.
+    /// </param>
+    private void SetRows(IReadOnlyList<AppRow> rows, bool sort)
     {
         string? keep = Selected?.App;
+        (DataGridColumn Column, ListSortDirection? Direction)[] picked = [.. sortedBy.Select(c => (c, c.SortDirection))];
         Grid.ItemsSource = rows;
         ICollectionView view = CollectionViewSource.GetDefaultView(Grid.ItemsSource);
         ShowTags(rows);
         view.Filter = o => o is AppRow r && filter.Shows(r);
+
+        // new rows make the grid forget its sorting
+        foreach ((DataGridColumn column, ListSortDirection? direction) in picked)
+        {
+            column.SortDirection = direction;
+        }
+
+        if (sort && picked.Length > 0)
+        {
+            SortRows();
+        }
+
         if (keep is not null)
         {
             Grid.SelectedItem = rows.FirstOrDefault(r => r.App == keep);
+        }
+    }
+
+    private static bool IsVersion(DataGridColumn column) => column.SortMemberPath is nameof(AppRow.InstalledCell) or nameof(AppRow.LatestCell);
+
+    /// <summary>A click on a header sorts by it, a second one the other way round; Shift adds it to the columns already sorted by.</summary>
+    private void Grid_Sorting(object sender, DataGridSortingEventArgs e)
+    {
+        e.Handled = true;
+        ListSortDirection direction = e.Column.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            sortedBy.ForEach(c => c.SortDirection = null);
+            sortedBy.Clear();
+        }
+
+        e.Column.SortDirection = direction;
+        if (!sortedBy.Contains(e.Column))
+        {
+            sortedBy.Add(e.Column);
+        }
+
+        SortRows();
+    }
+
+    /// <summary>
+    /// Apps that are the same in the picked columns sort by name. Installed and Latest: apps without a version
+    /// number stay below the others in both directions.
+    /// </summary>
+    private void SortRows()
+    {
+        using (Grid.Items.DeferRefresh())
+        {
+            Grid.Items.SortDescriptions.Clear();
+            foreach (DataGridColumn column in sortedBy)
+            {
+                if (IsVersion(column))
+                {
+                    Grid.Items.SortDescriptions.Add(new SortDescription($"{column.SortMemberPath}.{nameof(VersionCell.Kind)}", ListSortDirection.Ascending));
+                }
+
+                Grid.Items.SortDescriptions.Add(new SortDescription(column.SortMemberPath, column.SortDirection ?? ListSortDirection.Ascending));
+            }
+
+            if (!sortedBy.Any(c => c.SortMemberPath == nameof(AppRow.App)))
+            {
+                Grid.Items.SortDescriptions.Add(new SortDescription(nameof(AppRow.App), ListSortDirection.Ascending));
+            }
         }
     }
 
@@ -292,20 +364,25 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Shows a refresh in the grid while it runs, on the window's thread.</summary>
-    private sealed class GridDisplay(MainWindow window) : IRowsDisplay
+    private sealed class GridDisplay(MainWindow window, bool sort) : IRowsDisplay
     {
         private IReadOnlyList<AppRow> rows = [];
 
         public void Show(IReadOnlyList<AppRow> rows) => window.Dispatcher.Invoke(() =>
         {
             this.rows = rows;
-            window.SetRows(rows);
+            foreach (AppRow r in rows)
+            {
+                window.session!.VirusTotal.Show(r);
+            }
+            window.SetRows(rows, sort);
             window.ShowChecking(rows);
         });
 
         public void Update(AppRow shown, AppRow fresh) => window.Dispatcher.Invoke(() =>
         {
             shown.Take(fresh);
+            window.session!.VirusTotal.Show(shown);
             window.ShowChecking(rows);
         });
     }
@@ -395,6 +472,117 @@ public partial class MainWindow : Window
 
     /// <summary>The second click of a double-click must not start the update again.</summary>
     private void RowUpdate_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = e.ClickCount > 1;
+
+    /// <summary>Check in the VirusTotal column. It only reads, so it also works while something else is running.</summary>
+    private async void RowCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is AppRow { VirusTotal.Kind: VirusTotalCellKind.Check } r)
+        {
+            await CheckOnVirusTotalAsync(r);
+        }
+    }
+
+    /// <summary>A score or "no report yet": its details.</summary>
+    private async void RowReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (session is null || (sender as FrameworkElement)?.DataContext is not AppRow r || session.VirusTotal.Known(ReportFiles.Of(r)) is not var (file, report))
+        {
+            return;
+        }
+
+        DoubleClickGuard.ButtonPressed();
+        Grid.SelectedItem = r;
+        switch (VirusTotalBox.Ask(this, VirusTotalBoxText.For(report, file, r.App, r.LatestCell.Text)))
+        {
+            case VirusTotalBox.Answer.OpenReport:
+                OpenReport(file);
+                break;
+            case VirusTotalBox.Answer.Extra:
+                await CheckOnVirusTotalAsync(r);
+                break;
+        }
+    }
+
+    /// <summary>Shows the file's score in its row, or a box that says why there is none and offers the report in the browser.</summary>
+    private async Task CheckOnVirusTotalAsync(AppRow r)
+    {
+        IReadOnlyList<ReportFile> files = ReportFiles.Of(r);
+        if (session is null || files.Count == 0)
+        {
+            return;
+        }
+
+        DoubleClickGuard.ButtonPressed();
+        Grid.SelectedItem = r;
+        ReportFile file = files[0];
+        if (files.Count > 1)
+        {
+            if (ChoiceDialog.Ask(this, "", "Which file?", [.. files.Select(f => f.Name)], null) is not int pick)
+            {
+                return;
+            }
+
+            file = files[pick];
+        }
+
+        string version = r.LatestCell.Text;
+        bool again = true;
+        while (again)
+        {
+            again = false;
+            VirusTotalCheck check;
+            try
+            {
+                check = await session.VirusTotal.CheckAsync(file, files, ShowReports);
+            }
+#pragma warning disable CA1031 // every error ends up in the log, as in v0.3.0
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                log.Write($"Error: {ex.Message}", LogColor.Red);
+                return;
+            }
+
+            if (closed || check.Answer == VirusTotalAnswer.Report)
+            {
+                return;
+            }
+
+            VirusTotalBoxText text = VirusTotalBoxText.For(check, r.App, version, DateTimeOffset.UtcNow);
+            switch (VirusTotalBox.Ask(this, text))
+            {
+                case VirusTotalBox.Answer.OpenReport:
+                    OpenReport(file);
+                    break;
+                case VirusTotalBox.Answer.Extra:
+                    again = text.Extra == VirusTotalExtra.CheckAgain || SetupWizard.RunKeys(this, session, shell);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The rows shown now: a refresh may have replaced them since the check began.</summary>
+    private void ShowReports()
+    {
+        foreach (AppRow r in Grid.Items.SourceCollection.OfType<AppRow>())
+        {
+            session!.VirusTotal.Show(r);
+        }
+    }
+
+    private void OpenReport(ReportFile file)
+    {
+        try
+        {
+            WebPage.Open(VirusTotalReports.PageOf(file), shell, log);
+        }
+#pragma warning disable CA1031 // Windows can refuse: that lands in the log, as in Quick
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            log.Write($"Error: {ex.Message}", LogColor.Red);
+        }
+    }
 
     private async Task UpdateSelectedAsync()
     {
@@ -650,7 +838,15 @@ public partial class MainWindow : Window
     private void ManageTags_Click(object sender, RoutedEventArgs e)
     {
         TagPopup.IsOpen = false;
-        new ManageTagsWindow(this, TagToggles.Select(b => (TagCount)b.Tag), log, DeleteTagAsync).ShowDialog();
+        new ManageTagsWindow(this, TagToggles.Select(b => (TagCount)b.Tag), log, CreateTags, DeleteTagAsync).ShowDialog();
+    }
+
+    /// <summary>Saves new own tags and offers them under Tags too.</summary>
+    private IReadOnlyList<string> CreateTags(string typed)
+    {
+        IReadOnlyList<string> names = session!.CreateTags(typed);
+        ShowTags(Grid.ItemsSource as IReadOnlyList<AppRow> ?? []);
+        return names;
     }
 
     /// <summary>Deletes an own tag for good, after asking in the window it was chosen in.</summary>

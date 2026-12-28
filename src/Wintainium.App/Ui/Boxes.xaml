@@ -25,7 +25,7 @@
                   </Grid.RowDefinitions>
                   <!-- long texts scroll; the question itself always stays visible below them -->
                   <DockPanel x:Name="text">
-                    <TextBlock DockPanel.Dock="Bottom" Text="{TemplateBinding Question}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="14"/>
+                    <TextBlock x:Name="question" DockPanel.Dock="Bottom" Text="{TemplateBinding Question}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="14"/>
                     <ScrollViewer x:Name="scroll" MaxHeight="200" VerticalScrollBarVisibility="Auto" Focusable="False">
                       <StackPanel>
                         <TextBlock x:Name="context" Text="{TemplateBinding Context}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
@@ -46,6 +46,7 @@
               <Setter TargetName="text" Property="Grid.RowSpan" Value="2"/>
               <Setter TargetName="scroll" Property="MaxHeight" Value="Infinity"/>
             </Trigger>
+            <Trigger Property="Question" Value=""><Setter TargetName="question" Property="Visibility" Value="Collapsed"/></Trigger>
             <Trigger Property="Context" Value=""><Setter TargetName="context" Property="Visibility" Value="Collapsed"/></Trigger>
             <Trigger Property="Details" Value=""><Setter TargetName="details" Property="Visibility" Value="Collapsed"/></Trigger>
           </ControlTemplate.Triggers>
@@ -94,6 +95,34 @@
     <Setter Property="Background" Value="#CBA6F7"/>
     <Setter Property="Foreground" Value="#1E1E2E"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+
+  <!-- A bottom button that stays on while what it opened is shown: framed like the box it belongs to. -->
+  <Style TargetType="ToggleButton" x:Key="BoxToggle">
+    <Setter Property="Background" Value="#313244"/>
+    <Setter Property="Foreground" Value="#CDD6F4"/>
+    <Setter Property="MinWidth" Value="96"/>
+    <Setter Property="Padding" Value="16,9"/>
+    <Setter Property="Margin" Value="4,0,0,0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource BoxFocus}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}"
+                  BorderThickness="2" BorderBrush="Transparent">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="b" Property="Background" Value="#4A3F66"/>
+              <Setter TargetName="b" Property="BorderBrush" Value="#CBA6F7"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <!-- The tick box of BoxTick on its own, for rows that hold more than a label. -->

@@ -164,8 +164,8 @@ public sealed class Settings
             next.RemoveField(key);
         }
 
-        json = next;
         JsonFiles.WriteFileAtomic(FilePath, next);
+        json = next; // only what is saved counts, so trying again after a failure saves it
 
         // colours with a tag in them twice can't be read, so every tag had its default already: start over
         static JsonObject CopyOf(JsonNode? saved)
@@ -220,8 +220,8 @@ public sealed class Settings
             next.SetField(kv.Key, kv.Value?.DeepClone());
         }
 
-        json = next;
         JsonFiles.WriteFileAtomic(FilePath, next);
+        json = next; // only what is saved counts, so trying again after a failure saves it
     }
 
     public void Save(string key, JsonNode? value) => Save(new Dictionary<string, JsonNode?> { [key] = value });

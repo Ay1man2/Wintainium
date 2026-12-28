@@ -13,6 +13,6 @@ public class AppInfoTests
     [Fact]
     public void Version_is_the_current_release()
     {
-        Assert.Equal("0.6.0", AppInfo.Version);
+        Assert.Equal("0.7.0", AppInfo.Version);
     }
 }

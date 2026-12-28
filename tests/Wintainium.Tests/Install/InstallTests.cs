@@ -192,6 +192,56 @@ public sealed class InstallTests : IDisposable
     }
 
     [Fact]
+    public async Task An_installed_7_Zip_unpacks_7z_files_but_no_zips()
+    {
+        string own = rig.Dir.Write("PF/7-Zip/7z.exe", "x");
+        rig.Runner = new FakeRunner((_, args) =>
+        {
+            File.WriteAllText(Path.Combine(args.Single(a => a.StartsWith("-o", StringComparison.Ordinal))[2..], "Tool.exe"), "from 7z");
+            return new ProcessOutcome(0, "");
+        });
+        InstallContext basis = rig.Rebuild();
+        var ctx = new InstallContext
+        {
+            Http = basis.Http, Log = basis.Log, Prompts = basis.Prompts, Shell = basis.Shell, Mark = basis.Mark, Processes = basis.Processes,
+            DownloadDir = basis.DownloadDir, TempDir = basis.TempDir, EmuDeckData = basis.EmuDeckData, InstalledSevenZip = () => own,
+        };
+        Assert.True(Archives.CanUnpack("a.7z", ctx.SevenZip));
+        await Archives.ExpandToFolderAsync(rig.Dir.Write("dl/Tool.7z", "x"), rig.Dir.File("apps/A"), ctx);
+        Assert.Equal(own, rig.Runner.Runs.Single().File);
+        await Archives.ExpandToFolderAsync(ZipFileOf(("Tool.exe", "zip")), rig.Dir.File("apps/B"), ctx);
+        Assert.Equal("zip", File.ReadAllText(rig.Dir.File("apps/B/Tool.exe")));
+        Assert.Single(rig.Runner.Runs);
+
+        string emuDeck = rig.Dir.Write("AppData/EmuDeck/backend/wintools/7z.exe", "x");
+        Assert.Equal(emuDeck, ctx.SevenZip); // EmuDeck's still comes first
+    }
+
+    [Fact]
+    public void Seven_zip_is_only_taken_from_where_its_installer_puts_it()
+    {
+        string other = Path.GetDirectoryName(rig.Dir.Write("Other/7z.exe", "x"))!;
+        InstalledProgram app = new("k", "7-Zip 26.06 (x64)", "", other, "") { IsApp = true, ForWholePc = true };
+        string? Find(params InstalledProgram[] entries)
+        {
+            rig.Installed.Entries.Clear();
+            rig.Installed.Entries.AddRange(entries);
+            return SevenZipFinder.Find(rig.Dir.File("PF"), rig.Installed);
+        }
+
+        Assert.Null(SevenZipFinder.Find("", null));
+        Assert.Null(Find());
+        Assert.Null(Find(app with { ForWholePc = false })); // any program can write that
+        Assert.Null(Find(app with { IsApp = false }));
+        Assert.Null(Find(app with { Name = "7-Zipper" }));
+        Assert.Null(Find(app with { Folder = "Other" }));
+        Assert.Null(Find(app with { Folder = rig.Dir.File("Gone") }));
+        Assert.Equal(Path.Combine(other, "7z.exe"), Find(app));
+        string usual = rig.Dir.Write("PF/7-Zip/7z.exe", "x");
+        Assert.Equal(usual, Find(app));
+    }
+
+    [Fact]
     public async Task Other_file_types_are_saved_and_shown()
     {
         string exe = rig.Dir.Write("apps/Tool/Tool.exe", "x");

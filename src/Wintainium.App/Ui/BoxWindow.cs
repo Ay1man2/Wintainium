@@ -54,7 +54,7 @@ public class BoxWindow : Window
         set => SetValue(DetailsProperty, value);
     }
 
-    /// <summary>The question itself. Always visible, so keep it short.</summary>
+    /// <summary>The question itself. Always visible, so keep it short; "" hides it.</summary>
     public string Question
     {
         get => (string)GetValue(QuestionProperty);

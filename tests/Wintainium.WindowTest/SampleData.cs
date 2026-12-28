@@ -32,7 +32,7 @@ internal sealed class SampleData : IDisposable
     public SampleData()
     {
         Folder = Directory.CreateTempSubdirectory("wintainium-window-test-").FullName;
-        Add(Updatable, installed: "v1.0.0", latest: "v1.2.0", update: ["zip", "page"], files: [OtherFile, WindowsFile]);
+        Add(Updatable, installed: "v1.0.0", latest: "v1.2.0", update: ["zip", "page"], files: [OtherFile, WindowsFile], digests: true);
         Add(UpToDate, installed: "v3.1.0", latest: "v3.1.0", update: ["zip"], files: AlikeFiles);
         Add(AlsoUpToDate, installed: "v2.0.0", latest: "v2.0.0", update: ["page"]);
         Add(Missing, installed: "v0.9.0", latest: "v0.9.0", update: ["page"], programExists: false);
@@ -48,7 +48,15 @@ internal sealed class SampleData : IDisposable
             ["downloadDir"] = Path.Combine(Folder, "downloads"),
         }.ToJsonString());
         listAtStart = File.ReadAllBytes(ListFile);
+
+        // a save that was cut off yesterday
+        string leftover = Path.Combine(Folder, $".wintainium-cache.json.{Guid.NewGuid():N}.tmp");
+        File.WriteAllText(leftover, "{");
+        File.SetLastWriteTimeUtc(leftover, DateTime.UtcNow.AddDays(-1));
     }
+
+    /// <summary>Temp files of saves in the data folder.</summary>
+    public IReadOnlyList<string> TempFiles => [.. Directory.GetFiles(Folder, "*.tmp").Select(f => Path.GetFileName(f))];
 
     public string Folder { get; }
 
@@ -94,7 +102,7 @@ internal sealed class SampleData : IDisposable
         }
     }
 
-    private void Add(string name, string installed, string latest, string[] update, bool programExists = true, string[]? files = null)
+    private void Add(string name, string installed, string latest, string[] update, bool programExists = true, string[]? files = null, bool digests = false)
     {
         string repo = "example/" + name.Replace(' ', '-');
         apps.Add(new JsonObject
@@ -115,6 +123,7 @@ internal sealed class SampleData : IDisposable
             {
                 ["name"] = f,
                 ["browser_download_url"] = $"https://github.com/{repo}/releases/download/{latest}/{f}",
+                ["digest"] = digests ? "sha256:" + new string('0', 64) : "",
             })]),
             ["Notes"] = $"What changed in {name}",
             ["Fetched"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),

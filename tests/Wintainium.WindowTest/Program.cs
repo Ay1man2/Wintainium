@@ -14,6 +14,20 @@ string shots = Path.GetFullPath(args.Length == 2 ? args[1] : "window-test");
 Directory.CreateDirectory(shots);
 Native.UseRealPixels();
 
+try
+{
+    var time = Stopwatch.StartNew();
+    ShortcutCheck.Run(Path.GetFullPath(args[0]));
+    Console.WriteLine($"PASS  shortcuts after an update ({time.Elapsed.TotalSeconds:0.0} s)");
+}
+#pragma warning disable CA1031 // whatever went wrong, the check failed
+catch (Exception ex)
+#pragma warning restore CA1031
+{
+    Console.WriteLine($"FAIL  shortcuts after an update: {(ex is StepFailedException ? ex.Message : ex)}");
+    return 1;
+}
+
 using var data = new SampleData();
 using var app = new AppWindow(Path.GetFullPath(args[0]), data.Folder);
 int n = 0;

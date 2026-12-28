@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Windows.Automation;
 
 namespace Wintainium.WindowTest;
@@ -15,6 +17,7 @@ internal sealed class AppWindow : IDisposable
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     private readonly Process process;
+    private readonly TcpListener proxy = new(IPAddress.Loopback, 0);
     private readonly Stopwatch sinceStart = Stopwatch.StartNew();
     private IntPtr main;
     private System.Windows.Point clicked;
@@ -32,14 +35,20 @@ internal sealed class AppWindow : IDisposable
             start.Environment.Remove(token);
         }
 
-        foreach (string proxy in new[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY" })
+        proxy.Start();
+        var address = (IPEndPoint)proxy.LocalEndpoint; // a free port, where nothing answers from here on
+        proxy.Stop();
+        foreach (string name in new[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY" })
         {
-            start.Environment[proxy] = "http://127.0.0.1:9";
+            start.Environment[name] = $"http://{address}";
         }
 
         start.Environment.Remove("NO_PROXY");
         process = Process.Start(start) ?? throw new StepFailedException($"{exe} did not start");
     }
+
+    /// <summary>From here on every request waits for an answer that never comes, as on a very slow network.</summary>
+    public void MakeNetworkHang() => proxy.Start();
 
     /// <summary>Takes a screenshot named after the current step; false when it is blank.</summary>
     public Func<string, bool> OnShot { get; set; } = _ => true;
@@ -85,6 +94,9 @@ internal sealed class AppWindow : IDisposable
     public bool IsSelected(string appName) => ((SelectionItemPattern)Row(appName).GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected;
 
     public void DoubleClick(string appName) => Native.DoubleClick(NameOf(appName));
+
+    /// <summary>Clicks a column's header.</summary>
+    public void SortBy(string header) => Press(All(Main, ControlType.HeaderItem).First(h => h.Current.Name == header));
 
     /// <summary>Presses a button of the main window by its x:Name.</summary>
     public void Click(string id) => Press(ById(id));
@@ -172,6 +184,14 @@ internal sealed class AppWindow : IDisposable
     public void Press(AutomationElement dialog, string button) =>
         Press(Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)));
 
+    /// <summary>Turns a dialog's button that stays on, on or off.</summary>
+    public void Toggle(AutomationElement dialog, string button) => ToggleButton(dialog, button).Toggle();
+
+    public bool IsToggledOn(AutomationElement dialog, string button) => ToggleButton(dialog, button).Current.ToggleState == ToggleState.On;
+
+    private TogglePattern ToggleButton(AutomationElement dialog, string button) =>
+        (TogglePattern)Wait($"the {button} button", () => All(dialog, ControlType.Button).FirstOrDefault(b => b.Current.Name == button)).GetCurrentPattern(TogglePattern.Pattern);
+
     /// <summary>Fills in a dialog's text box by its x:Name.</summary>
     public void Type(AutomationElement dialog, string id, string text) =>
         ((ValuePattern)Wait($"the {id} box", () => Part(dialog, id)).GetCurrentPattern(ValuePattern.Pattern)).SetValue(text);
@@ -231,6 +251,9 @@ internal sealed class AppWindow : IDisposable
 
     /// <summary>The names of the buttons in the list's rows.</summary>
     public IReadOnlyList<string> RowButtons() => [.. RowButtonElements().Select(b => b.Current.Name)];
+
+    /// <summary>Presses a button in a row, when a dialog follows.</summary>
+    public void PressRowButton(string name) => Press(RowButtonElements().First(b => b.Current.Name == name));
 
     /// <summary>Double-clicks a button in a row with the real mouse.</summary>
     public void DoubleClickRowButton(string name) =>
@@ -298,10 +321,13 @@ internal sealed class AppWindow : IDisposable
 
     public static void Press(AutomationElement e) => ((InvokePattern)e.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
 
+    /// <summary>Asks the main window to close, as its X does, without waiting: a question may follow.</summary>
+    public void AskToClose() => Native.AskToClose(main);
+
     /// <summary>Closes the main window and returns the exit code.</summary>
     public int Close()
     {
-        ((WindowPattern)Main.GetCurrentPattern(WindowPattern.Pattern)).Close();
+        AskToClose();
         if (!process.WaitForExit(Patience))
         {
             throw new StepFailedException("Wintainium is still running after its window was closed");
@@ -338,6 +364,7 @@ internal sealed class AppWindow : IDisposable
         }
 
         process.Dispose();
+        proxy.Dispose();
     }
 
     public void WaitFor(string what, Func<bool> done, Func<string>? now = null) => Wait(what, () => done() ? "yes" : null, now);

@@ -46,7 +46,7 @@ public static class StatusEngine
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(exe);
         string exePath = app.ExpandedExe;
-        string installedVer = exe.Exists ? exe.ProductVersion : "";
+        string installedVer = exe.Exists ? VersionCompare.AsReleased(exe.ProductVersion, app.Repo) : "";
         if (exe.Exists && self is not null && IsOwnProgram(exePath, self.AppFolder))
         {
             // Wintainium's own entry: the app knows its version
@@ -93,11 +93,18 @@ public static class StatusEngine
             int grace = app.GraceDays ?? defaultGraceDays;
             string num = VersionCompare.TagNumber(latest.Tag);
             bool? older = VersionCompare.IsOlder(installedVer, num);
-            if (VersionCompare.IsSameRelease(installedVer, num))
+            bool olderTest = VersionCompare.IsOlderTestVersion(installedVer, num);
+            if (olderTest && VersionCompare.IsTestVersion(num))
+            {
+                // rc.2 and rc.3 are often days apart; a program is built hours before its release
+                grace = Math.Min(grace, 1);
+            }
+
+            if (!olderTest && VersionCompare.IsSameRelease(installedVer, num))
             {
                 status = Statuses.UpToDate;
             }
-            else if (older is bool o)
+            else if (!olderTest && older is bool o)
             {
                 // same numbering scheme on both sides (2.9.179 vs 2.9.181): the numbers decide
                 status = o ? Statuses.Update : Statuses.UpToDate;

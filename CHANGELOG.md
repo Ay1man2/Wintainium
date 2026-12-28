@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.7.0 - 2026-12-28
+
+### Added
+- A **VirusTotal** column in the list. **Check** looks up an app's latest file and shows how many of VirusTotal's antivirus engines flag it, such as **0/67**, and when they looked at it. Click the score for details and the full report. Only the file's SHA-256 is sent, never the file, and a score never blocks an update. A score is kept until Wintainium is closed. Apps show "-" when no SHA-256 is known for their file; only GitHub lists them.
+- Scores need a free VirusTotal key of your own, which you can add in **Setup**, next to the GitHub token. It is stored encrypted on your PC. Without a key, or when its limit of 4 checks a minute is reached, **Check** says so and offers the report in your browser instead.
+- Add new tags in **Tags** > **Manage tags**: click **Add tag** and type a name. Before, that was only possible in **Edit** and **Add app**.
+- **Packs** in **Get apps**: one click selects a group of apps, and you can still deselect any of them. There are five: Emulation pack, PC gaming pack, Content creation pack, Essentials pack and Developer pack. Apps you already have are left out, and the window says roughly how much it will download.
+- **Get apps** can run an app's own setup. Setups open one at a time after the other apps are installed, and Wintainium says which one it is and which comes next. When a setup closes, the app is added to your list and the next one starts. You can skip any of them. At the end the window shows how many apps were installed, which ones weren't, and buttons to close it, try those again or pick more apps.
+- **Get apps** has 24 more apps: 7-Zip, Audacity, Brave, Bruno, DB Browser for SQLite, Flycast, Git, GitHub CLI, HandBrake, Heroic Games Launcher, LocalSend, LosslessCut, Moonlight, NeoStation, Notepad++, OBS Studio, PowerShell, PowerToys, Prism Launcher, ScreenToGif, Sunshine, Upscayl, Visual Studio Code (opens its download page) and WinMerge. **Scan** recognizes them too, except LosslessCut and NeoStation, which have no usual place.
+- Apps that come as a `.7z` file no longer need EmuDeck: Wintainium also uses a normally installed 7-Zip. Without one, **Get apps** installs 7-Zip first when an app you selected needs it.
+
+### Changed
+- The window opens a little wider, to fit the new column. The **...** button at the end of each row is a bit smaller.
+- Setup explains the GitHub token more briefly, on the same step as the VirusTotal key.
+
+### Fixed
+- The list stays sorted by the column you picked. Saving an app in **Edit**, a refresh, and adding, updating or removing apps put it back in its normal order. After a click on **UPDATE** the rows still stay where they are, and the next refresh sorts them again.
+- Updates of test versions are found when only the ending changes, such as 1.0.0-rc.2 to 1.0.0-rc.3 or to the final 1.0.0. The app said "up to date" before. The release must also be newer than the installed program, more than a day for the next test version and your grace days for the final one, because some programs still call themselves "rc" or "beta" in the final version.
+- **Scan** recognizes Audacity 4, which installs into its own folder. Audacity 3 is listed as "Audacity 3" and opens the download page for updates, because version 4 is installed next to it.
+- Clicking the **Installed** or **Latest** header sorts by version number, so 2.6.3 comes before 2.18.9. Apps with only a build date are sorted by date below the numbered ones, whichever way you sort.
+- When Wintainium updates itself, it now also refreshes its own Desktop, Start menu and taskbar shortcuts if they are old or broken. An old one could give the open window a second taskbar button, and one to a deleted copy had a blank icon. It never adds a shortcut, and leaves alone those that open another copy you still have. The taskbar may show the change only after you sign in to Windows again.
+- Closing Wintainium while it only checks for updates no longer asks "Wintainium is still working". It still asks while an app is being downloaded, installed, updated or undone.
+- Closing Wintainium lets a save of its data files finish first, so no temporary file stays behind. Old ones are removed at the next start.
+
 ## v0.6.0 - 2026-12-27
 
 ### Added

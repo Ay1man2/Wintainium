@@ -32,8 +32,8 @@ public sealed class SetupAndScanTests : IDisposable
     public void Wizard_texts()
     {
         Assert.Equal("Step 3 of 5", SetupSteps.StepLabel(3));
-        Assert.Equal("No token saved. You can skip this with Next and add one later with More > Setup.", SetupSteps.TokenStatus(false, null));
-        Assert.Equal("A token is already saved (expires 2027-01-31). Paste a new one only if you want to replace it, or click Next.", SetupSteps.TokenStatus(true, new DateTime(2027, 1, 31)));
+        Assert.Equal("", SetupSteps.TokenStatus(false, null));
+        Assert.Equal("A token is saved (expires 2027-01-31). Paste a new one only to replace it.", SetupSteps.TokenStatus(true, new DateTime(2027, 1, 31)));
         Assert.Contains("(no expiry date recorded)", SetupSteps.TokenStatus(true, null), StringComparison.Ordinal);
         Assert.Equal("Added 1 app to your list. Click Next.", SetupSteps.ScanResult(1));
         Assert.Equal("Added 3 apps to your list. Click Next.", SetupSteps.ScanResult(3));

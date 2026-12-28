@@ -64,6 +64,7 @@ public static class SelfInstaller
         "wintainium-apps.json.bak",
         "wintainium-settings.json",
         "wintainium-token.xml",
+        "wintainium-virustotal.xml",
         "wintainium-cache.json",
     ];
 
