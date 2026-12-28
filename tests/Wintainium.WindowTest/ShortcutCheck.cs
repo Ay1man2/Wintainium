@@ -101,7 +101,7 @@ internal static class ShortcutCheck
         }
     }
 
-    private static void Good(string lnk, string installed)
+    internal static void Good(string lnk, string installed)
     {
         dynamic s = Open(lnk);
         string where = Path.GetFileName(Path.GetDirectoryName(lnk))!;

@@ -42,8 +42,11 @@ public partial class SetupWizard : Window
         bool firstTime = !session.Settings.SetupDone;
         Before.Visibility = shortcuts is not null && firstTime ? Visibility.Visible : Visibility.Collapsed;
         Set.Visibility = firstTime && shortcuts is null ? Visibility.Visible : Visibility.Collapsed;
-        SCDesktop.IsChecked = firstTime || shortcuts?.Desktop == true;
-        SCStart.IsChecked = firstTime || shortcuts?.StartMenu == true;
+
+        // both to start with, afterwards the ones there are
+        bool both = firstTime && shortcuts is { Desktop: false, StartMenu: false };
+        SCDesktop.IsChecked = both || shortcuts?.Desktop == true;
+        SCStart.IsChecked = both || shortcuts?.StartMenu == true;
         InstallBox.Text = session.InstallRoot;
         DownloadBox.Text = session.DownloadDir;
         session.Token.ReadSaved(NullLog.Instance);

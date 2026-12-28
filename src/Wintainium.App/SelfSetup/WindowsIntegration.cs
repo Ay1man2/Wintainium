@@ -91,30 +91,20 @@ internal static class WindowsIntegration
     /// </summary>
     private static List<string> ExistingShortcuts()
     {
-        string desktop, programs, pins;
-        if (SelfInstaller.IsTestInstall())
+        List<string> folders = ShortcutFolders(true, true);
+        if (folders.Count == 0)
         {
-            string? test = Environment.GetEnvironmentVariable("WINTAINIUM_SHORTCUT_DIR");
-            if (string.IsNullOrEmpty(test))
-            {
-                return [];
-            }
-
-            desktop = Path.Combine(test, "Desktop");
-            programs = Path.Combine(test, "Programs");
-            pins = Path.Combine(test, "TaskBar");
+            return [];
         }
-        else
-        {
-            desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-            pins = Path.Combine(
+
+        string pins = SelfInstaller.IsTestInstall()
+            ? Path.Combine(Path.GetDirectoryName(folders[0])!, "TaskBar")
+            : Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar");
-        }
 
         var found = new List<string>();
-        foreach (string folder in new[] { desktop, programs })
+        foreach (string folder in folders)
         {
             string lnk = Path.Combine(folder, ShortcutRefresh.FileName);
             if (folder.Length > 0 && File.Exists(lnk))
@@ -145,6 +135,11 @@ internal static class WindowsIntegration
 
         bool Has(List<string> folders)
         {
+            if (folders.Count == 0 || folders[0].Length == 0)
+            {
+                return false;
+            }
+
             string lnk = Path.Combine(folders[0], ShortcutRefresh.FileName);
             try
             {
@@ -291,17 +286,27 @@ internal static class WindowsIntegration
         return false;
     }
 
+    /// <summary>
+    /// The Desktop and Start menu folders. A test install (WINTAINIUM_INSTALL_DIR) never touches the
+    /// real ones: it gets those inside WINTAINIUM_SHORTCUT_DIR, or none.
+    /// </summary>
     private static List<string> ShortcutFolders(bool desktop, bool startMenu)
     {
+        string? test = Environment.GetEnvironmentVariable("WINTAINIUM_SHORTCUT_DIR");
+        if (SelfInstaller.IsTestInstall() && string.IsNullOrEmpty(test))
+        {
+            return [];
+        }
+
         var folders = new List<string>();
         if (desktop)
         {
-            folders.Add(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+            folders.Add(SelfInstaller.IsTestInstall() ? Path.Combine(test!, "Desktop") : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
         }
 
         if (startMenu)
         {
-            folders.Add(Environment.GetFolderPath(Environment.SpecialFolder.Programs));
+            folders.Add(SelfInstaller.IsTestInstall() ? Path.Combine(test!, "Programs") : Environment.GetFolderPath(Environment.SpecialFolder.Programs));
         }
 
         return folders;
