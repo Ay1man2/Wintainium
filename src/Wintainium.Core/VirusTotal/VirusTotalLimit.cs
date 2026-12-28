@@ -16,12 +16,15 @@ public sealed class VirusTotalLimit(TimeProvider clock)
 
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
+    /// <summary>A refusal longer ago than this says nothing about the next one.</summary>
+    private static readonly TimeSpan Recent = TimeSpan.FromMinutes(10);
+
     private readonly Lock gate = new();
     private readonly Queue<DateTimeOffset> lastMinute = new();
     private DateTime day;
     private int today;
     private LimitReached? refused;
-    private bool refusedBefore;
+    private DateTimeOffset? refusedLast;
 
     /// <summary>Counts a check that is about to be sent, or says why it can't be sent now.</summary>
     public LimitReached? Take()
@@ -64,7 +67,7 @@ public sealed class VirusTotalLimit(TimeProvider clock)
 
     /// <summary>
     /// VirusTotal refused a check: the key is used elsewhere too, or was before Wintainium started. A minute's
-    /// wait is enough for the minute limit; refused again after it, it's the day's.
+    /// wait is enough for the minute limit; refused again soon after it, on the same day, it's the day's.
     /// </summary>
     public LimitReached Refused()
     {
@@ -76,8 +79,9 @@ public sealed class VirusTotalLimit(TimeProvider clock)
                 return refused; // another check sent at the same time
             }
 
-            refused = refusedBefore ? new LimitReached(NextDay(now), Daily: true, Refused: true) : new LimitReached(now + Minute, Daily: false, Refused: true);
-            refusedBefore = true;
+            bool again = refusedLast is DateTimeOffset last && now - last <= Recent && last.UtcDateTime.Date == now.UtcDateTime.Date;
+            refused = again ? new LimitReached(NextDay(now), Daily: true, Refused: true) : new LimitReached(now + Minute, Daily: false, Refused: true);
+            refusedLast = now;
             return refused;
         }
     }
@@ -87,7 +91,7 @@ public sealed class VirusTotalLimit(TimeProvider clock)
     {
         lock (gate)
         {
-            refusedBefore = false;
+            refusedLast = null;
         }
     }
 
@@ -97,7 +101,7 @@ public sealed class VirusTotalLimit(TimeProvider clock)
         lock (gate)
         {
             refused = null;
-            refusedBefore = false;
+            refusedLast = null;
             lastMinute.Clear();
             today = 0;
         }

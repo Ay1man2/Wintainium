@@ -6,8 +6,12 @@ public static class VirusTotalKeyCheck
     /// <summary>The person's own key, once signed in.</summary>
     public const string KeyPageUrl = "https://www.virustotal.com/gui/my-apikey";
 
-    /// <summary>Letters and digits only. Not a GitHub token, which has a "_": that must never be sent to VirusTotal.</summary>
-    public static bool LooksRight(string key) => key is { Length: > 0 and <= 200 } && key.All(char.IsAsciiLetterOrDigit);
+    /// <summary>
+    /// Letters and digits only, and not a GitHub token, which must never be sent to VirusTotal: those have a "_",
+    /// or are 40 hexadecimal digits when made before 2021.
+    /// </summary>
+    public static bool LooksRight(string key) =>
+        key is { Length: > 0 and <= 200 } && key.All(char.IsAsciiLetterOrDigit) && !(key.Length == 40 && key.All(char.IsAsciiHexDigit));
 
     /// <summary>Returns the text to show and whether the key was saved.</summary>
     public static async Task<(string Text, bool Saved)> CheckAndSaveAsync(
@@ -23,7 +27,7 @@ public static class VirusTotalKeyCheck
 
         if (!LooksRight(key))
         {
-            return ("This isn't a VirusTotal key: those have only letters and digits. Nothing was sent or saved.", false);
+            return ("This doesn't look like a VirusTotal key. Copy it again from VirusTotal. Nothing was sent or saved.", false);
         }
 
         // not held back by the count, which is about the key used until now

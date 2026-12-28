@@ -75,15 +75,15 @@
       <Setter Property="Foreground" Value="#A6ADC8"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Focusable" Value="False"/>
-      <Setter Property="Width" Value="28"/>
-      <Setter Property="Height" Value="26"/>
+      <Setter Property="Width" Value="24"/>
+      <Setter Property="Height" Value="22"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border Background="{TemplateBinding Background}" CornerRadius="6">
               <Path Fill="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Data="M 0,2 A 2,2 0 1 1 4,2 A 2,2 0 1 1 0,2 M 6,2 A 2,2 0 1 1 10,2 A 2,2 0 1 1 6,2 M 12,2 A 2,2 0 1 1 16,2 A 2,2 0 1 1 12,2"/>
+                    Data="M 0,1.5 A 1.5,1.5 0 1 1 3,1.5 A 1.5,1.5 0 1 1 0,1.5 M 4.5,1.5 A 1.5,1.5 0 1 1 7.5,1.5 A 1.5,1.5 0 1 1 4.5,1.5 M 9,1.5 A 1.5,1.5 0 1 1 12,1.5 A 1.5,1.5 0 1 1 9,1.5"/>
             </Border>
           </ControlTemplate>
         </Setter.Value>

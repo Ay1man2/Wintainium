@@ -918,7 +918,7 @@ public partial class MainWindow : Window
         return d as T;
     }
 
-    /// <summary>The button next to a row's status: opens the right-click menu below it.</summary>
+    /// <summary>The button at the end of a row: opens the right-click menu below it.</summary>
     private void RowMore_Click(object sender, RoutedEventArgs e)
     {
         if (busy || sender is not Button { DataContext: AppRow r } button)

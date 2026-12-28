@@ -232,6 +232,20 @@ public sealed class VirusTotalTests : IDisposable
         Assert.False(limit.Refused().Daily);
     }
 
+    [Theory]
+    [InlineData("2026-12-28T01:00:00Z", "2026-12-28T09:00:00Z")]
+    [InlineData("2026-12-28T23:58:00Z", "2026-12-29T00:02:00Z")]
+    public void Refusals_hours_or_a_day_apart_are_both_the_minute_limit(string first, string second)
+    {
+        var limit = new VirusTotalLimit(clock);
+        foreach (string at in new[] { first, second })
+        {
+            clock.Now = DateTimeOffset.Parse(at, CultureInfo.InvariantCulture);
+            Assert.Null(limit.Take());
+            Assert.Equal(new LimitReached(clock.Now.AddMinutes(1), Daily: false, Refused: true), limit.Refused());
+        }
+    }
+
     // ---- a check ----
 
     [Fact]
@@ -355,6 +369,7 @@ public sealed class VirusTotalTests : IDisposable
     [Theory]
     [InlineData("")]
     [InlineData("ghp_abcdefghijklmnopqrstuvwxyz0123456789")]
+    [InlineData("0123456789abcdef0123456789abcdef01234567")] // a GitHub token from before 2021
     [InlineData("two words")]
     [InlineData("a\r\nHost: evil.example")]
     public async Task Text_that_is_no_key_is_not_sent(string typed)
@@ -400,9 +415,10 @@ public sealed class VirusTotalTests : IDisposable
         var midnight = new DateTimeOffset(2026, 12, 29, 0, 0, 0, TimeSpan.Zero);
         string at = midnight.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         Assert.Equal($"Your free key allows 500 checks a day. You can check App again after {at}, when VirusTotal's next day starts.", Limited(new LimitReached(midnight, true)).Text);
-        Assert.Equal(VirusTotalExtra.None, Limited(new LimitReached(midnight, true)).Extra);
+        Assert.Equal(("App 2.0 - VirusTotal limit reached", VirusTotalExtra.None), (Limited(new LimitReached(midnight, true)).Title, Limited(new LimitReached(midnight, true)).Extra));
 
-        Assert.Equal(VirusTotalExtra.AddKey, VirusTotalBoxText.For(new VirusTotalCheck(VirusTotalAnswer.KeyRejected), "App", "", Noon).Extra);
+        VirusTotalBoxText rejected = VirusTotalBoxText.For(new VirusTotalCheck(VirusTotalAnswer.KeyRejected), "App", "", Noon);
+        Assert.Equal(("App - VirusTotal didn't accept your key", VirusTotalExtra.AddKey), (rejected.Title, rejected.Extra));
         Assert.Equal("App", VirusTotalBoxText.For(new VirusTotalCheck(VirusTotalAnswer.Failed, Message: "x"), "App", "", Noon).Title);
     }
 

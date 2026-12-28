@@ -8,7 +8,7 @@
 - Add new tags in **Tags** > **Manage tags**: click **Add tag** and type a name. Before, that was only possible in **Edit** and **Add app**.
 
 ### Changed
-- The **...** button of a row is now next to its status instead of at the end of the row, and the window opens a little wider.
+- The window opens a little wider, to fit the new column. The **...** button at the end of each row is a bit smaller.
 - Setup explains the GitHub token more briefly, on the same step as the VirusTotal key.
 
 ### Fixed

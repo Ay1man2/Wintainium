@@ -274,7 +274,7 @@ internal sealed class AppWindow : IDisposable
     /// <summary>Picks from an app's right-click menu, for items that a dialog or a change in the list follows.</summary>
     public void PickFromMenu(string appName, string item) => Press(RightClick(appName)[item]);
 
-    /// <summary>Opens the menu of the button next to an app's status and returns its items by text.</summary>
+    /// <summary>Opens the menu of the button at the end of an app's row and returns its items by text.</summary>
     public IReadOnlyDictionary<string, AutomationElement> RowMenu(string appName)
     {
         Press(RowButtonElements().First(b => b.Current.Name == $"More for {appName}"));

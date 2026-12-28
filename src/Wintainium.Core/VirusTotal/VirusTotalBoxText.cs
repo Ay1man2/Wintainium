@@ -30,12 +30,12 @@ public sealed record VirusTotalBoxText(string Title, string Text, string Note, V
                     VirusTotalExtra.AddKey);
             case VirusTotalAnswer.KeyRejected:
                 return new(
-                    "VirusTotal didn't accept your key",
+                    $"{Name(app, version)} - VirusTotal didn't accept your key",
                     "The key may have been replaced or deleted. Add it again to see scores in the main window.",
                     "You can also open the report in your browser, which needs no key.",
                     VirusTotalExtra.AddKey);
             case VirusTotalAnswer.Limited when check.Limit is LimitReached limit:
-                return new("VirusTotal limit reached", Wait(limit, app, now), "You can also open its report in your browser now. That doesn't use up a check.", VirusTotalExtra.None);
+                return new($"{Name(app, version)} - VirusTotal limit reached", Wait(limit, app, now), "You can also open its report in your browser now. That doesn't use up a check.", VirusTotalExtra.None);
             default:
                 return new(Name(app, version), check.Message, "You can also try to open the report in your browser.", VirusTotalExtra.CheckAgain);
         }
