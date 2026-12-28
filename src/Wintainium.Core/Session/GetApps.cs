@@ -235,16 +235,23 @@ public sealed class GetApps
             : $"Setup {at + 1} of {setups.Length}, " + (at + 1 < setups.Length ? $"next is {setups[at + 1].Name}" : "the last one");
     }
 
-    /// <summary>How it went, once everything that was selected had its turn.</summary>
-    public static string Outcome(IReadOnlyList<string> added, IReadOnlyList<string> missed)
+    /// <summary>How it went, once everything that was selected had its turn or the person cancelled: a headline and what to do next.</summary>
+    public static (string Title, string Text) Outcome(IReadOnlyList<string> added, IReadOnlyList<string> missed, bool cancelled = false)
     {
         ArgumentNullException.ThrowIfNull(added);
         ArgumentNullException.ThrowIfNull(missed);
         int all = added.Count + missed.Count;
-        return added.Count == 0 ? "Nothing was installed."
-            : missed.Count > 0 ? $"{added.Count} of {all} apps are installed and in your list. Not installed: {string.Join(", ", missed)}. Press Install to try again."
-            : all == 1 ? $"{added[0]} is installed and in your list."
-            : $"All {all} apps are installed and in your list.";
+        string title = added.Count == 0 ? (cancelled ? "Cancelled, nothing was installed" : "Nothing was installed")
+            : missed.Count > 0 ? $"{(cancelled ? "Cancelled" : "Done")}, {added.Count} of {all} apps installed"
+            : all == 1 ? $"Done, {added[0]} is installed"
+            : $"Done, {all} apps installed";
+        string list = added.Count == 0 ? ""
+            : missed.Count == 0 && all > 1 ? "They're all in your list now. You can close this window."
+            : added.Count == 1 ? $"{added[0]} is in your list now. " + (missed.Count == 0 ? "You can close this window." : "")
+            : "The installed apps are in your list now. ";
+        string rest = missed.Count == 0 ? ""
+            : $"Not installed: {string.Join(", ", missed)}. Press Try again, or close this window and get {(missed.Count == 1 ? "it" : "them")} later.";
+        return (title, list + rest);
     }
 
     private static UsualPlace[] Places(KnownApp app) =>
