@@ -648,6 +648,13 @@ public sealed partial class PcScanner
 
             // another app of a project in the list: the person decides
             bool second = IsTrackedRepo(r.Repo) || IsTrackedUrl(r.Url);
+            if (second && ignore.Contains(Id(r)))
+            {
+                // hidden when it was the only one of its page
+                hidden++;
+                continue;
+            }
+
             var info = new RepoInfo(r.Source, r.Repo, r.Url);
             string from = r.Repo.Length > 0 ? $"{r.Repo} ({r.Source})" : $"{r.Url} (itch.io)";
             Add(CandidateKind.Found, r.Name, from, r.Path, NewAppDef(r.Name, info, r.Path), !second, second ? "Another app from this page is in your list" : "Its files came from this page", second ? SecondKey(Id(r), r.Name, r.Path) : Id(r));
@@ -660,7 +667,14 @@ public sealed partial class PcScanner
         foreach (ScanRow r in apps.Where(r => r.Repo.Length > 0 || r.Url.Length > 0))
         {
             shown.Add(r);
-            Add(CandidateKind.Linked, r.Name, "Link found in the app", r.Path, [], false, "", IsTrackedRepo(r.Repo) || IsTrackedUrl(r.Url) ? SecondKey(Id(r), r.Name, r.Path) : Id(r), r.App, PageOf(r));
+            bool second = IsTrackedRepo(r.Repo) || IsTrackedUrl(r.Url);
+            if (second && ignore.Contains(Id(r)))
+            {
+                hidden++;
+                continue;
+            }
+
+            Add(CandidateKind.Linked, r.Name, "Link found in the app", r.Path, [], false, "", second ? SecondKey(Id(r), r.Name, r.Path) : Id(r), r.App, PageOf(r));
         }
 
         foreach (ScanRow d in rows.Where(r => r.Kind == ScanKind.Download && !r.Tracked && r.Repo.Length > 0 && !NotWindows().IsMatch(r.Name)))

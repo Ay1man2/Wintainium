@@ -502,5 +502,14 @@ public sealed class InstalledAppsTests : IDisposable
         string[] tracked = [Entry("Kite", dir.File("P/Kite/kite.exe"), "o/kite")];
         Assert.Equal(studio, Assert.Single(Scan(apps, tracked: tracked).Candidates).Key);
         Assert.Empty(Scan(apps, tracked: tracked, ignore: [studio]).Candidates);
+
+        // the other way round: Kite was hidden with the page's own key, then Studio was added
+        tracked = [Entry("Kite Studio", dir.File("P/Studio/studio.exe"), "o/kite")];
+        ScanResult hidden = Scan(apps, tracked: tracked, ignore: ["o/kite"]);
+        Assert.Equal((0, 1), (hidden.Candidates.Count, hidden.Hidden));
+        marks.Mark(dir.Write("Apps/Kite Tools/tools.exe", "x"), Page + "/releases/download/v1/tools.exe");
+        Assert.Single(Scan([], tracked: tracked).Candidates);
+        hidden = Scan([], tracked: tracked, ignore: ["o/kite"]);
+        Assert.Equal((0, 1), (hidden.Candidates.Count, hidden.Hidden));
     }
 }
