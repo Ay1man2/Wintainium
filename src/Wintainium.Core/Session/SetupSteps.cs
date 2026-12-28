@@ -17,17 +17,22 @@ public static class SetupSteps
     {
         if (!saved)
         {
-            return "No token saved. You can skip this with Next and add one later with More > Setup.";
+            return "";
         }
 
         string until = expires is DateTime e ? "expires " + e.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "no expiry date recorded";
-        return $"A token is already saved ({until}). Paste a new one only if you want to replace it, or click Next.";
+        return $"A token is saved ({until}). Paste a new one only to replace it.";
     }
 
     /// <summary>N-04: checks a pasted token and saves it only when it is safe. Returns the text to show and whether it was saved.</summary>
     public static async Task<(string Text, bool Saved)> CheckAndSaveTokenAsync(HttpClient http, TokenStore store, string? token, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(store);
+        if (IsVirusTotalKey((token ?? "").Trim()))
+        {
+            return ("This looks like a VirusTotal key, which goes in the box below. Nothing was sent or saved.", false);
+        }
+
         TokenCheckResult t = await GitHubTokenCheck.CheckAsync(http, token, cancel).ConfigureAwait(false);
         if (!t.Ok || !t.Safe)
         {
@@ -38,6 +43,9 @@ public static class SetupSteps
         string until = t.Expires is DateTime e ? $"It expires {e.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}." : "It has no expiry date.";
         return ($"Saved. {t.Message} GitHub now allows {t.Limit} lookups an hour. {until}", true);
     }
+
+    /// <summary>64 hexadecimal digits: no GitHub token looks like that, and it must not be sent to GitHub.</summary>
+    private static bool IsVirusTotalKey(string text) => text.Length == 64 && text.All(char.IsAsciiHexDigit);
 
     /// <summary>N-05: the line under Scan this PC once the scan window closed.</summary>
     public static string ScanResult(int added) => added > 0

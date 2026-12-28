@@ -240,6 +240,9 @@ internal sealed class AppWindow : IDisposable
     /// <summary>The names of the buttons in the list's rows.</summary>
     public IReadOnlyList<string> RowButtons() => [.. RowButtonElements().Select(b => b.Current.Name)];
 
+    /// <summary>Presses a button in a row, when a dialog follows.</summary>
+    public void PressRowButton(string name) => Press(RowButtonElements().First(b => b.Current.Name == name));
+
     /// <summary>Double-clicks a button in a row with the real mouse.</summary>
     public void DoubleClickRowButton(string name) =>
         Native.DoubleClick(Middle(RowButtonElements().First(b => b.Current.Name == name)), TimeSpan.FromMilliseconds(300));
@@ -271,7 +274,7 @@ internal sealed class AppWindow : IDisposable
     /// <summary>Picks from an app's right-click menu, for items that a dialog or a change in the list follows.</summary>
     public void PickFromMenu(string appName, string item) => Press(RightClick(appName)[item]);
 
-    /// <summary>Opens the menu of the button at the end of an app's row and returns its items by text.</summary>
+    /// <summary>Opens the menu of the button next to an app's status and returns its items by text.</summary>
     public IReadOnlyDictionary<string, AutomationElement> RowMenu(string appName)
     {
         Press(RowButtonElements().First(b => b.Current.Name == $"More for {appName}"));

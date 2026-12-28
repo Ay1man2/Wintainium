@@ -15,6 +15,7 @@ using Wintainium.Core.Releases;
 using Wintainium.Core.Session;
 using Wintainium.Core.Status;
 using Wintainium.Core.Token;
+using Wintainium.Core.VirusTotal;
 
 namespace Wintainium.App;
 
@@ -348,6 +349,11 @@ public partial class MainWindow : Window
         public void Show(IReadOnlyList<AppRow> rows) => window.Dispatcher.Invoke(() =>
         {
             this.rows = rows;
+            foreach (AppRow r in rows)
+            {
+                window.session!.VirusTotal.Show(r);
+            }
+
             window.SetRows(rows);
             window.ShowChecking(rows);
         });
@@ -355,6 +361,7 @@ public partial class MainWindow : Window
         public void Update(AppRow shown, AppRow fresh) => window.Dispatcher.Invoke(() =>
         {
             shown.Take(fresh);
+            window.session!.VirusTotal.Show(shown);
             window.ShowChecking(rows);
         });
     }
@@ -444,6 +451,117 @@ public partial class MainWindow : Window
 
     /// <summary>The second click of a double-click must not start the update again.</summary>
     private void RowUpdate_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = e.ClickCount > 1;
+
+    /// <summary>Check in the VirusTotal column. It only reads, so it also works while something else is running.</summary>
+    private async void RowCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is AppRow { VirusTotal.Kind: VirusTotalCellKind.Check } r)
+        {
+            await CheckOnVirusTotalAsync(r);
+        }
+    }
+
+    /// <summary>A score or "no report yet": its details.</summary>
+    private async void RowReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (session is null || (sender as FrameworkElement)?.DataContext is not AppRow r || session.VirusTotal.Known(ReportFiles.Of(r)) is not var (file, report))
+        {
+            return;
+        }
+
+        DoubleClickGuard.ButtonPressed();
+        Grid.SelectedItem = r;
+        switch (VirusTotalBox.Ask(this, VirusTotalBoxText.For(report, file, r.App, r.LatestCell.Text)))
+        {
+            case VirusTotalBox.Answer.OpenReport:
+                OpenReport(file);
+                break;
+            case VirusTotalBox.Answer.Extra:
+                await CheckOnVirusTotalAsync(r);
+                break;
+        }
+    }
+
+    /// <summary>Shows the file's score in its row, or a box that says why there is none and offers the report in the browser.</summary>
+    private async Task CheckOnVirusTotalAsync(AppRow r)
+    {
+        IReadOnlyList<ReportFile> files = ReportFiles.Of(r);
+        if (session is null || files.Count == 0)
+        {
+            return;
+        }
+
+        DoubleClickGuard.ButtonPressed();
+        Grid.SelectedItem = r;
+        ReportFile file = files[0];
+        if (files.Count > 1)
+        {
+            if (ChoiceDialog.Ask(this, "", "Which file?", [.. files.Select(f => f.Name)], null) is not int pick)
+            {
+                return;
+            }
+
+            file = files[pick];
+        }
+
+        string version = r.LatestCell.Text;
+        bool again = true;
+        while (again)
+        {
+            again = false;
+            VirusTotalCheck check;
+            try
+            {
+                check = await session.VirusTotal.CheckAsync(file, files, ShowReports);
+            }
+#pragma warning disable CA1031 // every error ends up in the log, as in v0.3.0
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                log.Write($"Error: {ex.Message}", LogColor.Red);
+                return;
+            }
+
+            if (closed || check.Answer == VirusTotalAnswer.Report)
+            {
+                return;
+            }
+
+            VirusTotalBoxText text = VirusTotalBoxText.For(check, r.App, version, DateTimeOffset.UtcNow);
+            switch (VirusTotalBox.Ask(this, text))
+            {
+                case VirusTotalBox.Answer.OpenReport:
+                    OpenReport(file);
+                    break;
+                case VirusTotalBox.Answer.Extra:
+                    again = text.Extra == VirusTotalExtra.CheckAgain || SetupWizard.RunKeys(this, session, shell);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The rows shown now: a refresh may have replaced them since the check began.</summary>
+    private void ShowReports()
+    {
+        foreach (AppRow r in Grid.Items.SourceCollection.OfType<AppRow>())
+        {
+            session!.VirusTotal.Show(r);
+        }
+    }
+
+    private void OpenReport(ReportFile file)
+    {
+        try
+        {
+            WebPage.Open(VirusTotalReports.PageOf(file), shell, log);
+        }
+#pragma warning disable CA1031 // Windows can refuse: that lands in the log, as in Quick
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            log.Write($"Error: {ex.Message}", LogColor.Red);
+        }
+    }
 
     private async Task UpdateSelectedAsync()
     {
@@ -800,7 +918,7 @@ public partial class MainWindow : Window
         return d as T;
     }
 
-    /// <summary>The button at the end of a row: opens the right-click menu below it.</summary>
+    /// <summary>The button next to a row's status: opens the right-click menu below it.</summary>
     private void RowMore_Click(object sender, RoutedEventArgs e)
     {
         if (busy || sender is not Button { DataContext: AppRow r } button)

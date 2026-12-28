@@ -37,13 +37,14 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **Careful downloads:** only over https, into your downloads folder, using just the plain file name from the release (so a release can't write anywhere else). Each file is checked against the SHA-256 the release publishes (`file.sha256`, `SHA256SUMS`, `checksums.txt`) or, without one, against the SHA-256 GitHub lists for the file, and a mismatch deletes the download. The downloaded file keeps Windows' "downloaded from the internet" mark.
 - **Safe links:** Release page, What's new and the other links only open when they are `https://` web addresses, so a release server can't make Windows open a network path or a program.
 - **Honest about antivirus:** if Windows Security removes a download, Wintainium shows the detection name and the published hash, and offers a VirusTotal lookup and Microsoft's false-positive form. It never restores files, allows threats or adds exclusions on its own.
+- **VirusTotal scores:** **Check** on a row looks up the app's latest file by its SHA-256 and shows how many antivirus engines flag it, such as 0/67. It needs a free key of your own; without one it opens the report in your browser. See [VirusTotal key](#virustotal-key-optional).
 - **One-click updates:** click **UPDATE** on a row, or **Update all** and deselect what you want to leave out. A progress bar shows the download, with **Cancel** until the backup starts.
 - **Skip and undo:** **Skip this version** hides an update until a newer one is out. **Undo last update...** goes back to the version before a zip update and keeps saves and settings changed since.
 - **Get apps:** select apps in a searchable list of known emulators and tools and press **Install**. See [Get apps](#get-apps).
 - **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have. A setup file (`.msi`, or a setup `.exe`) is run, and the installed app is tracked.
 - **Edit window:** an app's name, folders, releases, file and update method in one place, almost all by clicking.
 - **Tags:** each app shows where its updates come from (GitHub, GitLab, itch.io and so on), and you can add tags of your own. Click a tag to filter the list, or right-click it to change its color. **Tags** next to the search lists them all, and **Manage tags** there adds new ones, changes colors and deletes the ones you no longer want.
-- **Clean window:** search, an "Only show updates" filter, a short toolbar, a menu on each row (right-click, or the **...** at its end) with What's new, Launch, Open folder and more, and a log that stays folded until you open it or something goes wrong. The list appears at once from the last check, then refreshes in place. The font is Montserrat, or Segoe UI if you choose it in Setup.
+- **Clean window:** search, an "Only show updates" filter, a short toolbar, a menu on each row (right-click, or the **...** next to its status) with What's new, Launch, Open folder and more, and a log that stays folded until you open it or something goes wrong. The list appears at once from the last check, then refreshes in place. The font is Montserrat, or Segoe UI if you choose it in Setup.
 - **Mods and data packs too:** a release with no program inside (a widescreen patch, a texture pack) is tracked by the release you installed, and flagged when a newer one is published.
 - **Easy start:** download one file, `Wintainium.exe`, and double-click it. It installs itself for your user (no admin rights), and a short setup wizard asks where new apps should go, walks you through an optional no-permission GitHub token, finds the apps you already have, and adds shortcuts.
 - **Scan your PC:** **Scan** finds apps Wintainium recognizes, programs that came from GitHub, GitLab, Codeberg or itch.io, and the apps Windows lists as installed, and adds the ones you select in one go. Read-only until you click Add.
@@ -51,7 +52,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 
 ## Contents
 
-[Features](#features) - [Before you run it](#before-you-run-it) - [Official downloads](#official-downloads) - [Install](#install) - [Updating and uninstalling](#updating-and-uninstalling) - [Use](#use) - [Get apps](#get-apps) - [Your app list](#your-app-list) - [GitHub token](#github-token-optional) - [Find what you have](#find-what-you-have) - [Notes and limits](#notes-and-limits) - [Tests](#tests) - [Security](#security) - [Contributing](#contributing)
+[Features](#features) - [Before you run it](#before-you-run-it) - [Official downloads](#official-downloads) - [Install](#install) - [Updating and uninstalling](#updating-and-uninstalling) - [Use](#use) - [Get apps](#get-apps) - [Your app list](#your-app-list) - [GitHub token](#github-token-optional) - [VirusTotal key](#virustotal-key-optional) - [Find what you have](#find-what-you-have) - [Notes and limits](#notes-and-limits) - [Tests](#tests) - [Security](#security) - [Contributing](#contributing)
 
 ## Before you run it
 
@@ -193,6 +194,15 @@ Wintainium asks for a **classic token with no scopes** (no boxes selected). A to
 
 The token is saved to `wintainium-token.xml`, encrypted with Windows DPAPI so only your Windows account on this PC can read it. Wintainium reminds you a week before it expires.
 
+## VirusTotal key (optional)
+
+**Check** in the **VirusTotal** column looks up an app's latest file and shows how many of about 70 antivirus engines flag it. That needs a free [VirusTotal](https://www.virustotal.com) account and its API key: paste it in step 3 of the setup wizard (**More > Setup**), which saves it only when VirusTotal accepts it. Without a key, **Check** offers the report in your browser.
+
+- Only the file's SHA-256 is sent, never the file. It comes from GitHub, so apps from other sites show "-".
+- A free key allows 4 checks a minute and 500 a day, so scores are never fetched on their own. VirusTotal's free keys are for personal, non-commercial use.
+- A score is a hint, not proof: a few flags are often false alarms, and 0 doesn't prove that a file is safe. It never stops or starts an update.
+- Scores are kept until Wintainium is closed and aren't saved. The key is saved to `wintainium-virustotal.xml`, encrypted like the GitHub token, and only sent to virustotal.com.
+
 ## Find what you have
 
 Click **Scan** (or use step 4 of the setup wizard). Wintainium looks for:
@@ -221,7 +231,7 @@ It only reads files. You select what to add, can rename entries, and **Scan anot
 dotnet test Wintainium.sln
 ```
 
-The tests mock the release servers and Windows-only parts, so they also run on Linux and macOS (a few that need NTFS or Windows permissions only run on Windows). They cover status detection (including a golden table recorded from v0.3.0), every release source, the cache and its fallback when a site is down, GitHub token checks, the data files, scan results and recognized apps, downloads, checksums, safe download names, https-only downloads and links, quarantine handling, zip installs and backups, Add app, the setup wizard's and scan window's logic, and installing, updating and uninstalling Wintainium itself. The windows are clicked through by a separate test (`tests/Wintainium.WindowTest`) that the GitHub build runs on Windows.
+The tests mock the release servers and Windows-only parts, so they also run on Linux and macOS (a few that need NTFS or Windows permissions only run on Windows). They cover status detection (including a golden table recorded from v0.3.0), every release source, the cache and its fallback when a site is down, GitHub token checks, VirusTotal lookups and limits, the data files, scan results and recognized apps, downloads, checksums, safe download names, https-only downloads and links, quarantine handling, zip installs and backups, Add app, the setup wizard's and scan window's logic, and installing, updating and uninstalling Wintainium itself. The windows are clicked through by a separate test (`tests/Wintainium.WindowTest`) that the GitHub build runs on Windows.
 
 To build the release downloads (runs the tests, publishes the single-file `Wintainium.exe`, and writes `dist\Wintainium.exe`, `dist\Wintainium-<version>-portable.zip` and a `.sha256` for each):
 
