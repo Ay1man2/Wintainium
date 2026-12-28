@@ -23,6 +23,11 @@ public sealed record AddRelease(bool Prerelease, ReleaseInfo? Latest, string Pro
     public ReleaseAsset? DefaultFile => Files.Count == 1 ? Files[0] : Suggested;
 }
 
+/// <summary>Where a setup is known to put an app.</summary>
+/// <param name="Program">The program people open.</param>
+/// <param name="Exe">The file its version is read from, mostly the same.</param>
+public sealed record UsualPlace(string Program, string Exe);
+
 /// <summary>
 /// Every answer Add app needs, filled in with its default. The window shows them and changes the ones
 /// the person edits; <see cref="AddApp.CarryOutAsync"/> does the rest.
@@ -101,6 +106,12 @@ public sealed class AddPlan
 
     /// <summary>File names the main program is known to have.</summary>
     public IReadOnlyList<string> Programs { get; init; } = [];
+
+    /// <summary>For a setup: where it is known to put the app, offered before anything else that is found.</summary>
+    public IReadOnlyList<UsualPlace> Places { get; init; } = [];
+
+    /// <summary>For one of several setups: which one it is (<see cref="InstalledQuestion.Step"/>).</summary>
+    public string Step { get; set; } = "";
 
     /// <summary>With no program in the download, track it by release as a mod or data pack (A-07).</summary>
     public bool PackWithoutProgram { get; set; } = true;

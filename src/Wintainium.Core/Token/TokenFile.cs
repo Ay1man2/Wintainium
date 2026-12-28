@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using Wintainium.Core.Json;
 
 namespace Wintainium.Core.Token;
 
@@ -115,6 +116,11 @@ public static class TokenFile
                         new XElement(Ps + "SS", new XAttribute("N", "Token"), hex),
                         expires))));
 
+        SaveGate.Files.Run(() => Save(doc, path));
+    }
+
+    private static void Save(XDocument doc, string path)
+    {
         string full = Path.GetFullPath(path);
         string temp = full + "." + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".tmp";
         try

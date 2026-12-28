@@ -93,6 +93,7 @@ public static class Palette
     public static readonly Brush Amber = Make("#F9E2AF");
     public static readonly Brush Red = Make("#F38BA8");
     public static readonly Brush Muted = Make("#A6ADC8");
+    public static readonly Brush Accent = Make("#CBA6F7");
     public static readonly Brush Dim = Make("#6C7086");
 
     private static readonly Dictionary<LogColor, Brush> Map = new()

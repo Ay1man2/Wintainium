@@ -5,6 +5,7 @@ using Wintainium.Core.Releases;
 using Wintainium.Core.Scan;
 using Wintainium.Core.Status;
 using Wintainium.Core.Token;
+using Wintainium.Core.VirusTotal;
 
 namespace Wintainium.Core.Session;
 
@@ -32,6 +33,7 @@ public sealed class AppSession : IDisposable
         Cache = ReleaseCache.Load(data.CacheFile);
         Token = new TokenStore(data.TokenFile, protector);
         List = AppList.Load(data.AppsFile, log);
+        VirusTotal = new VirusTotalReports(ownsHttp ? VirusTotalClient.NewHttpClient() : http, new VirusTotalKeyStore(data.VirusTotalKeyFile, protector), TimeProvider.System, log);
     }
 
     public DataFolder Data { get; }
@@ -47,6 +49,8 @@ public sealed class AppSession : IDisposable
     public ReleaseCache Cache { get; }
 
     public TokenStore Token { get; }
+
+    public VirusTotalReports VirusTotal { get; }
 
     /// <summary>The rows of the last refresh, in grid order. While one runs with a display, the rows it shows.</summary>
     public IReadOnlyList<AppRow> Rows { get; private set; } = [];
@@ -69,6 +73,7 @@ public sealed class AppSession : IDisposable
         var data = new DataFolder(dataFolder);
         Directory.CreateDirectory(data.Path);
         data.MigrateLegacyFiles(log);
+        data.DeleteLeftovers(DateTime.UtcNow);
         bool owns = http is null;
         http ??= NewHttpClient();
         try
@@ -207,6 +212,7 @@ public sealed class AppSession : IDisposable
         Installed = installed,
         DownloadDir = DownloadDir,
         EmuDeckExe = EmuDeckExe,
+        InstalledSevenZip = () => SevenZipFinder.Find(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), this.installed),
     };
 
     public Updater Updater(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null) =>
@@ -222,8 +228,11 @@ public sealed class AppSession : IDisposable
     }
 
     /// <summary>Get apps: the known apps, installed the same way as with <see cref="AddApp"/>.</summary>
-    public GetApps GetApps(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null) =>
-        new(Catalog.LoadBuiltIn(), l => AddApp(prompts, shell, threats, l), log ?? Log, File.Exists(InstallContext(prompts, shell).SevenZip));
+    public GetApps GetApps(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null)
+    {
+        InstallContext ctx = InstallContext(prompts, shell);
+        return new(Catalog.LoadBuiltIn(), l => AddApp(prompts, shell, threats, l, installed), log ?? Log, () => File.Exists(ctx.SevenZip));
+    }
 
     /// <summary>Looks one app up with the saved token, without the cache.</summary>
     internal async Task<ReleaseInfo?> LatestReleaseAsync(AppEntry entry, CancellationToken cancel)
@@ -260,6 +269,7 @@ public sealed class AppSession : IDisposable
         if (ownsHttp)
         {
             Http.Dispose();
+            VirusTotal.Http.Dispose();
         }
     }
 }

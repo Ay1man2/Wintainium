@@ -25,7 +25,7 @@
                   </Grid.RowDefinitions>
                   <!-- long texts scroll; the question itself always stays visible below them -->
                   <DockPanel x:Name="text">
-                    <TextBlock DockPanel.Dock="Bottom" Text="{TemplateBinding Question}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="14"/>
+                    <TextBlock x:Name="question" DockPanel.Dock="Bottom" Text="{TemplateBinding Question}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="14"/>
                     <ScrollViewer x:Name="scroll" MaxHeight="200" VerticalScrollBarVisibility="Auto" Focusable="False">
                       <StackPanel>
                         <TextBlock x:Name="context" Text="{TemplateBinding Context}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
@@ -46,6 +46,7 @@
               <Setter TargetName="text" Property="Grid.RowSpan" Value="2"/>
               <Setter TargetName="scroll" Property="MaxHeight" Value="Infinity"/>
             </Trigger>
+            <Trigger Property="Question" Value=""><Setter TargetName="question" Property="Visibility" Value="Collapsed"/></Trigger>
             <Trigger Property="Context" Value=""><Setter TargetName="context" Property="Visibility" Value="Collapsed"/></Trigger>
             <Trigger Property="Details" Value=""><Setter TargetName="details" Property="Visibility" Value="Collapsed"/></Trigger>
           </ControlTemplate.Triggers>

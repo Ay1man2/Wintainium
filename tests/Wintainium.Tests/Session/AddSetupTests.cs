@@ -59,6 +59,7 @@ public sealed class AddSetupTests : IDisposable
     private static string? TakeLikely(InstalledQuestion q)
     {
         FoundPrograms found = q.Find();
+        Assert.False(found.Sure); // only a known app's usual place is
         return found.Likely is int i ? found.Programs[i] : null;
     }
 

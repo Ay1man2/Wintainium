@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Wintainium.Core.Status;
@@ -7,6 +8,13 @@ public static partial class VersionCompare
 {
     /// <summary>The release tag without its leading non-digits ("v2.9.181" -> "2.9.181").</summary>
     public static string TagNumber(string tag) => LeadingNonDigits().Replace(tag ?? "", "");
+
+    /// <summary>
+    /// The installed version the way the app's releases write it (X-46). Brave puts Chromium's version in front:
+    /// its release 1.101.68 installs 159.1.101.68. Only for Brave, since other apps do start with a large number.
+    /// </summary>
+    public static string AsReleased(string installed, string repo) =>
+        string.Equals(repo, "brave/brave-browser", StringComparison.OrdinalIgnoreCase) ? ChromiumFirst().Replace(installed ?? "", "") : installed ?? "";
 
     /// <summary>
     /// True when the installed version is that release (X-10). v0.3.0 used a substring test,
@@ -75,6 +83,45 @@ public static partial class VersionCompare
         return null;
     }
 
+    /// <summary>
+    /// True when the program calls itself a test version (alpha, beta, preview, rc) that comes before this release
+    /// of the same number: 1.0.0-rc.2 before 1.0.0-rc.3 and before 1.0.0 (X-48). Some programs keep such a name in
+    /// the release after it, so this alone doesn't make an update: the dates have to agree.
+    /// </summary>
+    public static bool IsOlderTestVersion(string installed, string release)
+    {
+        Match a = TestVersion().Match(installed ?? "");
+        Match b = TestVersion().Match(release ?? "");
+        if (!a.Groups["word"].Success || !b.Success || TrailingZeros().Replace(a.Groups["n"].Value, "") != TrailingZeros().Replace(b.Groups["n"].Value, ""))
+        {
+            return false;
+        }
+
+        if (!b.Groups["word"].Success)
+        {
+            return true;
+        }
+
+        string wordA = a.Groups["word"].Value;
+        string wordB = b.Groups["word"].Value;
+        if (string.Equals(wordA, wordB, StringComparison.OrdinalIgnoreCase))
+        {
+            // "beta" next to "beta.4" doesn't say which beta it is
+            return int.TryParse(a.Groups["count"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int x)
+                && int.TryParse(b.Groups["count"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int y) && x < y;
+        }
+
+        int rankA = Array.FindIndex(TestWords, w => string.Equals(w, wordA, StringComparison.OrdinalIgnoreCase));
+        int rankB = Array.FindIndex(TestWords, w => string.Equals(w, wordB, StringComparison.OrdinalIgnoreCase));
+        return rankA >= 0 && rankA < rankB;
+    }
+
+    /// <summary>True for a release that is a test version itself, such as 1.0.0-rc.3.</summary>
+    public static bool IsTestVersion(string release) => TestVersion().Match(release ?? "").Groups["word"].Success;
+
+    /// <summary>In the order they come out; where "preview" belongs differs between projects.</summary>
+    private static readonly string[] TestWords = ["alpha", "beta", "rc"];
+
     /// <summary>The comparison v0.3.0 made, kept so tests can show exactly where v0.4.0 differs.</summary>
     internal static bool? IsOlderV030(string installed, string release)
     {
@@ -110,8 +157,18 @@ public static partial class VersionCompare
     [GeneratedRegex(@"^\d+(\.\d+){1,3}")]
     private static partial Regex VersionPrefix();
 
+    /// <summary>1.0.0-rc.2, or 1.0.0 with nothing after it; a build number or commit after "+" doesn't count.</summary>
+    [GeneratedRegex(@"^v?(?<n>\d+(?:\.\d+)+)(?:[-._ ]?(?<word>alpha|beta|preview|pre|rc)[-._ ]?(?<count>\d+)?(?![a-z\d])|(?=\+|$))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TestVersion();
+
+    [GeneratedRegex(@"(?:\.0+)+$")]
+    private static partial Regex TrailingZeros();
+
     [GeneratedRegex(@"^(\d+\.\d+\.\d+)\.windows\.(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WindowsWord();
+
+    [GeneratedRegex(@"^\d{2,}\.(?=\d+\.\d+\.\d+$)")]
+    private static partial Regex ChromiumFirst();
 
     [GeneratedRegex(@"^[^\d]*")]
     private static partial Regex LeadingNonDigits();

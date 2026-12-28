@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Wintainium.Core.Data;
 using Wintainium.Core.Releases;
+using Wintainium.Core.VirusTotal;
 
 namespace Wintainium.Core.Status;
 
@@ -24,6 +25,7 @@ public sealed class AppRow : INotifyPropertyChanged
     private string page = "";
     private IReadOnlyList<ReleaseAsset> assets = [];
     private string notes = "";
+    private VirusTotalCell virusTotal = VirusTotalCell.Empty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -80,6 +82,20 @@ public sealed class AppRow : INotifyPropertyChanged
     public IReadOnlyList<ReleaseAsset> Assets { get => assets; init => assets = value; }
 
     public string Notes { get => notes; init => notes = value; }
+
+    /// <summary>The VirusTotal column, filled in by <see cref="VirusTotalReports.Show"/>.</summary>
+    public VirusTotalCell VirusTotal
+    {
+        get => virusTotal;
+        set
+        {
+            if (virusTotal != value)
+            {
+                virusTotal = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VirusTotal)));
+            }
+        }
+    }
 
     /// <summary>Wintainium's own entry.</summary>
     public bool Self => Entry.IsSelf;

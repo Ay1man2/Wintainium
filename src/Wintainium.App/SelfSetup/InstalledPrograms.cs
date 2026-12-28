@@ -62,6 +62,7 @@ internal sealed class InstalledPrograms : IInstalledPrograms
                         $@"{hive}\{view}\{name}", Text("DisplayName"), Text("DisplayIcon"), Text("InstallLocation"), Text("DisplayVersion") + "|" + Text("InstallDate"))
                     {
                         IsApp = true,
+                        ForWholePc = hive == RegistryHive.LocalMachine,
                         Version = Text("DisplayVersion"),
                         Date = Text("InstallDate"),
                         Publisher = Text("Publisher"),

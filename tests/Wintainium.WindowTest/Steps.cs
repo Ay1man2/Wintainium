@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Automation;
 
 namespace Wintainium.WindowTest;
@@ -24,10 +25,13 @@ internal static class Steps
         ("right-click menu", RightClickMenu),
         ("skip a version", SkipVersion),
         ("font choice", FontChoice),
+        ("virustotal", VirusTotal),
         ("edit app", EditApp),
         ("tags", Tags),
         ("menus and log", MenusAndLog),
         ("switch away", SwitchAway),
+        ("sorting", Sorting), // stays sorted, so it goes last
+        ("close while updating", CloseWhileUpdating),
         ("close", Close),
     ];
 
@@ -223,22 +227,36 @@ internal static class Steps
         app.Shot("open");
         True(AppWindow.Ticks(get).Count > 3 && AppWindow.Ticks(get).All(t => !t.Ticked), "apps should be offered, none ticked");
         True(!AppWindow.IsOn(get, "Install"), "Install is on with nothing ticked");
+        AppWindow.Tick(get, "PC gaming pack");
+        app.WaitFor("the pack to select its apps", () => AppWindow.IsOn(get, "Install 5 apps"));
+        True(AppWindow.Ticks(get).Where(t => t.Ticked).Select(t => t.Name).Order(StringComparer.Ordinal).SequenceEqual(["Heroic Games Launcher", "Moonlight", "PC gaming pack", "Playnite", "Prism Launcher", "Sunshine"]), "the pack should select its apps");
+        app.WaitForText(get, "3 apps open their own setup");
+        app.Shot("pack");
+        AppWindow.Tick(get, "Moonlight");
+        app.WaitForText(get, "4 of 5 selected");
+        AppWindow.Tick(get, "PC gaming pack");
+        app.WaitFor("the pack to let go of its apps", () => AppWindow.Ticks(get).All(t => !t.Ticked) && !AppWindow.IsOn(get, "Install"));
         app.Type(get, "SearchBox", "no such app");
-        app.WaitFor("the search to leave nothing", () => AppWindow.Ticks(get).Count == 0);
+        app.WaitFor("the search to leave nothing", () => !AppTicks(get).Any());
         app.Type(get, "SearchBox", "MELON");
-        app.WaitFor("the search to leave one app", () => AppWindow.Ticks(get).Select(t => t.Name).SequenceEqual([wanted]));
+        app.WaitFor("the search to leave one app", () => AppTicks(get).SequenceEqual([wanted]));
         AppWindow.Tick(get, wanted);
         app.WaitFor("Install to be on", () => AppWindow.IsOn(get, "Install"));
         app.Shot("ticked");
         app.Press(get, "Install");
         app.WaitForText(get, "Not installed");
         app.WaitForText(get, "Could not read the releases");
-        app.WaitFor("Install to be back", () => AppWindow.IsOn(get, "Install"));
+        app.WaitForText(get, "Nothing was installed");
         app.Shot("no-network");
+        app.Press(get, "More apps");
+        app.WaitFor("Install to be back", () => AppWindow.IsOn(get, "Install"));
         app.Answer(get, "Cancel");
         app.WaitUntilReady();
         True(data.ListUnchanged, "a failed install changed wintainium-apps.json");
     }
+
+    /// <summary>The apps that can be ticked. A search hides the packs, but UI Automation still finds them.</summary>
+    private static IEnumerable<string> AppTicks(AutomationElement get) => AppWindow.Ticks(get).Select(t => t.Name).Where(n => !n.EndsWith(" pack", StringComparison.Ordinal));
 
     /// <summary>The toolbar's Scan opens the scan window; it lists what Windows says is installed, and closing it adds nothing.</summary>
     private static void Scan(AppWindow app, SampleData data)
@@ -314,6 +332,27 @@ internal static class Steps
         app.Answer(setup, "Cancel");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>Check without a key offers one; Setup opens on the keys, and a key that can't be tried isn't saved.</summary>
+    private static void VirusTotal(AppWindow app, SampleData data)
+    {
+        string check = $"Check {SampleData.Updatable} on VirusTotal";
+        True(app.RowButtons().Where(b => b.EndsWith(" on VirusTotal", StringComparison.Ordinal)).SequenceEqual([check]), "only a file with a SHA-256 can be checked");
+        app.PressRowButton(check);
+        AutomationElement box = app.Dialog("To see the score here in the main window");
+        app.Shot("no-key");
+        app.Press(box, "Add a key");
+        AutomationElement keys = app.Dialog("Free keys (both optional)");
+        True(AppWindow.IsShown(keys, "Done") && !AppWindow.IsShown(keys, "Back"), "only the step with the keys should open");
+        app.Type(keys, "KeyBox", new string('0', 64));
+        app.Press(keys, "Check and save the VirusTotal key");
+        app.WaitForText(keys, "Could not reach VirusTotal");
+        app.Shot("key");
+        app.Answer(keys, "Cancel");
+        True(!File.Exists(Path.Combine(data.Folder, "wintainium-virustotal.xml")), "a key that wasn't accepted was saved");
+        True(app.RowButtons().Contains(check), "Check should still be there");
+        app.WaitUntilReady();
     }
 
     /// <summary>Cancel changes nothing; Save writes the name, file and methods, and keeps the saved lookup.</summary>
@@ -492,6 +531,31 @@ internal static class Steps
         app.SwitchAway("a row's menu", () => app.RowMenu(SampleData.UpToDate), () => app.MenuIsOpen);
     }
 
+    private static void Sorting(AppWindow app, SampleData data)
+    {
+        string[] sorted = [.. SampleData.InListOrder.Order(StringComparer.CurrentCultureIgnoreCase)];
+        True(!sorted.Reverse().SequenceEqual(SampleData.InListOrder), "the list looks the same sorted and unsorted, so this step shows nothing");
+        app.SortBy("App");
+        app.WaitForApps(sorted);
+        app.SortBy("App");
+        app.WaitForApps([.. sorted.Reverse()]);
+
+        // a refresh and a saved edit put new rows in the list
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps([.. sorted.Reverse()]);
+        AutomationElement edit = OpenEdit(app, SampleData.Updatable);
+        app.Type(edit, "NewBox", "Sorted");
+        app.Press(edit, "Add tag");
+        app.Answer(edit, "Save");
+        app.WaitUntilReady();
+        app.WaitForApps([.. sorted.Reverse()]);
+        app.Shot("after-edit");
+        data.RestoreList();
+        app.SortBy("App");
+        app.WaitForApps(sorted);
+    }
+
     private static AutomationElement OpenEdit(AppWindow app, string name)
     {
         AppWindow.Press(app.RightClick(name)["Edit..."]);
@@ -527,13 +591,37 @@ internal static class Steps
         app.WaitFor("the log to open again", () => app.Has("LogScroll"));
     }
 
+    /// <summary>During a download, closing asks first, and No keeps it going.</summary>
+    private static void CloseWhileUpdating(AppWindow app, SampleData data)
+    {
+        app.MakeNetworkHang();
+        app.PickFromMenu(SampleData.Updatable, "Update");
+        app.Press(app.Dialog($"How do you want to update {SampleData.Updatable}?"), "Confirm");
+        app.Answer(app.Dialog("Which file?"), "Confirm");
+        app.WaitFor("the download to start", () => app.Has("BtnCancel"));
+        app.AskToClose();
+        AutomationElement question = app.Dialog("Wintainium is still working");
+        app.Shot();
+        app.Answer(question, "No");
+        True(app.Has("BtnCancel"), "the download stopped although closing was answered with No");
+        app.Click("BtnCancel");
+        app.WaitUntilReady();
+        Row(app, SampleData.Updatable, "UPDATE");
+    }
+
+    /// <summary>Closes during a check for updates, which needs no question. A missing program is already shown as missing then.</summary>
     private static void Close(AppWindow app, SampleData data)
     {
         app.Shot();
         IReadOnlyList<string> errors = [.. app.Log.Where(l => l.StartsWith("Error", StringComparison.Ordinal))];
         True(errors.Count == 0, $"the log shows: {string.Join(" / ", errors)}");
+        AppWindow.Press(app.MoreMenu()["Re-check all"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the check to start", () => app.RowTexts(SampleData.Missing).Contains("exe not found ..."));
+        app.Shot("checking");
         int code = app.Close();
         True(code == 0, $"Wintainium exited with code {code}");
+        True(data.TempFiles.Count == 0, $"the data folder still has: {string.Join(", ", data.TempFiles)}");
         True(data.ListUnchanged, "wintainium-apps.json changed although nothing was");
     }
 
