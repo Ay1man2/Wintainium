@@ -22,7 +22,10 @@ public static class AssetRanking
 
     private static readonly Regex Windows = new(@"(?<![a-z])win(dows)?(32|64)?(?![a-z])|msvc|mingw", Options, Timeout);
     private static readonly Regex X64 = new(@"(?<![a-z0-9])(x86[_-]?64|x64|amd64)(?![a-z0-9])|(?<![a-z])win64(?![a-z0-9])", Options, Timeout);
-    private static readonly Regex Arm64 = new(@"(?<![a-z0-9])(arm64|aarch64)(?![a-z0-9])", Options, Timeout);
+    private static readonly Regex Arm64 = new(@"(?:(?<![a-z0-9])|(?<=win|windows|setup|installer))(arm64|aarch64)(?![a-z0-9])", Options, Timeout);
+
+    /// <summary>32-bit ARM, which runs on no PC. A bare "arm" only counts at the end of a name: arm-gcc.zip is a tool for it.</summary>
+    private static readonly Regex Arm32 = new(@"(?<![a-z0-9])(armv[5-7][a-z]*|armhf|armel)(?![a-z0-9])|[-_. ]arm\.[a-z0-9]+$", Options, Timeout);
     private static readonly Regex X86 = new(@"(?<![a-z0-9])(x86|i[3-6]86|ia32|32-?bit)(?![a-z0-9])|(?<![a-z])win32(?![a-z0-9])", Options, Timeout);
     private static readonly Regex WindowsFile = new(@"\.(zip|7z|exe|msi|msix|msixbundle|appx|appxbundle)$", Options, Timeout);
 
@@ -73,12 +76,26 @@ public static class AssetRanking
         return 1000 + (ArchFit(name, os) * 100) + (Is(Windows, name) ? 10 : 0) + (Is(WindowsFile, name) ? 1 : 0);
     }
 
+    /// <summary>The name says the file is for ARM, and not for other PCs too (tool_x64_x86_arm64.exe).</summary>
+    internal static bool IsArm(string name) => (Is(Arm64, name) || Is(Arm32, name)) && !Is(X64, name) && !Is(X86, name);
+
+    /// <summary>The name says the file is for Windows.</summary>
+    internal static bool IsWindows(string name) => Is(Windows, name);
+
+    /// <summary>Debug symbols, sources, checksums and files for other systems: never the program for this PC.</summary>
+    internal static bool IsExtra(string name) => Is(NotTheProgram, name);
+
     // 3 = this PC's architecture, 2 = none named, 1 = runs here (emulated or 32-bit), 0 = won't run here
     private static int ArchFit(string name, Architecture os)
     {
         bool x64 = Is(X64, name);
         bool arm64 = Is(Arm64, name);
         bool x86 = !x64 && Is(X86, name);
+        if (!x64 && !arm64 && !x86 && Is(Arm32, name))
+        {
+            return 0;
+        }
+
         if (os == Architecture.Arm64)
         {
             return arm64 ? 3 : (x64 || x86) ? 1 : 2;

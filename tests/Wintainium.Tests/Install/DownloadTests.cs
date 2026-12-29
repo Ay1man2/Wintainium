@@ -315,7 +315,7 @@ public sealed class DownloadTests : IDisposable
     [Fact]
     public async Task No_matching_download_opens_the_release_page()
     {
-        Assert.Null(await Updater.GetAssetFileAsync(Row("""{ "name": "Tool", "asset": "nothing" }""", Zip)));
+        Assert.Null(await Updater.GetAssetFileAsync(Row("""{ "name": "Tool", "asset": "nothing" }""", new ReleaseAsset("Tool-v1.2.dmg", Base + "Tool-v1.2.dmg"))));
         Assert.Contains("No matching download on that release", rig.Log.AllText, StringComparison.Ordinal);
         Assert.Equal(["https://gh/tool/releases/tag/v1.2"], rig.Shell.Opened);
     }
@@ -581,7 +581,7 @@ public sealed class DownloadTests : IDisposable
     [Fact(DisplayName = "no matching download: UNC page link not opened")]
     public async Task Unc_page_not_opened()
     {
-        AppRow row = Row("""{ "name": "Tool", "asset": "nothing" }""", Zip);
+        AppRow row = Row("""{ "name": "Tool", "asset": "nothing" }""", new ReleaseAsset("Tool-v1.2.dmg", Base + "Tool-v1.2.dmg"));
         row = new AppRow
         {
             Entry = row.Entry, Status = row.Status, Installed = row.Installed, Latest = row.Latest, LatestTag = row.LatestTag,

@@ -214,6 +214,9 @@
                   <Setter TargetName="pill" Property="Background" Value="#26352B"/>
                   <Setter TargetName="pt" Property="Foreground" Value="#A6E3A1"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="no Windows file">
+                  <Setter TargetName="pill" Property="ToolTip" Value="The latest release only has files for other systems, such as Mac or Linux. UPDATE shows as soon as there is one for Windows."/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="can't track">
                   <Setter TargetName="pill" Property="Background" Value="#3F5178"/>
                   <Setter TargetName="pt" Property="Foreground" Value="#D6E4FF"/>

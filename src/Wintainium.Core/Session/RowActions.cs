@@ -123,7 +123,8 @@ public static partial class RowActions
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(prompts);
-        return row.Status == Statuses.Update || prompts.Confirm($"{row.App} is {row.Status}. Run its update anyway?");
+        string why = row.Status == Statuses.NoWindowsFile ? $"The latest release of {row.App} has no Windows file." : $"{row.App} is {row.Status}.";
+        return row.Status == Statuses.Update || prompts.Confirm($"{why} Run its update anyway?");
     }
 
     /// <summary>X-28: the row's release is not shown as an update until a newer one comes out. True when saved.</summary>
