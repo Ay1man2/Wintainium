@@ -180,8 +180,12 @@ internal sealed class AppWindow : IDisposable
         AutomationElement name = Wait("the file name box", () => All(picker, ControlType.Edit)
             .FirstOrDefault(e => e.Current.AutomationId is "1001" or "1148" && e.Current.IsEnabled));
         var box = (ValuePattern)name.GetCurrentPattern(ValuePattern.Pattern);
-        box.SetValue(file);
-        WaitFor("the path to be typed", () => box.Current.Value == file);
+
+        // real keys: the window ignores a value that is only set, and keeps the name it suggested
+        name.SetFocus();
+        WaitFor("the file name box to have the keyboard", () => name.Current.HasKeyboardFocus);
+        Native.TypeOver(file);
+        WaitFor("the path to be typed", () => box.Current.Value == file, () => $"the box says \"{box.Current.Value}\"");
         Press(Wait("the main button", () => picker.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.AutomationIdProperty, "1"))));
         WaitFor($"Windows' \"{title}\" window to close", () => !Native.VisibleWindows(process.Id).Any(w => w.Title == title));
     }

@@ -20,7 +20,8 @@ public sealed class ListTransferTests : IDisposable
         .Replace("%APPDATA%", $@"C:\Users\{user}\AppData\Roaming", StringComparison.OrdinalIgnoreCase)
         .Replace("%USERPROFILE%", $@"C:\Users\{user}", StringComparison.OrdinalIgnoreCase);
 
-    private ListImport.ThisPc Pc => new(@"D:\New", Vars("new"), files.Contains, [@"C:\Users\new", @"C:\Users\new\Desktop", @"C:\Windows"]);
+    private ListImport.ThisPc Pc => new(@"D:\New", Vars("new"), files.Contains, [@"C:\Users\new", @"C:\Users\new\Desktop", @"C:\Windows"],
+        [@"C:\Windows", @"C:\Users\new\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup", @"D:\Wintainium\"]);
 
     private AppList List(string json = "[]")
     {
@@ -128,6 +129,12 @@ public sealed class ListTransferTests : IDisposable
     [InlineData(@"\\\\?\\C:\\a.exe")]
     [InlineData(@"C:\\apps\\..\\Windows\\a.exe")]
     [InlineData(@"C:\\a.exe:hidden")]
+    [InlineData(@"C:\\Users\\new\\\\Desktop\\a.exe")]
+    [InlineData(@"C:\\Users\\new//Desktop\\a.exe")]
+    [InlineData(@"C:\\Users\\new\\Desktop.\\a.exe")]
+    [InlineData(@"C:\\Users\\new\\Desktop \\a.exe")]
+    [InlineData(@"C:\\Users\\new\\DESKTO~1\\a.exe")]
+    [InlineData(@"D:\\a.exe.")]
     [InlineData("a.exe")]
     [InlineData("https://example.org/a.exe")]
     [InlineData("")]
@@ -176,8 +183,64 @@ public sealed class ListTransferTests : IDisposable
     [InlineData(@"C:\\Users\\new\\Desktop\\a.exe")]
     [InlineData(@"C:\\Users\\a.exe")]
     [InlineData(@"D:\\a.exe")]
+    [InlineData(@"C:/Users/new/Desktop/a.exe")]
+    [InlineData(@"C:\\windows\\System32\\a.exe")]
+    [InlineData(@"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\a.exe")]
+    [InlineData(@"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\A\\a.exe")]
+    [InlineData(@"D:\\Wintainium\\a.exe")]
+    [InlineData(@"D:\\Wintainium\\A\\a.exe")]
+    [InlineData(@"D:\\New\\a.exe")]
     public void Updates_never_unpack_over_a_shared_folder(string exe) =>
         Assert.Equal(["download", "page"], One($$"""{ "name": "A", "exe": "{{exe}}", "source": "github", "repo": "a/b", "update": ["zip", "page"] }""").Update);
+
+    [Fact]
+    public void A_portable_copy_can_have_its_apps_next_to_it()
+    {
+        const string app = """[{ "name": "A", "exe": "%WINTAINIUM_APPS%\\A\\a.exe", "source": "github", "repo": "a/b", "update": ["zip"] }]""";
+        ListImport found = ListImport.Parse(app, List(), Pc with { InstallRoot = @"D:\Wintainium\Apps" });
+        Assert.Equal(["zip"], found.Items[0].Entry.Update);
+    }
+
+    [Fact]
+    public void The_same_program_is_recognized_in_another_spelling() =>
+        Assert.Equal("K", Import("""[{ "name": "Other", "exe": "d:/k/K.exe", "source": "manual" }]""", List("""[{ "name": "K", "exe": "D:\\K\\k.exe", "source": "manual" }]""")).Items[0].SamePageAs);
+
+    [Theory]
+    [InlineData(""" "source": "github", "repo": "a/b" """, "https://github.com/a/b/wiki", true)]
+    [InlineData(""" "source": "github", "repo": "a/b" """, "https://github.com/a/bad", false)]
+    [InlineData(""" "source": "github", "repo": "a/b" """, "https://github.com/a/b/%2e%2e/bad", false)]
+    [InlineData(""" "source": "github", "repo": "a/b" """, "https://evil.example/github.com/a/b", false)]
+    [InlineData(""" "source": "gitlab", "api": "https://git.example/api/v4/projects/a%2Fb/releases" """, "https://www.videolan.org/vlc", false)]
+    [InlineData(""" "source": "dolphin", "api": "https://dolphin-emu.org/update/latest/beta" """, "https://dolphin-emu.org/download/", true)]
+    public void Another_page_than_the_one_shown_is_left_out(string source, string url, bool kept)
+    {
+        ImportItem item = Import($$"""[{ "name": "A", "exe": "D:\\A\\a.exe", "url": "{{url}}", {{source}} }]""").Items[0];
+        Assert.Equal(kept ? (url, "") : ("", "its other web page"), (item.Entry.Url, item.LeftOut));
+    }
+
+    [Theory]
+    [InlineData(""" "source": "gitlab", "api": "https://git.example/api/v4/projects/a%2Fb/releases" """, "git.example/a/b")]
+    [InlineData(""" "source": "gitea", "api": "https://git.example:8443/api/v1/repos/a/b/releases/latest" """, "git.example:8443/a/b")]
+    [InlineData(""" "source": "gitea", "api": "https://g\u0456thub.com/api/v1/repos/a/b/releases/latest" """, "xn--gthub-n2e.com/a/b")]
+    [InlineData(""" "source": "manual", "url": "https://g\u0456thub.com/a" """, "xn--gthub-n2e.com/a")]
+    public void Both_steps_show_the_same_real_address(string source, string page)
+    {
+        ImportItem item = Import($$"""[{ "name": "A", "exe": "D:\\A\\a.exe", {{source}} }]""").Items[0];
+        Assert.Equal((page, "https://" + page), (item.Page, KnownApp.ForMissing(item.Entry, []).Page));
+    }
+
+    [Theory]
+    [InlineData(@"^foo-setup\.exe$", "setup", false)]
+    [InlineData(@"^foo.*\.msi$", "setup", false)]
+    [InlineData(@"^foo\.zip$", "zip", false)]
+    [InlineData(@"^foo-portable\.exe$", "zip", false)]
+    [InlineData(@"^foo\.exe$", "zip", true)]
+    [InlineData("", "zip", true)]
+    public void A_setup_is_announced(string asset, string how, bool maybe)
+    {
+        KnownApp app = KnownApp.ForMissing(new AppEntry { Name = "Foo", Source = "github", Repo = "a/foo", Asset = asset, Update = ["download", "page"] }, []);
+        Assert.Equal((how, maybe), (app.How, app.MayBeSetup));
+    }
 
     [Fact]
     public void Texts_are_cleaned()

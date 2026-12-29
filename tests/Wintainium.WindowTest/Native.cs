@@ -114,6 +114,10 @@ internal static class Native
         keybd_event(VkEscape, 0, KeyUp, UIntPtr.Zero);
     }
 
+    /// <summary>Replaces what is in the box that has the keyboard.</summary>
+    public static void TypeOver(string text) => System.Windows.Forms.SendKeys.SendWait(
+        "^a" + string.Concat(text.Select(c => "+^%~(){}[]".Contains(c, StringComparison.Ordinal) ? $"{{{c}}}" : c.ToString())));
+
     /// <summary>Saves the whole screen. False when the picture is a single colour, so there was no screen to see.</summary>
     public static bool Screenshot(string file)
     {

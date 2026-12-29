@@ -21,6 +21,9 @@ public sealed record KnownApp(string Name, string About, string How, string Asse
 
     public bool IsSetup => How == "setup";
 
+    /// <summary>The file isn't known yet, and it could be a setup.</summary>
+    public bool MayBeSetup { get; init; }
+
     /// <summary>The entry in the list that has no program on this PC and gets it from this install (X-54); null for a new app.</summary>
     public AppEntry? Replaces { get; init; }
 
@@ -49,16 +52,24 @@ public sealed record KnownApp(string Name, string About, string How, string Asse
         bool gets = EntryEdits.HasDownloads(entry) && (entry.Asset.Length > 0 || entry.Update.Any(m => m.ToLowerInvariant() is "zip" or "installer" or "download"));
         string how = !gets ? "page"
             : entry.Update[0].Equals("installer", StringComparison.OrdinalIgnoreCase) ? "setup"
-            : entry.Asset.Contains(".7z", StringComparison.OrdinalIgnoreCase) ? "7z" : "zip";
+            : entry.Asset.Contains(".7z", StringComparison.OrdinalIgnoreCase) ? "7z"
+            : IsSetupFile(entry.Asset) == true ? "setup" : "zip";
         string page = same.Length > 0 ? same[0].Page
             : source.Source.ToLowerInvariant() switch
             {
                 "github" => $"https://github.com/{entry.Repo}/releases",
-                "gitea" => source.Page,
-                "gitlab" when entry.Api.StartsWith("https://gitlab.com/", StringComparison.OrdinalIgnoreCase) => source.Page,
-                _ => entry.Url,
+                "gitea" or "gitlab" when Links.IsHttps(entry.Api) => "https://" + ListImport.PageOfApi(entry.Api), // what is looked up, as in the import
+                "dolphin" => "https://dolphin-emu.org",
+                _ => Links.ParseHttps(entry.Url) is Uri u ? new UriBuilder(u) { Host = u.IdnHost }.Uri.AbsoluteUri : entry.Url,
             };
-        return new KnownApp(entry.Name, "", how, entry.Asset, page, entry.Prerelease, source, [entry.Exe]) { Replaces = entry };
+        return new KnownApp(entry.Name, "", how, entry.Asset, page, entry.Prerelease, source, [entry.Exe]) { Replaces = entry, MayBeSetup = how == "zip" && IsSetupFile(entry.Asset) is null };
+    }
+
+    /// <summary>What an "asset" pattern says about its file (<see cref="SetupFiles.ByName"/>); null when that shows only after the lookup.</summary>
+    private static bool? IsSetupFile(string pattern)
+    {
+        string file = pattern.TrimEnd('$').Replace("\\", "", StringComparison.Ordinal);
+        return Path.GetExtension(file).ToLowerInvariant() is ".zip" or ".exe" or ".msi" ? SetupFiles.ByName(file) : null;
     }
 
     private static AppEntry NewEntry(KnownApp k) => AddApp.NewEntry(k.Source, k.Name, k.Prerelease);
@@ -182,7 +193,7 @@ public sealed class GetApps
 
         return a.How switch
         {
-            "zip" => new GetRow(a, GetState.Ready, ""),
+            "zip" => new GetRow(a, GetState.Ready, a.MayBeSetup ? "May open its own setup" : ""),
             "setup" => new GetRow(a, GetState.Ready, "Opens its own setup"),
             "7z" when unpacks => new GetRow(a, GetState.Ready, ""),
             "7z" when canGetIt => new GetRow(a, GetState.Ready, "Installs 7-Zip too") { NeedsSevenZip = true },

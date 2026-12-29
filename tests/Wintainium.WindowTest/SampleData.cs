@@ -95,7 +95,7 @@ internal sealed class SampleData : IDisposable
         list["apps"]!.AsArray().Add(new JsonObject
         {
             ["name"] = name,
-            ["exe"] = Program(name, create: false),
+            ["exe"] = $@"C:\Not on this PC\{name}\{name}.exe",
             ["source"] = "github",
             ["repo"] = "example/" + name.Replace(' ', '-'),
             ["update"] = new JsonArray("zip", "page"),

@@ -8,6 +8,7 @@ using Wintainium.Core.Json;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
 using Wintainium.Core.Scan;
+using Wintainium.Core.SelfInstall;
 
 namespace Wintainium.Core.Session;
 
@@ -63,10 +64,25 @@ public sealed partial class ListImport
     /// <param name="Expand">Fills in %VARIABLES%.</param>
     /// <param name="Exists">There is a file or folder at a path.</param>
     /// <param name="BroadFolders">Folders that hold more than one app (<see cref="EntryEdits.BroadFolders"/>).</param>
-    public sealed record ThisPc(string InstallRoot, Func<string, string> Expand, Func<string, bool> Exists, IReadOnlyList<string> BroadFolders)
+    /// <param name="ReservedFolders">Folders that are never an app's own, and neither is anything below them.</param>
+    public sealed record ThisPc(string InstallRoot, Func<string, string> Expand, Func<string, bool> Exists, IReadOnlyList<string> BroadFolders, IReadOnlyList<string> ReservedFolders)
     {
         public static ThisPc Real(string installRoot) =>
-            new(installRoot, AppEntry.Expand, p => File.Exists(p) || Directory.Exists(p), EntryEdits.BroadFolders());
+            new(installRoot, AppEntry.Expand, p => File.Exists(p) || Directory.Exists(p), EntryEdits.BroadFolders(), Reserved());
+
+        /// <summary>Windows itself, what starts at sign-in, and Wintainium.</summary>
+        private static string[] Reserved()
+        {
+            string[] all =
+            [
+                Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                Environment.GetFolderPath(Environment.SpecialFolder.Startup),
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup),
+                AppContext.BaseDirectory,
+                SelfInstaller.InstallDir(),
+            ];
+            return [.. all.Where(f => f.Length > 0)];
+        }
     }
 
     /// <summary>Reads the file. A file that can't be used is explained in <see cref="Problem"/>.</summary>
@@ -280,7 +296,7 @@ public sealed partial class ListImport
         var to = new AppEntry { Name = name };
         string exe = LocalPath(from.Exe, pc) ?? throw new InvalidDataException("the path of its program can't be used");
         to.Exe = exe;
-        string page = TakeSource(from, to);
+        string page = TakeSource(from, to, known, leftOut);
         AppEntry[] same = [.. known.Where(k => SameSource(k, to))];
 
         if (Plain(from.Asset, 300) is { Length: > 0 } asset)
@@ -322,7 +338,7 @@ public sealed partial class ListImport
         }
 
         List<string> update = [.. from.Update.Select(m => m.ToLowerInvariant()).Where(m => Methods.Contains(m)).Distinct()];
-        if (update.Contains("zip") && IsBroad(pc.Expand(folder), pc.BroadFolders))
+        if (update.Contains("zip") && IsShared(pc.Expand(folder), pc))
         {
             // unpacking there would write over much more than this app
             update[update.IndexOf("zip")] = "download";
@@ -360,7 +376,7 @@ public sealed partial class ListImport
             MoveFromMissingDrive(to, folder, pc);
         }
 
-        string twin = list.Entries.FirstOrDefault(e => SameSource(e, to) || pc.Expand(e.Exe).Equals(pc.Expand(to.Exe), StringComparison.OrdinalIgnoreCase))?.Name ?? "";
+        string twin = list.Entries.FirstOrDefault(e => SameSource(e, to) || SamePath(pc.Expand(e.Exe), pc.Expand(to.Exe)))?.Name ?? "";
         return new ImportItem(to, page, here, twin, string.Join(", ", leftOut));
 
         void TakeKnown(string field, string words)
@@ -386,7 +402,7 @@ public sealed partial class ListImport
         known.Json.GetStringList("exe").FirstOrDefault(e => !e.Contains('{', StringComparison.Ordinal) && pc.Exists(pc.Expand(e)));
 
     /// <summary>Copies where the releases come from, when it is a place Wintainium can look at. Returns the page to show.</summary>
-    private static string TakeSource(AppEntry from, AppEntry to)
+    private static string TakeSource(AppEntry from, AppEntry to, IReadOnlyList<AppEntry> known, List<string> leftOut)
     {
         string source = from.Source.Trim().ToLowerInvariant();
         string api = Links.StripUserInfo(from.Api.Trim());
@@ -435,29 +451,45 @@ public sealed partial class ListImport
                 throw new InvalidDataException("Wintainium doesn't know its source");
         }
 
-        if (goodUrl)
-        {
-            to.Url = url;
-        }
-
-        return source switch
+        string page = source switch
         {
             "github" => "github.com/" + to.Repo,
             "gitlab" or "gitea" => PageOfApi(api),
             "dolphin" => "dolphin-emu.org",
             _ => goodUrl ? Shown(new Uri(url)) : "No page, can't be checked for updates",
         };
+
+        // it is opened when a lookup fails, so it has to be on the page that is shown
+        if (goodUrl && (OnPage(new Uri(url), page) || known.Any(k => SameSource(k, to) && k.Url == url)))
+        {
+            to.Url = url;
+        }
+        else if (goodUrl)
+        {
+            leftOut.Add("its other web page");
+        }
+
+        return page;
+    }
+
+    private static bool OnPage(Uri url, string page)
+    {
+        string shown = Shown(url);
+        return shown.Equals(page, StringComparison.OrdinalIgnoreCase) || shown.StartsWith(page + "/", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The project's page for the usual addresses of GitLab and Forgejo, else the address itself.</summary>
-    private static string PageOfApi(string api)
+    internal static string PageOfApi(string api)
     {
         var u = new Uri(api);
         Match m = ApiPath().Match(u.AbsolutePath);
-        return m.Success ? u.Authority + "/" + Plain(Uri.UnescapeDataString(m.Groups[1].Value), 200) : Shown(u);
+        return m.Success ? HostOf(u) + "/" + Plain(Uri.UnescapeDataString(m.Groups[1].Value), 200) : Shown(u);
     }
 
-    private static string Shown(Uri u) => (u.Authority + u.AbsolutePath).TrimEnd('/');
+    private static string Shown(Uri u) => (HostOf(u) + u.AbsolutePath).TrimEnd('/');
+
+    /// <summary>Letters that only look like English ones show as "xn--...".</summary>
+    private static string HostOf(Uri u) => u.IsDefaultPort ? u.IdnHost : $"{u.IdnHost}:{u.Port}";
 
     internal static bool SameSource(AppEntry a, AppEntry b)
     {
@@ -468,19 +500,27 @@ public sealed partial class ListImport
 
     /// <summary>
     /// The path as it will be saved, or null when it isn't a plain path on a drive of this PC. Network paths are refused:
-    /// just looking for a file there sends the Windows sign-in to that computer.
+    /// just looking for a file there sends the Windows sign-in to that computer. So are other spellings of a folder that
+    /// Windows takes for the same one (D:\\A, D:\A., DESKTO~1), because folders are compared as text.
     /// </summary>
     private static string? LocalPath(string path, ThisPc pc)
     {
-        string p = path.Trim();
+        string p = path.Trim().Replace('/', '\\');
+        if (p.Split('\\').Any(part => ShortName().IsMatch(part)))
+        {
+            return null;
+        }
+
         if (p.StartsWith(ListExport.AppsFolder, StringComparison.OrdinalIgnoreCase))
         {
             p = pc.InstallRoot.TrimEnd('\\', '/') + p[ListExport.AppsFolder.Length..];
         }
 
         string full = pc.Expand(p);
-        return full.Length <= 500 && DrivePath().IsMatch(full) && !full.Split('\\', '/').Any(part => part is "." or "..") ? p : null;
+        return full.Length <= 500 && DrivePath().IsMatch(full) && !full.TrimEnd('\\').Split('\\', '/').Any(part => part.Length == 0 || part[^1] is '.' or ' ') ? p : null;
     }
+
+    private static bool SamePath(string a, string b) => a.Replace('/', '\\').Equals(b.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// An app that Wintainium unpacks itself, from a drive this PC doesn't have, goes to the folder for new apps,
@@ -512,12 +552,19 @@ public sealed partial class ListImport
 
     private static string FolderOf(string path) => path[..Math.Max(path.LastIndexOfAny(['\\', '/']), 0)];
 
-    /// <summary>A drive itself, one of the folders in <paramref name="broad"/>, or a folder that holds one of them.</summary>
-    private static bool IsBroad(string folder, IEnumerable<string> broad)
+    /// <summary>A drive itself, a folder for several apps, a folder that holds one of those, or one in a reserved folder.</summary>
+    private static bool IsShared(string folder, ThisPc pc)
     {
-        string f = folder.TrimEnd('\\', '/').Replace('/', '\\');
-        return f.Length <= 2 || broad.Select(b => b.TrimEnd('\\', '/').Replace('/', '\\'))
-            .Any(b => b.Equals(f, StringComparison.OrdinalIgnoreCase) || ListExport.Below(b, f) is not null);
+        string f = Clean(folder);
+        string root = Clean(pc.InstallRoot);
+
+        // a portable copy can have its apps next to it
+        bool ownApp = ListExport.Below(f, root) is not null;
+        return f.Length <= 2
+            || pc.BroadFolders.Concat(pc.ReservedFolders).Append(root).Select(Clean).Any(b => SamePath(b, f) || ListExport.Below(b, f) is not null)
+            || (!ownApp && pc.ReservedFolders.Any(r => ListExport.Below(f, Clean(r)) is not null));
+
+        static string Clean(string path) => path.Replace('/', '\\').TrimEnd('\\');
     }
 
     /// <summary>One line without control and invisible characters, which could make a text look like another one.</summary>
@@ -545,6 +592,9 @@ public sealed partial class ListImport
 
     [GeneratedRegex(@"^/api/v(?:1/repos|4/projects)/(.+?)/releases(?:/.*)?\z", RegexOptions.CultureInvariant)]
     private static partial Regex ApiPath();
+
+    [GeneratedRegex(@"~[0-9]+(?:\.[^.]{0,3})?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ShortName();
 
     [GeneratedRegex(@"^[A-Za-z]:[\\/][^:*?""<>|\x00-\x1F]+\z", RegexOptions.CultureInvariant)]
     private static partial Regex DrivePath();
