@@ -190,7 +190,7 @@ public sealed class EditAppTests : IDisposable
         EntryForm form = edit.Start with { Asset = edit.Files(edit.Start, release).Single(f => f.Label == picked).Asset };
 
         Assert.Equal(picked, edit.Files(form, release).Single(f => f.Asset == form.Asset).Label);
-        Assert.Equal("", EditApp.FileNote(form, release));
+        Assert.Equal("", edit.FileNote(form, release));
         Assert.Matches("(?i)" + form.Asset, next);
         Assert.DoesNotMatch("(?i)" + form.Asset, nextOther);
     }
@@ -212,7 +212,7 @@ public sealed class EditAppTests : IDisposable
         EditApp edit = OpenA($", \"asset\": \"{pattern}\"", TwoFiles);
         ReleaseInfo? release = edit.Known(edit.Start);
         Assert.Contains(new FileChoice($"Files that match: {pattern}", pattern), edit.Files(edit.Start, release));
-        Assert.Equal(note, EditApp.FileNote(edit.Start, release));
+        Assert.Equal(note, edit.FileNote(edit.Start, release));
 
         // also after another file was picked, so the old rule can be taken back
         EntryForm other = edit.Start with { Asset = edit.Files(edit.Start, release)[^1].Asset };
@@ -226,16 +226,30 @@ public sealed class EditAppTests : IDisposable
     public void Note_says_what_an_update_would_do(string pattern, string note, params string[] names)
     {
         EditApp edit = OpenA(assets: [.. names.Select(n => new ReleaseAsset(n, "https://example.org/" + n))]);
-        Assert.Equal(note, EditApp.FileNote(edit.Start with { Asset = pattern }, edit.Known(edit.Start)));
+        Assert.Equal(note, edit.FileNote(edit.Start with { Asset = pattern }, edit.Known(edit.Start)));
+    }
+
+    [Theory(DisplayName = "X-55: Edit follows the whole entry, as an update does")]
+    [InlineData(""", "installedTag": "v1" """, "", "textures-android.zip")] // a mod
+    [InlineData(""", "downloadUrl": "https://dl.example/a.zip" """, "", "a-mac.dmg")] // the files aren't used
+    [InlineData(""", "repo": "o/android-mirror" """, "", "android-mirror-1.0.zip")] // a system word in the repo's name
+    [InlineData("", "The latest release has no file for this PC, so updates would open the release page.", "textures-android.zip")]
+    public void Note_uses_the_whole_entry(string more, string note, string file)
+    {
+        string exe = Esc(dir.Write("Apps/A/a.exe", "x"));
+        string repo = more.Contains("repo", StringComparison.Ordinal) ? "" : """, "repo": "o/a" """;
+        EditApp edit = Open($$"""{ "name": "A", "exe": "{{exe}}", "source": "github"{{repo}}{{more}} }""", [new(file, "https://example.org/1")]);
+        ReleaseInfo release = new() { Tag = "v2", Assets = [new(file, "https://example.org/1")] };
+        Assert.Equal(note, edit.FileNote(edit.Start, release));
     }
 
     [Fact]
     public void Zip_install_with_a_file_that_is_no_archive_is_pointed_out()
     {
         EditApp edit = OpenA(""", "update": ["zip"], "asset": "linux" """, TwoFiles);
-        Assert.Equal("Zip install needs a .zip or .7z file.", EditApp.FileNote(edit.Start, edit.Known(edit.Start)));
-        Assert.Equal("", EditApp.FileNote(edit.Start with { Methods = ["download"] }, edit.Known(edit.Start)));
-        Assert.Equal("", EditApp.FileNote(edit.Start with { Asset = "" }, edit.Known(edit.Start)));
+        Assert.Equal("Zip install needs a .zip or .7z file.", edit.FileNote(edit.Start, edit.Known(edit.Start)));
+        Assert.Equal("", edit.FileNote(edit.Start with { Methods = ["download"] }, edit.Known(edit.Start)));
+        Assert.Equal("", edit.FileNote(edit.Start with { Asset = "" }, edit.Known(edit.Start)));
     }
 
     [Fact]

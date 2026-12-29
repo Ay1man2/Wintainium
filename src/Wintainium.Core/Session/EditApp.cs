@@ -265,7 +265,7 @@ public sealed partial class EditApp
     }
 
     /// <summary>What to know about the chosen file, or "" when there is nothing to say.</summary>
-    public static string FileNote(EntryForm form, ReleaseInfo? release)
+    public string FileNote(EntryForm form, ReleaseInfo? release)
     {
         ArgumentNullException.ThrowIfNull(form);
         if (release is null)
@@ -273,7 +273,17 @@ public sealed partial class EditApp
             return "";
         }
 
-        FileMatch match = FileMatch.Find(new AppEntry { Name = form.Name, Asset = form.Asset }, release.Assets, RuntimeInformation.OSArchitecture);
+        // the whole entry, as an update looks at more than the rule: a mod keeps files for any system
+        AppEntry trial = Trial();
+        WriteFollow(trial, form);
+        trial.Name = form.Name;
+        trial.Asset = form.Asset;
+        if (trial.DownloadUrl.Length > 0)
+        {
+            return "";
+        }
+
+        FileMatch match = FileMatch.Find(trial, release.Assets, RuntimeInformation.OSArchitecture);
         IReadOnlyList<ReleaseAsset> found = match.Files;
         if (found.Count == 0)
         {

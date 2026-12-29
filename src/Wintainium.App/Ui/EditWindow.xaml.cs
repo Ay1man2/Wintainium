@@ -89,7 +89,7 @@ public partial class EditWindow : BoxWindow
         TagBox.Text = form.Tag;
         ReleaseInfo? release = edit.Known(form);
         FileBox.Text = (edit.Files(form, release).FirstOrDefault(f => f.Asset == form.Asset) ?? new FileChoice(form.Asset, form.Asset)).Label;
-        FileNote.Text = EditApp.FileNote(form, release);
+        FileNote.Text = edit.FileNote(form, release);
         string[] also = [.. form.Methods.Skip(1).Select(m => methods.First(c => c.Method == m).Label)];
         AlsoBox.Text = also.Length > 0 ? string.Join(", ", also) : "Nothing else";
         AlsoButton.IsEnabled = form.Methods.Count > 0;

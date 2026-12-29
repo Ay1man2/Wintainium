@@ -26,7 +26,13 @@ public static class AssetRanking
 
     /// <summary>32-bit ARM, which runs on no PC. A bare "arm" only counts at the end of a name: arm-gcc.zip is a tool for it.</summary>
     private static readonly Regex Arm32 = new(@"(?<![a-z0-9])(armv[5-7][a-z]*|armhf|armel)(?![a-z0-9])|[-_. ]arm\.[a-z0-9]+$", Options, Timeout);
-    private static readonly Regex X86 = new(@"(?<![a-z0-9])(x86|i[3-6]86|ia32|32-?bit)(?![a-z0-9])|(?<![a-z])win32(?![a-z0-9])", Options, Timeout);
+
+    /// <summary>"win32" next to an ARM word only means Windows (App-win32-arm64.zip, as Electron names it).</summary>
+    private static readonly Regex X86 = new(
+        @"(?<![a-z0-9])(x86|i[3-6]86|ia32|32-?bit)(?![a-z0-9])|(?<![a-z])(?<!(arm64|aarch64)[-_. ])win32(?![a-z0-9]|[-_. ](arm(64|v[5-7][a-z]*|hf|el)?|aarch64)(?![a-z0-9]))",
+        Options,
+        Timeout);
+
     private static readonly Regex WindowsFile = new(@"\.(zip|7z|exe|msi|msix|msixbundle|appx|appxbundle)$", Options, Timeout);
 
     /// <summary>

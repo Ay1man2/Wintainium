@@ -18,12 +18,7 @@ public static partial class FileSystems
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(meant);
-        string rest = name;
-        foreach (string word in SystemWord().Matches(meant).Select(m => m.Value).Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            rest = rest.Replace(word, "app", StringComparison.OrdinalIgnoreCase);
-        }
-
+        string rest = Without(SystemWord(), name, meant);
         if (AssetRanking.IsArm(rest) && os != Architecture.Arm64)
         {
             return true;
@@ -58,8 +53,28 @@ public static partial class FileSystems
         }
 
         IReadOnlyList<ReleaseAsset> left = ForThisPc(app, assets, os);
-        return left.Count < assets.Count && left.All(a => AssetRanking.IsExtra(a.Name) && !Usable().IsMatch(a.Name));
+        return left.Count < assets.Count && left.All(a => IsNoProgram(app, a.Name));
     }
+
+    /// <summary>
+    /// True for sources, debug symbols, checksums and the like. Words from the app's own name or its rule don't count,
+    /// and a mod's files never are.
+    /// </summary>
+    public static bool IsSpare(AppEntry app, string name)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(name);
+        string meant = OwnName(app) + " " + app.Asset.Replace("\\", "", StringComparison.Ordinal);
+        return !app.HasInstalledTag
+            && ((AssetRanking.IsExtra(name) && !Usable().IsMatch(name)) || SpareName().IsMatch(Without(SpareWord(), name, meant)));
+    }
+
+    /// <summary>As <see cref="IsSpare"/>, but a debug build of a program (.exe, .msi) can still be used.</summary>
+    internal static bool IsNoProgram(AppEntry app, string name) => IsSpare(app, name) && !WindowsProgram().IsMatch(name);
+
+    private static string Without(Regex words, string name, string meant) => words.Matches(meant).Select(m => m.Value)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Aggregate(name, (rest, word) => rest.Replace(word, "app", StringComparison.OrdinalIgnoreCase));
 
     private static string OwnName(AppEntry app) => app.Name + " " + app.Repo;
 
@@ -68,6 +83,13 @@ public static partial class FileSystems
 
     [GeneratedRegex(@"\.(appimage|dmg|pkg|deb|rpm|apk|aab|ipa|flatpak|flatpakref|snap)$", Options)]
     private static partial Regex SystemFile();
+
+    [GeneratedRegex(@"(?<![a-z0-9])(pdbs?|dbg|debug|debuginfo|symbols?|src|sources?|sourcecode)(?![a-z0-9])", Options)]
+    private static partial Regex SpareWord();
+
+    /// <summary>Such a word at the end, at most with a version or an architecture after it. "Open Source" is part of a name.</summary>
+    [GeneratedRegex(@"(?<![a-z0-9])(?<!open[-_. ])(pdbs?|dbg|debug|debuginfo|symbols?|src|sources?|source[-_. ]?code)([-_. ]+(v?\d[a-z0-9]*|x64|x86|amd64|arm64|win(dows)?\d*))*\.[a-z0-9]+$", Options)]
+    private static partial Regex SpareName();
 
     /// <summary>A file Windows runs or unpacks.</summary>
     [GeneratedRegex(@"\.(zip|7z|exe|msi|msix|msixbundle|appx|appxbundle)$", Options)]

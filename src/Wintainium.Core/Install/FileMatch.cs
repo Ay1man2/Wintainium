@@ -35,13 +35,18 @@ public sealed partial record FileMatch(FoundBy By, IReadOnlyList<ReleaseAsset> F
             return FileSystems.NothingForThisPc(app, found, os) ? new(FoundBy.Rule, [], null) : new(FoundBy.Rule, found, AssetRanking.Suggested(found, os));
         }
 
+        int matching = found.Count;
         found = FileSystems.ForThisPc(app, found, os);
-        if (found.Count > 0)
+
+        // sources or symbols that are only alone because the other files were left out aren't what the rule meant
+        bool onlySpare = found.Count < matching && found.All(a => FileSystems.IsSpare(app, a.Name));
+        if (found.Count > 0 && !onlySpare)
         {
             return new(FoundBy.Rule, found, AssetRanking.Suggested(found, os));
         }
 
-        IReadOnlyList<ReleaseAsset> usable = [.. FileSystems.ForThisPc(app, FileRules.Matching("", assets), os).Where(a => FileSystems.Usable().IsMatch(a.Name))];
+        IReadOnlyList<ReleaseAsset> usable = [.. FileSystems.ForThisPc(app, FileRules.Matching("", assets), os)
+            .Where(a => FileSystems.Usable().IsMatch(a.Name) && !FileSystems.IsNoProgram(app, a.Name))];
         string? was = FileRules.NameOf(rule);
         if (was is not null && usable.Where(a => FileRules.SameApartFromNumbers(a.Name, was)).ToArray() is [ReleaseAsset one])
         {

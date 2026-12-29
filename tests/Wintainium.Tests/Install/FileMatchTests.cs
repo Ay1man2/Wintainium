@@ -105,6 +105,12 @@ public sealed class FileMatchTests
     [InlineData("BraveSetupArm64.exe", true)]
     [InlineData("ffmpeg-winarm64.zip", true)]
     [InlineData("7z2606-arm.exe", true)]
+    [InlineData("App-win32-arm64-2.0.zip", true)]
+    [InlineData("App-2.0-arm64-win32.zip", true)]
+    [InlineData("App-win32-armv7l-2.0.zip", true)]
+    [InlineData("App-win32-x64-2.0.zip", false)]
+    [InlineData("App-win32-2.0.zip", false)]
+    [InlineData("App-win32-ia32-2.0.zip", false)]
     [InlineData("tool_x64_x86_arm64.exe", false)]
     [InlineData("gcc-arm-none-eabi.zip", false)]
     [InlineData("app-win-mac.zip", false)]
@@ -135,6 +141,52 @@ public sealed class FileMatchTests
     public void Windows_file_next_to_others() =>
         Assert.Equal("App-2.0.zip", Assert.Single(Find(@"^App-.+\.zip$", "App-2.0-mac.zip", "App-2.0.zip", "App-2.0-arm64.zip").Files).Name);
 
+    [Theory(DisplayName = "X-57: App-win32-arm64 isn't taken on an x64 PC")]
+    [InlineData("")]
+    [InlineData(@"^App-win32-.+\.zip$")]
+    public void Win32_arm64_is_not_taken(string rule)
+    {
+        Assert.Empty(Find(rule, "App-win32-arm64-2.0.zip").Files);
+        Assert.Single(FileMatch.Find(App(rule), Files("App-win32-arm64-2.0.zip"), Architecture.Arm64).Files);
+    }
+
+    [Theory(DisplayName = "X-57: sources or symbols left alone by the filter aren't taken")]
+    [InlineData("App-2.0-mac.zip", "App-2.0-src.zip")]
+    [InlineData("App-2.0-arm64.zip", "App-2.0-symbols.zip")]
+    [InlineData("App-2.0-mac.zip", "App-source-code-2.0.zip")]
+    [InlineData("App-2.0-mac.zip", "App-2.0-pdb-x64.zip")]
+    public void Spare_archives_are_not_taken(params string[] names)
+    {
+        Assert.Empty(Find(@"^App-.+\.zip$", names).Files);
+
+        // with the program next to them it is offered, and they aren't
+        FileMatch m = Find(@"^App-.+\.zip$", [.. names, "App-setup.exe"]);
+        Assert.Equal(FoundBy.Guess, m.By);
+        Assert.Equal("App-setup.exe", Assert.Single(m.Files).Name);
+    }
+
+    [Fact(DisplayName = "X-57: neither is a checksum, and a debug build is asked about")]
+    public void Other_spare_files_are_not_taken()
+    {
+        Assert.Empty(Find("^App-", "App-2.0-mac.zip", "App-2.0-mac.zip.sha256").Files);
+        Assert.Equal(FoundBy.Guess, Find("^App-", "App-2.0-arm64.exe", "App-2.0-debug.exe").By);
+    }
+
+    [Theory(DisplayName = "X-57: a rule for sources, and an app named so, still get them")]
+    [InlineData("App", @"^App-.+-src\.zip$", "App-2.0-src.zip")]
+    [InlineData("Engine Source", @"^Engine-Source-.+\.zip$", "Engine-Source-2.0.zip")]
+    [InlineData("Android Mirror", @"^Android-Mirror-.+\.zip$", "Android-Mirror-2.0.zip")]
+    [InlineData("Modelio", @"^Modelio.+\.zip$", "Modelio.Open.Source.5.4.1.zip")]
+    public void Meant_sources_are_kept(string name, string rule, string file)
+    {
+        AppEntry app = App(rule, name);
+        ReleaseAsset[] files = Files(file, file.Replace(".zip", "-mac.zip", StringComparison.Ordinal).Replace("-src-mac", "-mac", StringComparison.Ordinal));
+        FileMatch m = FileMatch.Find(app, files, Architecture.X64);
+        Assert.Equal(FoundBy.Rule, m.By);
+        Assert.Equal(file, Assert.Single(m.Files).Name);
+        Assert.False(FileSystems.NothingForThisPc(app, files, Architecture.X64));
+    }
+
     [Fact(DisplayName = "X-57: a rule that asks for such a file, and a mod, still get it")]
     public void Meant_files_are_kept()
     {
@@ -147,6 +199,10 @@ public sealed class FileMatchTests
     [Theory(DisplayName = "X-57: 'no Windows file' only when all programs are for other systems")]
     [InlineData(true, "App.dmg")]
     [InlineData(true, "App-mac.zip", "App.AppImage", "SHA256SUMS", "app-1.0.tar.gz", "latest-mac.yml")]
+    [InlineData(true, "App-2.0.dmg", "App-2.0-src.zip", "App-2.0-symbols.7z")]
+    [InlineData(true, "App-win32-arm64-2.0.zip")]
+    [InlineData(false, "App-2.0.dmg", "App-2.0-debug.exe")]
+    [InlineData(false, "App-2.0-src.zip")]
     [InlineData(false)] // the download may be elsewhere
     [InlineData(false, "SHA256SUMS", "app-1.0.tar.gz")]
     [InlineData(false, "App.dmg", "App-1.0.zip")]
@@ -157,6 +213,8 @@ public sealed class FileMatchTests
 
     [Theory(DisplayName = "X-57: a newer release without a Windows file isn't an UPDATE")]
     [InlineData("""{ "name": "A", "source": "github", "repo": "o/a" }""", "2.0", Statuses.NoWindowsFile)]
+    [InlineData("""{ "name": "A", "source": "github", "repo": "o/a", "update": ["inapp"] }""", "2.0", Statuses.NoWindowsFile)]
+    [InlineData("""{ "name": "A", "source": "github", "repo": "o/a", "update": ["emudeck", "page"] }""", "2.0", Statuses.NoWindowsFile)]
     [InlineData("""{ "name": "A", "source": "github", "repo": "o/a" }""", "1.0", Statuses.UpToDate)]
     [InlineData("""{ "name": "A", "source": "github", "repo": "o/a", "skipTag": "v2.0" }""", "2.0", Statuses.Skipped)]
     [InlineData("""{ "name": "A", "source": "github", "repo": "o/a", "downloadUrl": "https://dl.example/{version}.zip" }""", "2.0", Statuses.Update)]
