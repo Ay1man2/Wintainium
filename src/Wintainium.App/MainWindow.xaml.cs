@@ -699,6 +699,55 @@ public partial class MainWindow : Window
         await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
     }
 
+    private void MenuExport_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || session is null)
+        {
+            return;
+        }
+
+        if (ListExport.Apps(session.List).Count == 0)
+        {
+            log.Write("There are no apps in your list to export yet.", LogColor.Yellow);
+            return;
+        }
+
+        if (Pickers.SaveList(this, ListExport.FileName(DateTime.Now)) is not string file)
+        {
+            return;
+        }
+
+        try
+        {
+            ListExport.Save(session, file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.Write($"The list was not exported: {ex.Message}", LogColor.Red);
+        }
+    }
+
+    private async void MenuImport_Click(object sender, RoutedEventArgs e) =>
+        await RunBusyAsync("Importing a list...", async () =>
+        {
+            if (await ImportAsync(this, session!.InstallRoot) > 0)
+            {
+                await RefreshGridAsync(force: false);
+            }
+        });
+
+    /// <summary>Asks for an exported list and adds what is picked from it. Returns how many apps were added.</summary>
+    private async Task<int> ImportAsync(Window owner, string installRoot)
+    {
+        int added = await ImportDialog.RunAsync(owner, session!, installRoot);
+        if (added > 0)
+        {
+            filter.Tags.Clear(); // or the new apps could be hidden
+        }
+
+        return added;
+    }
+
     private void ShowSetup(bool shortcutsAsked = false) => SetupWizard.Run(
         this,
         session!,
@@ -718,6 +767,7 @@ public partial class MainWindow : Window
 
             return added;
         },
+        ImportAsync,
         shortcutsAsked ? null : new SelfSetup.OwnShortcuts(log));
 
     private async void BtnRefresh_Click(object sender, RoutedEventArgs e) =>

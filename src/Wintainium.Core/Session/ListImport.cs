@@ -1,0 +1,478 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Wintainium.Core.Data;
+using Wintainium.Core.Json;
+using Wintainium.Core.Logging;
+using Wintainium.Core.Releases;
+using Wintainium.Core.Scan;
+
+namespace Wintainium.Core.Session;
+
+/// <summary>An app from an exported list that can be added.</summary>
+/// <param name="Entry">The checked entry, as it will be saved.</param>
+/// <param name="Page">Where its updates come from, to show.</param>
+/// <param name="Here">Its program is on this PC.</param>
+/// <param name="SamePageAs">The app in the list with the same page or program under another name; "" when there is none.</param>
+/// <param name="LeftOut">What the file said about this app that isn't used, in words; "" when nothing was dropped.</param>
+public sealed record ImportItem(AppEntry Entry, string Page, bool Here, string SamePageAs, string LeftOut)
+{
+    /// <summary>Selected to start with. The same page under another name is mostly the same app.</summary>
+    public bool Selected => SamePageAs.Length == 0;
+}
+
+/// <summary>
+/// Reads an exported list, or a copy of wintainium-apps.json, to add apps from it (X-54). Nothing in the list changes
+/// until <see cref="Add"/>, which only adds. The file may come from anyone: every field is checked, only known ones are
+/// taken, and what could start or download something else than the page shown is only taken for apps Wintainium knows.
+/// </summary>
+public sealed partial class ListImport
+{
+    /// <summary>The release of a mod or data pack that wasn't installed by this copy.</summary>
+    public const string UnknownRelease = "unknown";
+
+    public const string NotAList = "This file isn't a Wintainium list. Choose one that was saved with More > Export list.";
+
+    private const int MaxBytes = 5 * 1024 * 1024;
+    private const int MaxApps = 2000;
+    private const int MaxTags = 20;
+
+    private static readonly string[] Methods = ["emudeck", "inapp", "installer", "zip", "download", "page"];
+
+    private ListImport(string problem) => Problem = problem;
+
+    /// <summary>Why the file can't be used; "" when it was read.</summary>
+    public string Problem { get; }
+
+    /// <summary>What can be added, by name.</summary>
+    public IReadOnlyList<ImportItem> Items { get; private init; } = [];
+
+    /// <summary>Apps with a name that is in the list already. They stay as they are.</summary>
+    public IReadOnlyList<string> Listed { get; private init; } = [];
+
+    /// <summary>Apps that can't be used, each with the reason.</summary>
+    public IReadOnlyList<string> Unusable { get; private init; } = [];
+
+    /// <summary>What the checks need to know about this PC; tests make up their own.</summary>
+    /// <param name="InstallRoot">The folder new apps go to.</param>
+    /// <param name="Expand">Fills in %VARIABLES%.</param>
+    /// <param name="Exists">There is a file or folder at a path.</param>
+    /// <param name="BroadFolders">Folders that hold more than one app (<see cref="EntryEdits.BroadFolders"/>).</param>
+    public sealed record ThisPc(string InstallRoot, Func<string, string> Expand, Func<string, bool> Exists, IReadOnlyList<string> BroadFolders)
+    {
+        public static ThisPc Real(string installRoot) =>
+            new(installRoot, AppEntry.Expand, p => File.Exists(p) || Directory.Exists(p), EntryEdits.BroadFolders());
+    }
+
+    /// <summary>Reads the file. A file that can't be used is explained in <see cref="Problem"/>.</summary>
+    public static ListImport Read(string path, AppList list, ThisPc pc)
+    {
+        try
+        {
+            if (new FileInfo(path).Length > MaxBytes)
+            {
+                return new ListImport(NotAList);
+            }
+
+            return Parse(JsonFiles.ReadText(path), list, pc);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new ListImport($"The file could not be read: {ex.Message}");
+        }
+    }
+
+    internal static ListImport Parse(string text, AppList list, ThisPc pc)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(pc);
+        JsonArray? apps;
+        try
+        {
+            JsonNode? root = JsonFiles.Parse(text);
+            if (root is JsonObject o)
+            {
+                if (o.GetPositiveInt(ListExport.FormatField) is not int format)
+                {
+                    return new ListImport(NotAList);
+                }
+
+                if (format > ListExport.Format)
+                {
+                    return new ListImport("This list was exported by a newer version of Wintainium. Update Wintainium, then import it again.");
+                }
+
+                root = o.GetField("apps");
+            }
+
+            apps = root as JsonArray;
+        }
+        catch (Exception ex) when (IsBadJson(ex))
+        {
+            apps = null;
+        }
+
+        if (apps is null || apps.Count > MaxApps || (apps.Count > 0 && !apps.Any(a => a is JsonObject)))
+        {
+            return new ListImport(NotAList);
+        }
+
+        IReadOnlyList<AppEntry> known = [.. Catalog.LoadBuiltIn().Select(j => new AppEntry(j))];
+        var items = new List<ImportItem>();
+        var listed = new List<string>();
+        var unusable = new List<string>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonNode? node in apps)
+        {
+            string name = "";
+            try
+            {
+                var from = new AppEntry(node as JsonObject ?? throw new InvalidDataException("not an app"));
+                name = Plain(from.Name, 100);
+                if (from.IsSelf)
+                {
+                    continue; // this copy has its own entry
+                }
+
+                if (name.Length == 0)
+                {
+                    throw new InvalidDataException("it has no name");
+                }
+
+                if (!names.Add(name))
+                {
+                    continue; // twice in the file: the first one counts
+                }
+
+                if (list.Contains(name))
+                {
+                    listed.Add(name);
+                    continue;
+                }
+
+                items.Add(Check(from, name, list, known, pc));
+            }
+            catch (Exception ex) when (ex is InvalidDataException || IsBadJson(ex))
+            {
+                unusable.Add($"{(name.Length > 0 ? name : "An app without a name")} ({(ex is InvalidDataException ? ex.Message : "it can't be read")})");
+            }
+        }
+
+        return new ListImport("")
+        {
+            Items = [.. items.OrderBy(i => i.Entry.Name, StringComparer.OrdinalIgnoreCase)],
+            Listed = listed,
+            Unusable = unusable,
+        };
+    }
+
+    /// <summary>System.Text.Json reads values late: a key that is there twice, or text that isn't valid Unicode, only shows then.</summary>
+    private static bool IsBadJson(Exception ex) => ex is JsonException or ArgumentException or InvalidOperationException or FormatException or OverflowException;
+
+    /// <summary>
+    /// Adds the picked apps and saves the list once. When saving fails they are taken out again and the error
+    /// is thrown. Returns how many were added.
+    /// </summary>
+    public static int Add(IEnumerable<ImportItem> picked, AppList list, ILog log)
+    {
+        ArgumentNullException.ThrowIfNull(picked);
+        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(log);
+        ImportItem[] items = [.. picked];
+        if (items.Length == 0)
+        {
+            return 0;
+        }
+
+        foreach (ImportItem i in items)
+        {
+            list.Add(i.Entry);
+        }
+
+        try
+        {
+            list.Save();
+        }
+        catch
+        {
+            foreach (ImportItem i in items)
+            {
+                list.RemoveEntry(i.Entry);
+            }
+
+            throw;
+        }
+
+        int missing = items.Count(i => !i.Here);
+        string rest = missing == 0 ? "" : $" {missing} {(missing == 1 ? "isn't" : "aren't")} on this PC yet: double-click one in the list to get it.";
+        log.Write($"Imported {ListExport.Count(items.Length)}.{rest}", LogColor.Green);
+        return items.Length;
+    }
+
+    private static ImportItem Check(AppEntry from, string name, AppList list, IReadOnlyList<AppEntry> known, ThisPc pc)
+    {
+        var leftOut = new List<string>();
+        var to = new AppEntry { Name = name };
+        string exe = LocalPath(from.Exe, pc) ?? throw new InvalidDataException("the path of its program can't be used");
+        to.Exe = exe;
+        string page = TakeSource(from, to);
+        AppEntry[] same = [.. known.Where(k => SameSource(k, to))];
+
+        if (Plain(from.Asset, 300) is { Length: > 0 } asset)
+        {
+            to.Asset = asset;
+        }
+
+        // these start or download something the page doesn't show
+        TakeKnown("downloadUrl", "its own download link");
+        TakeKnown("emudeckFn", "its EmuDeck function");
+        TakeKnown("hint", "its hint");
+
+        string folder = FolderOf(exe);
+        if (from.Launch.Length > 0)
+        {
+            string? launch = LocalPath(from.Launch, pc);
+            bool ofThisApp = launch is not null && (ListExport.Below(pc.Expand(launch), pc.Expand(folder)) is not null
+                || same.Any(k => pc.Expand(k.Launch).Equals(pc.Expand(launch), StringComparison.OrdinalIgnoreCase)));
+            if (ofThisApp)
+            {
+                to.Launch = launch!;
+            }
+            else
+            {
+                leftOut.Add("the other file it starts with");
+            }
+        }
+
+        if (from.InstallDir.Length > 0)
+        {
+            if (LocalPath(from.InstallDir, pc) is string dir && ListExport.Below(pc.Expand(exe), pc.Expand(dir)) is not null)
+            {
+                to.InstallDir = folder = dir.TrimEnd('\\', '/');
+            }
+            else
+            {
+                leftOut.Add("its folder");
+            }
+        }
+
+        List<string> update = [.. from.Update.Select(m => m.ToLowerInvariant()).Where(m => Methods.Contains(m)).Distinct()];
+        if (update.Contains("zip") && IsBroad(pc.Expand(folder), pc.BroadFolders))
+        {
+            // unpacking there would write over much more than this app
+            update[update.IndexOf("zip")] = "download";
+            update = [.. update.Distinct()];
+            leftOut.Add("unpacking updates, because its folder holds more than this app");
+        }
+
+        to.Update = update.Count > 0 ? update : ["page"];
+        if (from.HasInstalledTag)
+        {
+            to.InstalledTag = UnknownRelease;
+        }
+
+        if (from.GraceDays is int days and <= 3650)
+        {
+            to.Json.SetField("graceDays", days);
+        }
+
+        to.Tags = [.. from.Tags.Select(t => AppTags.Limit(Plain(t, 100).Replace(',', ' ')).Trim()).Take(MaxTags)];
+        if (Plain(from.Note, 500) is { Length: > 0 } note)
+        {
+            to.Note = note;
+        }
+
+        bool here = pc.Exists(pc.Expand(to.Exe));
+        if (!here && to.Update[0] == "zip")
+        {
+            MoveFromMissingDrive(to, folder, pc);
+        }
+
+        string twin = list.Entries.FirstOrDefault(e => SameSource(e, to) || pc.Expand(e.Exe).Equals(pc.Expand(to.Exe), StringComparison.OrdinalIgnoreCase))?.Name ?? "";
+        return new ImportItem(to, page, here, twin, string.Join(", ", leftOut));
+
+        void TakeKnown(string field, string words)
+        {
+            string value = from.Json.GetString(field);
+            if (value.Length == 0)
+            {
+                return;
+            }
+
+            if (same.Any(k => k.Json.GetString(field) == value))
+            {
+                to.Json.SetField(field, value);
+            }
+            else
+            {
+                leftOut.Add(words);
+            }
+        }
+    }
+
+    /// <summary>Copies where the releases come from, when it is a place Wintainium can look at. Returns the page to show.</summary>
+    private static string TakeSource(AppEntry from, AppEntry to)
+    {
+        string source = from.Source.Trim().ToLowerInvariant();
+        string api = Links.StripUserInfo(from.Api.Trim());
+        string url = Links.StripUserInfo(from.Url.Trim());
+        bool goodUrl = url.Length <= 1000 && Links.IsHttps(url);
+        to.Source = source;
+        switch (source)
+        {
+            case "github":
+                if (!GitHubRepo().IsMatch(from.Repo) || from.Repo.Split('/').Any(p => p is "." or ".."))
+                {
+                    throw new InvalidDataException("its GitHub page can't be used");
+                }
+
+                to.Repo = from.Repo;
+                if (Plain(from.Tag, 200) is { Length: > 0 } tag)
+                {
+                    to.Tag = tag;
+                }
+
+                if (from.Prerelease)
+                {
+                    to.Prerelease = true;
+                }
+
+                break;
+            case "gitlab" or "gitea" or "dolphin":
+                if (api.Length > 1000 || !Links.IsHttps(api)
+                    || (source == "dolphin" && !new Uri(api).Host.Equals("dolphin-emu.org", StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new InvalidDataException("the page of its releases can't be used");
+                }
+
+                to.Api = api;
+                break;
+            case "itch":
+                if (!goodUrl || !new Uri(url).Host.EndsWith(".itch.io", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException("its itch.io page can't be used");
+                }
+
+                break;
+            case "manual":
+                break;
+            default:
+                throw new InvalidDataException("Wintainium doesn't know its source");
+        }
+
+        if (goodUrl)
+        {
+            to.Url = url;
+        }
+
+        return source switch
+        {
+            "github" => "github.com/" + to.Repo,
+            "gitlab" or "gitea" => PageOfApi(api),
+            "dolphin" => "dolphin-emu.org",
+            _ => goodUrl ? Shown(new Uri(url)) : "No page, can't be checked for updates",
+        };
+    }
+
+    /// <summary>The project's page for the usual addresses of GitLab and Forgejo, else the address itself.</summary>
+    private static string PageOfApi(string api)
+    {
+        var u = new Uri(api);
+        Match m = ApiPath().Match(u.AbsolutePath);
+        return m.Success ? u.Authority + "/" + Plain(Uri.UnescapeDataString(m.Groups[1].Value), 200) : Shown(u);
+    }
+
+    private static string Shown(Uri u) => (u.Authority + u.AbsolutePath).TrimEnd('/');
+
+    internal static bool SameSource(AppEntry a, AppEntry b)
+    {
+        return Same(a.Repo, b.Repo) || Same(a.Api, b.Api) || Same(a.Url, b.Url);
+
+        static bool Same(string x, string y) => x.Length > 0 && x.TrimEnd('/').Equals(y.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The path as it will be saved, or null when it isn't a plain path on a drive of this PC. Network paths are refused:
+    /// just looking for a file there sends the Windows sign-in to that computer.
+    /// </summary>
+    private static string? LocalPath(string path, ThisPc pc)
+    {
+        string p = path.Trim();
+        if (p.StartsWith(ListExport.AppsFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            p = pc.InstallRoot.TrimEnd('\\', '/') + p[ListExport.AppsFolder.Length..];
+        }
+
+        string full = pc.Expand(p);
+        return full.Length <= 500 && DrivePath().IsMatch(full) && !full.Split('\\', '/').Any(part => part is "." or "..") ? p : null;
+    }
+
+    /// <summary>
+    /// An app that Wintainium unpacks itself, from a drive this PC doesn't have, goes to the folder for new apps,
+    /// or it could never be installed.
+    /// </summary>
+    private static void MoveFromMissingDrive(AppEntry app, string folder, ThisPc pc)
+    {
+        string full = pc.Expand(folder);
+        if (full.Length < 3 || pc.Exists(full[..2] + "\\"))
+        {
+            return;
+        }
+
+        string name = full.TrimEnd('\\', '/').Split('\\', '/')[^1];
+        string to = pc.InstallRoot.TrimEnd('\\', '/') + "\\" + (name.EndsWith(':') ? "app" : name);
+        string exe = pc.Expand(app.Exe);
+        string launch = pc.Expand(app.Launch);
+        app.Exe = to + ListExport.Below(exe, full);
+        if (app.Launch.Length > 0 && ListExport.Below(launch, full) is string l)
+        {
+            app.Launch = to + l;
+        }
+
+        if (app.InstallDir.Length > 0)
+        {
+            app.InstallDir = to;
+        }
+    }
+
+    private static string FolderOf(string path) => path[..Math.Max(path.LastIndexOfAny(['\\', '/']), 0)];
+
+    /// <summary>A drive itself, one of the folders in <paramref name="broad"/>, or a folder that holds one of them.</summary>
+    private static bool IsBroad(string folder, IEnumerable<string> broad)
+    {
+        string f = folder.TrimEnd('\\', '/').Replace('/', '\\');
+        return f.Length <= 2 || broad.Select(b => b.TrimEnd('\\', '/').Replace('/', '\\'))
+            .Any(b => b.Equals(f, StringComparison.OrdinalIgnoreCase) || ListExport.Below(b, f) is not null);
+    }
+
+    /// <summary>One line without control and invisible characters, which could make a text look like another one.</summary>
+    private static string Plain(string text, int max)
+    {
+        var sb = new StringBuilder();
+        foreach (Rune r in text.EnumerateRunes())
+        {
+            bool space = Rune.GetUnicodeCategory(r) is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
+            bool hidden = Rune.GetUnicodeCategory(r) is UnicodeCategory.Format or UnicodeCategory.OtherNotAssigned or UnicodeCategory.PrivateUse;
+            string part = space ? " " : hidden ? "" : r.ToString();
+            if (sb.Length + part.Length > max)
+            {
+                break;
+            }
+
+            sb.Append(part);
+        }
+
+        return sb.ToString().Trim();
+    }
+
+    [GeneratedRegex(@"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex GitHubRepo();
+
+    [GeneratedRegex(@"^/api/v(?:1/repos|4/projects)/(.+?)/releases(?:/.*)?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ApiPath();
+
+    [GeneratedRegex(@"^[A-Za-z]:[\\/][^:*?""<>|\x00-\x1F]+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex DrivePath();
+}

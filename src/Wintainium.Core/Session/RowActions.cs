@@ -123,7 +123,9 @@ public static partial class RowActions
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(prompts);
-        return row.Status == Statuses.Update || prompts.Confirm($"{row.App} is {row.Status}. Run its update anyway?");
+        return row.Status == Statuses.Update || prompts.Confirm(row.Status == Statuses.ExeNotFound
+            ? $"{row.App} wasn't found on this PC. Get its latest version?"
+            : $"{row.App} is {row.Status}. Run its update anyway?");
     }
 
     /// <summary>X-28: the row's release is not shown as an update until a newer one comes out. True when saved.</summary>

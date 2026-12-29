@@ -55,6 +55,9 @@
           <ContextMenu x:Name="MoreMenu">
             <MenuItem Header="Re-check all" Click="MenuForce_Click" ToolTip="Ignore the 60-minute cache and ask every release source again"/>
             <Separator/>
+            <MenuItem Header="Export list..." Click="MenuExport_Click" ToolTip="Save your app list as a file, for another PC. Your keys are not in it."/>
+            <MenuItem Header="Import list..." Click="MenuImport_Click" ToolTip="Add apps from an exported list. The apps you have stay as they are."/>
+            <Separator/>
             <MenuItem Header="Setup" Click="MenuSetup_Click" ToolTip="Folders, GitHub token, VirusTotal key, font and shortcuts"/>
           </ContextMenu>
         </Button.ContextMenu>

@@ -50,6 +50,11 @@ public static class SetupSteps
         ? $"Added {added} app{(added != 1 ? "s" : "")} to your list. Click Next."
         : "Nothing added. You can scan again any time with Scan in the main window.";
 
+    /// <summary>X-54: the line under Import list once its box closed.</summary>
+    public static string ImportResult(int added) => added > 0
+        ? $"Added {ListExport.Count(added)} to your list."
+        : "Nothing added. You can import a list any time with More > Import list.";
+
     /// <summary>
     /// N-07: saves the folders (empty boxes keep the current ones) and setupDone, and logs it.
     /// Returns the folders saved.

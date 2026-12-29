@@ -19,16 +19,19 @@ public partial class SetupWizard : Window
     private readonly AppSession session;
     private readonly IShell shell;
     private readonly Func<Window, IReadOnlyList<string>, int> scan;
+    private readonly Func<Window, string, Task<int>> import;
     private readonly OwnShortcuts? shortcuts;
     private readonly UIElement[] pages;
     private int page = 1;
     private int scanned;
+    private int imported;
     private bool keysOnly;
     private bool keySaved;
 
     /// <param name="scan">Opens the scan window over the wizard with extra folders; returns how many apps were added.</param>
+    /// <param name="import">Asks for an exported list, for apps in the given folder; returns how many apps were added.</param>
     /// <param name="shortcuts">For the shortcut step; null right after the install window, which asked already.</param>
-    public SetupWizard(Window owner, AppSession session, IShell shell, Func<Window, IReadOnlyList<string>, int> scan, OwnShortcuts? shortcuts)
+    public SetupWizard(Window owner, AppSession session, IShell shell, Func<Window, IReadOnlyList<string>, int> scan, Func<Window, string, Task<int>> import, OwnShortcuts? shortcuts)
     {
         ArgumentNullException.ThrowIfNull(owner);
         InitializeComponent();
@@ -37,6 +40,7 @@ public partial class SetupWizard : Window
         this.session = session;
         this.shell = shell;
         this.scan = scan;
+        this.import = import;
         this.shortcuts = shortcuts;
         pages = shortcuts is null ? [P1, P2, P3] : [P1, P2, P3, P4];
         bool firstTime = !session.Settings.SetupDone;
@@ -59,16 +63,16 @@ public partial class SetupWizard : Window
     }
 
     /// <summary>Shows the wizard; closing or cancelling still counts as seen (N-08).</summary>
-    public static void Run(Window owner, AppSession session, IShell shell, Func<Window, IReadOnlyList<string>, int> scan, OwnShortcuts? shortcuts)
+    public static void Run(Window owner, AppSession session, IShell shell, Func<Window, IReadOnlyList<string>, int> scan, Func<Window, string, Task<int>> import, OwnShortcuts? shortcuts)
     {
-        new SetupWizard(owner, session, shell, scan, shortcuts).ShowDialog();
+        new SetupWizard(owner, session, shell, scan, import, shortcuts).ShowDialog();
         SetupSteps.MarkSeen(session);
     }
 
     /// <summary>Only the step with the keys, from a VirusTotal box. True when a VirusTotal key was saved.</summary>
     public static bool RunKeys(Window owner, AppSession session, IShell shell)
     {
-        var w = new SetupWizard(owner, session, shell, (_, _) => 0, null) { keysOnly = true };
+        var w = new SetupWizard(owner, session, shell, (_, _) => 0, (_, _) => Task.FromResult(0), null) { keysOnly = true };
         w.SetPage(2);
         w.StepLabel.Visibility = Visibility.Collapsed;
         w.WBack.Visibility = Visibility.Collapsed;
@@ -242,5 +246,27 @@ public partial class SetupWizard : Window
         string inst = InstallBox.Text.Trim();
         scanned += scan(this, inst.Length > 0 ? [inst] : []);
         ScanResultText.Text = SetupSteps.ScanResult(scanned);
+    }
+
+    private async void ImportNow_Click(object sender, RoutedEventArgs e)
+    {
+        ImportNow.IsEnabled = false;
+        try
+        {
+            // new apps go to the folder of step 1, which isn't saved yet
+            string inst = InstallBox.Text.Trim();
+            imported += await import(this, inst.Length > 0 ? inst : session.InstallRoot);
+            ImportResultText.Text = SetupSteps.ImportResult(imported);
+        }
+#pragma warning disable CA1031 // saving the list can fail: say so in the wizard
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            ImportResultText.Text = $"{ex.Message} Nothing was added.";
+        }
+        finally
+        {
+            ImportNow.IsEnabled = true;
+        }
     }
 }

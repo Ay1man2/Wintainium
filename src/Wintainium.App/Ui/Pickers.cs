@@ -37,6 +37,35 @@ internal static class Pickers
         return pick.ShowDialog(owner) == true ? pick.FolderName : null;
     }
 
+    /// <summary>Where to save an exported list, or null when cancelled.</summary>
+    public static string? SaveList(Window owner, string name)
+    {
+        var pick = new SaveFileDialog
+        {
+            Title = "Export your app list",
+            Filter = ListFilter,
+            FileName = name,
+            DefaultExt = ".json",
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+        return pick.ShowDialog(owner) == true ? pick.FileName : null;
+    }
+
+    /// <summary>An exported list, or null when cancelled.</summary>
+    public static string? OpenList(Window owner)
+    {
+        var pick = new OpenFileDialog
+        {
+            Title = "Import an app list",
+            Filter = ListFilter,
+            CheckFileExists = true,
+        };
+        return pick.ShowDialog(owner) == true ? pick.FileName : null;
+    }
+
+    private const string ListFilter = "Wintainium list (*.json)|*.json";
+
     /// <summary>The folder a picker opens in: the given one, or its nearest parent that exists.</summary>
     public static string? StartFolder(string? folder)
     {

@@ -1,0 +1,23 @@
+<ui:BoxWindow x:Class="Wintainium.App.Ui.ImportDialog"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:ui="clr-namespace:Wintainium.App.Ui" Width="640">
+  <DockPanel>
+    <TextBlock x:Name="Trust" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#BAC2DE" LineHeight="19" Margin="0,0,0,10"
+               Text="The apps in your list stay as they are. Updates come from the page under each name, so only import a list from someone you trust."/>
+    <StackPanel x:Name="Notes" DockPanel.Dock="Bottom" Margin="0,20,0,0"/>
+    <!-- the last row brings its own gap -->
+    <ScrollViewer x:Name="Scroll" MaxHeight="380" VerticalAlignment="Top" Margin="0,0,0,-8" Focusable="False" VerticalScrollBarVisibility="Auto">
+      <StackPanel x:Name="Choices"/>
+    </ScrollViewer>
+  </DockPanel>
+  <ui:BoxWindow.LeftButton>
+    <Button x:Name="AllButton" Style="{StaticResource BoxButton}" Margin="0" Click="All_Click"/>
+  </ui:BoxWindow.LeftButton>
+  <ui:BoxWindow.Buttons>
+    <StackPanel Orientation="Horizontal">
+      <Button x:Name="AddButton" Style="{StaticResource BoxPrimary}" IsDefault="True" Click="Add_Click"/>
+      <Button x:Name="CancelButton" Style="{StaticResource BoxButton}" Content="Cancel" IsCancel="True"/>
+    </StackPanel>
+  </ui:BoxWindow.Buttons>
+</ui:BoxWindow>
