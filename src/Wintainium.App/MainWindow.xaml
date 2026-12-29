@@ -270,6 +270,8 @@
           <DataGridTextColumn.ElementStyle>
             <Style TargetType="TextBlock">
               <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+              <!-- into the cell's right padding, so "Build 2026-12-26" fits at the default width; the next column keeps its own -->
+              <Setter Property="Margin" Value="0,0,-10,0"/>
               <Setter Property="ToolTip" Value="{Binding InstalledCell.Tip}"/>
               <Style.Triggers>
                 <!-- a build date, not a version number -->
@@ -283,6 +285,8 @@
           <DataGridTextColumn.ElementStyle>
             <Style TargetType="TextBlock">
               <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+              <!-- into the cell's right padding, so "Build 2026-12-26" fits at the default width; the next column keeps its own -->
+              <Setter Property="Margin" Value="0,0,-10,0"/>
               <Setter Property="ToolTip" Value="{Binding LatestCell.Tip}"/>
               <Style.Triggers>
                 <!-- a build date, not a version number -->
