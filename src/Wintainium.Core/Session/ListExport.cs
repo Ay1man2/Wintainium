@@ -8,7 +8,7 @@ using Wintainium.Core.Releases;
 namespace Wintainium.Core.Session;
 
 /// <summary>
-/// The app list as a file for another PC (X-54). It holds the apps only: keys and settings are in other files,
+/// The app list as a file for another PC (X-54). It holds the apps and the colors of their tags. Keys are in other files,
 /// and Wintainium's own entry is left out, because every copy makes its own.
 /// </summary>
 public static class ListExport
@@ -37,17 +37,32 @@ public static class ListExport
         return [.. list.Entries.Where(e => !e.IsSelf)];
     }
 
-    public static JsonObject Build(IEnumerable<AppEntry> apps, string installRoot, DateTime now, Func<string, string>? expand = null)
+    public static JsonObject Build(IEnumerable<AppEntry> apps, string installRoot, DateTime now, Func<string, string>? expand = null, Settings? settings = null)
     {
         ArgumentNullException.ThrowIfNull(apps);
         expand ??= AppEntry.Expand;
+        AppEntry[] all = [.. apps];
         return new JsonObject
         {
             [FormatField] = Format,
             ["exported"] = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            ["apps"] = new JsonArray([.. apps.Select(a => (JsonNode)Entry(a, installRoot, expand))]),
+            ["apps"] = new JsonArray([.. all.Select(a => (JsonNode)Entry(a, installRoot, expand))]),
+            [OwnColors] = Colors(all.SelectMany(OwnTags)),
+            [SourceColors] = Colors(all.Select(AppTags.SourceOf)),
         };
+
+        // only colors that were picked; the others are the same everywhere
+        JsonObject Colors(IEnumerable<AppTag> tags) => new(tags.Distinct()
+            .Select(t => (t.Text, Color: settings?.TagColor(t) ?? "", Default: AppTags.DefaultColor(t)))
+            .Where(t => t.Color.Length > 0 && t.Color != t.Default)
+            .DistinctBy(t => t.Text, StringComparer.OrdinalIgnoreCase)
+            .Select(t => KeyValuePair.Create(t.Text, (JsonNode?)t.Color)));
     }
+
+    internal const string OwnColors = "tagColors";
+    internal const string SourceColors = "sourceColors";
+
+    internal static IEnumerable<AppTag> OwnTags(AppEntry app) => app.Tags.Select(AppTag.Own);
 
     /// <summary>Writes the file and says so in the log. Returns how many apps are in it.</summary>
     /// <exception cref="IOException">Nothing was saved.</exception>
@@ -56,7 +71,7 @@ public static class ListExport
     {
         ArgumentNullException.ThrowIfNull(session);
         IReadOnlyList<AppEntry> apps = Apps(session.List);
-        JsonFiles.WriteFileAtomic(path, Build(apps, session.InstallRoot, DateTime.Now), keepBackup: false);
+        JsonFiles.WriteFileAtomic(path, Build(apps, session.InstallRoot, DateTime.Now, settings: session.Settings), keepBackup: false);
         session.Log.Write($"Exported {Count(apps.Count)} to {path}. Your keys are not in it.", LogColor.Green);
         return apps.Count;
     }

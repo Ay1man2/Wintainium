@@ -45,26 +45,27 @@ public partial class ImportDialog : BoxWindow
         ContentRendered += (_, _) => (any ? AddButton : CancelButton).Focus();
     }
 
-    /// <summary>Asks for the file, shows what is in it and adds what stays selected. Returns how many apps were added.</summary>
-    /// <param name="installRoot">The folder new apps go to.</param>
-    public static async Task<int> RunAsync(Window owner, AppSession session, string installRoot)
+    /// <summary>Asks for the file, shows what is in it and adds what stays selected. Returns the apps that were added.</summary>
+    public static async Task<IReadOnlyList<ImportItem>> RunAsync(Window owner, AppSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (Pickers.OpenList(owner) is not string file)
         {
-            return 0;
+            return [];
         }
 
         // looking for each program can take a while on a sleeping drive
-        ListImport found = await Task.Run(() => ListImport.Read(file, session.List, ListImport.ThisPc.Real(installRoot)));
+        ListImport found = await Task.Run(() => ListImport.Read(file, session.List, ListImport.ThisPc.Real(session.InstallRoot), session.OwnTags));
         if (!owner.IsVisible)
         {
-            return 0; // closed meanwhile
+            return []; // closed meanwhile
         }
 
         var d = new ImportDialog(owner, Path.GetFileName(file), found);
         d.ShowDialog();
-        return ListImport.Add(d.picked, session.List, session.Log);
+        ListImport.Add(d.picked, session.List, session.Log);
+        found.TakeColors(d.picked, session.Settings, session.Log);
+        return d.picked;
     }
 
     /// <summary>Name and page, with on the right whether it is on this PC.</summary>

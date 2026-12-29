@@ -33,7 +33,7 @@ public sealed partial class ListImport
     /// <summary>The release of a mod or data pack that wasn't installed by this copy.</summary>
     public const string UnknownRelease = "unknown";
 
-    public const string NotAList = "This file isn't a Wintainium list. Choose one that was saved with More > Export list.";
+    public const string NotAList = "This file isn't a Wintainium list. Choose one that was saved with More > Export app list.";
 
     private const int MaxBytes = 5 * 1024 * 1024;
     private const int MaxApps = 2000;
@@ -48,6 +48,9 @@ public sealed partial class ListImport
 
     /// <summary>What can be added, by name.</summary>
     public IReadOnlyList<ImportItem> Items { get; private init; } = [];
+
+    /// <summary>The colors the file has for tags of its apps.</summary>
+    internal IReadOnlyDictionary<AppTag, string> Colors { get; private init; } = new Dictionary<AppTag, string>();
 
     /// <summary>Apps with a name that is in the list already. They stay as they are.</summary>
     public IReadOnlyList<string> Listed { get; private init; } = [];
@@ -67,7 +70,8 @@ public sealed partial class ListImport
     }
 
     /// <summary>Reads the file. A file that can't be used is explained in <see cref="Problem"/>.</summary>
-    public static ListImport Read(string path, AppList list, ThisPc pc)
+    /// <param name="ownTags">The tags of this PC: the same name in another spelling is the same tag.</param>
+    public static ListImport Read(string path, AppList list, ThisPc pc, IReadOnlyList<string>? ownTags = null)
     {
         try
         {
@@ -76,7 +80,7 @@ public sealed partial class ListImport
                 return new ListImport(NotAList);
             }
 
-            return Parse(JsonFiles.ReadText(path), list, pc);
+            return Parse(JsonFiles.ReadText(path), list, pc, ownTags);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -84,11 +88,12 @@ public sealed partial class ListImport
         }
     }
 
-    internal static ListImport Parse(string text, AppList list, ThisPc pc)
+    internal static ListImport Parse(string text, AppList list, ThisPc pc, IReadOnlyList<string>? ownTags = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(pc);
         JsonArray? apps;
+        JsonObject? file = null;
         try
         {
             JsonNode? root = JsonFiles.Parse(text);
@@ -104,6 +109,7 @@ public sealed partial class ListImport
                     return new ListImport("This list was exported by a newer version of Wintainium. Update Wintainium, then import it again.");
                 }
 
+                file = o;
                 root = o.GetField("apps");
             }
 
@@ -152,7 +158,9 @@ public sealed partial class ListImport
                     continue;
                 }
 
-                items.Add(Check(from, name, list, known, pc));
+                ImportItem item = Check(from, name, list, known, pc);
+                item.Entry.Tags = [.. item.Entry.Tags.Select(t => ownTags?.FirstOrDefault(o => o.Equals(t, StringComparison.OrdinalIgnoreCase)) ?? t)];
+                items.Add(item);
             }
             catch (Exception ex) when (ex is InvalidDataException || IsBadJson(ex))
             {
@@ -163,9 +171,64 @@ public sealed partial class ListImport
         return new ListImport("")
         {
             Items = [.. items.OrderBy(i => i.Entry.Name, StringComparer.OrdinalIgnoreCase)],
+            Colors = ReadColors(file, items),
             Listed = listed,
             Unusable = unusable,
         };
+    }
+
+    /// <summary>Only for tags of the apps in the file, and only colors there are to pick from.</summary>
+    private static Dictionary<AppTag, string> ReadColors(JsonObject? file, IEnumerable<ImportItem> items)
+    {
+        var colors = new Dictionary<AppTag, string>();
+        try
+        {
+            foreach (AppTag tag in items.SelectMany(i => TagsOf(i.Entry)).Distinct())
+            {
+                string named = file?.GetField(tag.IsSource ? ListExport.SourceColors : ListExport.OwnColors) is JsonObject o ? o.GetString(tag.Text) : "";
+                if (AppTags.Colors.FirstOrDefault(c => c.Equals(named, StringComparison.OrdinalIgnoreCase)) is string color)
+                {
+                    colors[tag] = color;
+                }
+            }
+        }
+        catch (Exception ex) when (IsBadJson(ex))
+        {
+            // the apps matter more: these tags get the usual color
+        }
+
+        return colors;
+    }
+
+    private static IEnumerable<AppTag> TagsOf(AppEntry app) => ListExport.OwnTags(app).Append(AppTags.SourceOf(app));
+
+    /// <summary>
+    /// Gives the tags of the added apps their color from the file. A tag with a color picked on this PC keeps it.
+    /// </summary>
+    public void TakeColors(IEnumerable<ImportItem> added, Settings settings, ILog log)
+    {
+        ArgumentNullException.ThrowIfNull(added);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(log);
+        if (settings.Unreadable)
+        {
+            return; // colors aren't worth losing the settings
+        }
+
+        try
+        {
+            foreach (AppTag tag in added.SelectMany(i => TagsOf(i.Entry)).Distinct())
+            {
+                if (Colors.TryGetValue(tag, out string? color) && settings.TagColor(tag) == AppTags.DefaultColor(tag))
+                {
+                    settings.SetTagColor(tag, color);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.Write($"  The tag colors were not imported: {ex.Message}", LogColor.Yellow);
+        }
     }
 
     /// <summary>System.Text.Json reads values late: a key that is there twice, or text that isn't valid Unicode, only shows then.</summary>
@@ -285,6 +348,13 @@ public sealed partial class ListImport
         }
 
         bool here = pc.Exists(pc.Expand(to.Exe));
+        if (!here && same.Length == 1 && UsualPlace(same[0], pc) is string usual)
+        {
+            // it is on this PC, in the place Scan would find it
+            to.Exe = usual;
+            here = true;
+        }
+
         if (!here && to.Update[0] == "zip")
         {
             MoveFromMissingDrive(to, folder, pc);
@@ -311,6 +381,9 @@ public sealed partial class ListImport
             }
         }
     }
+
+    private static string? UsualPlace(AppEntry known, ThisPc pc) =>
+        known.Json.GetStringList("exe").FirstOrDefault(e => !e.Contains('{', StringComparison.Ordinal) && pc.Exists(pc.Expand(e)));
 
     /// <summary>Copies where the releases come from, when it is a place Wintainium can look at. Returns the page to show.</summary>
     private static string TakeSource(AppEntry from, AppEntry to)

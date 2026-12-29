@@ -204,4 +204,40 @@ public sealed class ListTransferTests : IDisposable
         Assert.Equal(names.Except(["Wintainium"]).Order(StringComparer.OrdinalIgnoreCase), found.Items.Select(i => i.Entry.Name));
         Assert.All(found.Items, i => Assert.Equal("", i.LeftOut));
     }
+
+    [Fact]
+    public void Tag_colors_come_along_but_a_color_picked_here_stays()
+    {
+        Settings Set(string name) => Settings.Load(Path.Combine(dir.Path, name));
+        Settings there = Set("there.json");
+        there.SetTagColor(AppTag.Own("Work"), "green");
+        there.SetTagColor(AppTag.Own("Fun"), "red");
+        there.SetTagColor(AppTag.Own("Unused"), "pink");
+        there.SetTagColor(new AppTag("GitHub", "github"), "teal");
+        AppList old = List("""[{ "name": "A", "exe": "D:\\a.exe", "source": "github", "repo": "a/a", "tags": ["Work", "Fun", "Plain"] }]""");
+        string text = ListExport.Build(old.Entries, @"D:\None", DateTime.Now, Vars("old"), there).ToJsonString();
+        Assert.DoesNotContain("Unused", text, StringComparison.Ordinal);
+
+        Settings here = Set("here.json");
+        here.SetTagColor(AppTag.Own("fun"), "sky");
+        ListImport found = ListImport.Parse(text, List(), Pc, ["fun"]);
+        Assert.Equal(["Work", "fun", "Plain"], found.Items[0].Entry.Tags);
+        found.TakeColors([], here, log);
+        Assert.Equal("purple", here.TagColor(AppTag.Own("Work")));
+        found.TakeColors(found.Items, here, log);
+        here = Set("here.json");
+        Assert.Equal(["green", "sky", "purple", "teal"],
+            new[] { AppTag.Own("Work"), AppTag.Own("Fun"), AppTag.Own("Plain"), new AppTag("GitHub", "github") }.Select(here.TagColor));
+
+        ListImport bad = ListImport.Parse(text.Replace("green", "#fff", StringComparison.Ordinal), List(), Pc);
+        Assert.DoesNotContain(AppTag.Own("Work"), bad.Colors.Keys);
+    }
+
+    [Fact]
+    public void A_known_app_in_its_usual_place_is_on_this_PC()
+    {
+        files.Add(@"%APPDATA%\EmuDeck\Emulators\PCSX2-Qt\pcsx2-qtx64.exe".Replace("%APPDATA%", @"C:\Users\new\AppData\Roaming", StringComparison.Ordinal));
+        ImportItem item = Assert.Single(Import("""[{ "name": "PS2", "exe": "E:\\p\\pcsx2-qtx64.exe", "source": "github", "repo": "pcsx2/PCSX2" }]""").Items);
+        Assert.Equal((true, @"%APPDATA%\EmuDeck\Emulators\PCSX2-Qt\pcsx2-qtx64.exe"), (item.Here, item.Entry.Exe));
+    }
 }
