@@ -185,7 +185,7 @@ public sealed class GetAppsTests : IDisposable
     public void Seven_zip_is_offered_when_a_missing_app_needs_it()
     {
         var anvil = new AppEntry { Name = "Anvil", Source = "github", Repo = "o/anvil" };
-        GetApps without = GetApps.ForMissing([anvil], Catalog.LoadBuiltIn().Concat(Catalog.Parse(Made)), Add, rig.Log, () => false);
+        GetApps without = GetApps.ForMissing([anvil], Catalog.LoadBuiltIn().Concat(Catalog.Parse(Made)), Add, rig.Log, () => false, _ => false);
         Assert.Equal(["7-Zip", "Anvil"], without.Apps.Select(a => a.Name).Order());
         Assert.True(without.Rows().Single(r => r.App.Name == "Anvil").NeedsSevenZip);
         Assert.Single(Missing(anvil).Apps);

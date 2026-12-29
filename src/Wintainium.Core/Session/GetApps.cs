@@ -143,10 +143,10 @@ public sealed class GetApps
     /// <summary>
     /// Get apps for apps of the list that aren't on this PC (X-54). 7-Zip is offered too when one of them needs it.
     /// </summary>
-    public static GetApps ForMissing(IEnumerable<AppEntry> missing, IEnumerable<JsonObject> catalog, Func<ILog, AddApp> add, ILog log, Func<bool> sevenZip)
+    public static GetApps ForMissing(IEnumerable<AppEntry> missing, IEnumerable<JsonObject> catalog, Func<ILog, AddApp> add, ILog log, Func<bool> sevenZip, Func<string, bool>? exists = null)
     {
         ArgumentNullException.ThrowIfNull(missing);
-        var get = new GetApps(catalog, add, log, sevenZip);
+        var get = new GetApps(catalog, add, log, sevenZip, exists);
         KnownApp[] apps = [.. missing.Select(e => KnownApp.ForMissing(e, get.Apps))];
         bool unpacker = apps.Any(a => a.How == "7z") && !sevenZip() && !apps.Any(a => a.Name.Equals(SevenZipName, StringComparison.OrdinalIgnoreCase));
         return new GetApps(get, unpacker ? [.. apps, .. get.Apps.Where(a => a.Name == SevenZipName && get.add.AlreadyListed(a.Source, a.Name) is null)] : apps);
