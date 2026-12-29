@@ -7,7 +7,8 @@ namespace Wintainium.WindowTest;
 /// <summary>
 /// The first install, in temporary folders: Cancel leaves nothing behind; Install makes only the ticked
 /// shortcut and starts the installed copy with the short Setup; a second start of the download doesn't
-/// ask again; and the shortcut step of Setup adds and removes shortcuts.
+/// ask again; the shortcut step of Setup adds and removes shortcuts; and signing out of Windows during
+/// the first Setup ends Wintainium.
 /// </summary>
 internal static class InstallCheck
 {
@@ -109,6 +110,16 @@ internal static class InstallCheck
 
             ShortcutCheck.Good(start, installed);
             Check(!File.Exists(desktop), "the shortcut is still there after unticking it");
+
+            // X-52: with a new data folder, because only the first Setup saves something when it closes
+            string data = Path.Combine(root, "data");
+            Directory.CreateDirectory(data);
+            using (Process p = Start(installed, install, links, "--data", data))
+            {
+                Text(Window("Setup", () => p, "Wintainium setup"), "Step 1 of 4");
+                Native.AskToEndSession(p.Id);
+                Exit(p, 0);
+            }
         }
         finally
         {
