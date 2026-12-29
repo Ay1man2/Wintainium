@@ -9,11 +9,15 @@ public sealed class SaveGate
     private readonly object gate = new();
     private int running;
     private bool closed;
+    private int closedBy;
 
     /// <summary>The one every save of a data file goes through.</summary>
     public static SaveGate Files { get; } = new();
 
-    /// <summary>Runs a save. After <see cref="Close"/> it never starts: the thread waits for the process to end.</summary>
+    /// <summary>
+    /// Runs a save. After <see cref="Close"/> it never starts: the thread waits for the process to end.
+    /// Only the thread that called Close goes on without saving, because it is the one that ends the process.
+    /// </summary>
     public void Run(Action save)
     {
         ArgumentNullException.ThrowIfNull(save);
@@ -21,6 +25,11 @@ public sealed class SaveGate
         {
             while (closed)
             {
+                if (closedBy == Environment.CurrentManagedThreadId)
+                {
+                    return;
+                }
+
                 Monitor.Wait(gate);
             }
 
@@ -51,6 +60,7 @@ public sealed class SaveGate
         lock (gate)
         {
             closed = true;
+            closedBy = Environment.CurrentManagedThreadId;
             while (running > 0)
             {
                 TimeSpan left = patience - waited.Elapsed;

@@ -153,6 +153,10 @@ public partial class MainWindow : Window
         if (setupFirst || !session.Settings.SetupDone)
         {
             ShowSetup(justInstalled);
+            if (closed)
+            {
+                return; // signing out of Windows closes everything, Setup too
+            }
         }
 
         await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
