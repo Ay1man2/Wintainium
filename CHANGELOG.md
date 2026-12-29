@@ -11,6 +11,7 @@
 
 ### Fixed
 - Build dates in the **Installed** and **Latest** columns, such as "Build 2026-10-04", are no longer cut off when the window has its normal size.
+- Signing out of Windows while the first Setup is open no longer leaves Wintainium running without a window. Setup opens again the next time you start it.
 
 ## v0.7.0 - 2026-12-28
 

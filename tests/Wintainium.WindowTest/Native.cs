@@ -14,6 +14,8 @@ internal static class Native
     private const uint KeyUp = 0x0002;
     private const byte VkEscape = 0x1B;
     private const uint WmClose = 0x0010;
+    private const uint WmQueryEndSession = 0x0011;
+    private const uint EndSessionLogoff = 0x80000000;
 
     private delegate bool EnumWindowsProc(IntPtr window, IntPtr param);
 
@@ -22,6 +24,23 @@ internal static class Native
 
     /// <summary>What a click on a window's X ends in. Doesn't wait for the window to handle it.</summary>
     public static void AskToClose(IntPtr window) => PostMessage(window, WmClose, IntPtr.Zero, IntPtr.Zero);
+
+    /// <summary>
+    /// What Windows asks every program when the user signs out. It goes to hidden windows too: WPF
+    /// answers in one of those, by ending the app.
+    /// </summary>
+    public static void AskToEndSession(int processId) => EnumWindows(
+        (w, unused) =>
+        {
+            _ = GetWindowThreadProcessId(w, out uint owner);
+            if (owner == processId)
+            {
+                PostMessage(w, WmQueryEndSession, IntPtr.Zero, unchecked((IntPtr)(int)EndSessionLogoff));
+            }
+
+            return true;
+        },
+        IntPtr.Zero);
 
     /// <summary>The visible windows of one process with their titles; menus have an empty title.</summary>
     public static IReadOnlyList<(IntPtr Handle, string Title)> VisibleWindows(int processId)
