@@ -608,7 +608,7 @@ internal static class Steps
         app.WaitFor("the message to go away by itself", () => !app.Has("Toast"));
 
         const string added = "Silver Thimble";
-        data.AddToExport(file, added);
+        SampleData.AddToExport(file, added);
         AppWindow.Press(app.MoreMenu()["Import app list..."]);
         app.PickFile("Import an app list", file);
         AutomationElement first = app.Dialog("Which apps do you want to add to your list?");

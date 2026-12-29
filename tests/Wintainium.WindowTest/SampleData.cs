@@ -89,7 +89,7 @@ internal sealed class SampleData : IDisposable
     public void RestoreList() => File.WriteAllBytes(ListFile, listAtStart);
 
     /// <summary>Adds an app that isn't on this PC to an exported list, as if it came from another one.</summary>
-    public void AddToExport(string file, string name)
+    public static void AddToExport(string file, string name)
     {
         JsonNode list = JsonNode.Parse(File.ReadAllText(file))!;
         list["apps"]!.AsArray().Add(new JsonObject
