@@ -10,8 +10,9 @@
 - **More** > **Setup** shows which shortcuts you have. Clearing a tick there now removes that shortcut; before, it did nothing.
 
 ### Fixed
-- Build dates in the **Installed** and **Latest** columns, such as "Build 2026-10-04", are no longer cut off when the window has its normal size.
 - Signing out of Windows while the first Setup is open no longer leaves Wintainium running without a window. Setup opens again the next time you start it.
+- Build dates in the **Installed** and **Latest** columns, such as "Build 2026-10-04", are no longer cut off when the window has its normal size.
+- **Scan** offers Audacity 4 when Audacity 3 is in your list, and the other way round. The same goes for other apps that share a page with one in your list, but those aren't selected for you. An app you already have in the list isn't offered again.
 
 ## v0.7.0 - 2026-12-28
 

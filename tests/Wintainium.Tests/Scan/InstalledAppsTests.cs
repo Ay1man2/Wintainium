@@ -50,6 +50,7 @@ public sealed class InstalledAppsTests : IDisposable
         ScanIgnore = ignore ?? [],
         AppRoots = [dir.File("Apps")],
         DownloadRoots = [dir.File("Downloads")],
+        DownloadsFolder = dir.File("Downloads"),
         Marks = marks,
     }).Run();
 
@@ -395,5 +396,120 @@ public sealed class InstalledAppsTests : IDisposable
         string catalog = "[" + string.Join(",", Catalog.LoadBuiltIn().Where(k => k.GetString("name").StartsWith("Audacity", StringComparison.Ordinal)).Select(k => k.ToJsonString())) + "]";
         ScanRow row = Assert.Single(Scan([App(listed, "Elsewhere/" + exe)], catalog).Rows, r => r.Kind == ScanKind.Known);
         Assert.Equal((name, dir.File("Elsewhere/" + exe), method), (row.Name, row.Path, row.Def!.GetStringList("update")[0]));
+    }
+
+    private static string Entry(string name, string exe, string repo) =>
+        new JsonObject { ["name"] = name, ["exe"] = exe, ["source"] = "github", ["repo"] = repo }.ToJsonString();
+
+    [Fact]
+    public void The_other_Audacity_is_offered_while_one_is_tracked()
+    {
+        string catalog = new JsonArray([.. Catalog.LoadBuiltIn().Where(k => k.GetString("repo") == "audacity/audacity").Select(k => k.DeepClone())]).ToJsonString();
+        InstalledProgram[] both = [App("Audacity 3.7.9", "P/Audacity/Audacity.exe", key: "3"), App("Audacity 4.0.2", "P/Audacity 4/bin/Audacity4.exe", key: "4")];
+        string three = dir.File("P/Audacity/Audacity.exe"), four = dir.File("P/Audacity 4/bin/Audacity4.exe");
+        string[] Offered(params string[] tracked) => [.. Scan(both, catalog, tracked).Candidates.Select(c => $"{c.Kind} {c.Name}")];
+
+        Assert.Equal(["Known Audacity", "Known Audacity 3"], Offered());
+        Assert.Equal(["Known Audacity"], Offered(Entry("Audacity 3", three, "audacity/audacity")));
+        Assert.Equal(["Known Audacity 4"], Offered(Entry("Audacity", three, "Audacity/audacity"))); // what v0.6.0 called version 3
+        Assert.Equal(["Known Audacity 3"], Offered(Entry("Audacity", four, "audacity/audacity")));
+        Assert.Empty(Offered(Entry("Audacity 3", three, "audacity/audacity"), Entry("Audacity", four, "audacity/audacity")));
+        // tracked in another folder, renamed, or with a program that can't be told: not offered again
+        Assert.Equal(["Known Audacity 3"], Offered(Entry("Sound", dir.File("Mine/Audacity4.exe"), "audacity/audacity")));
+        Assert.Empty(Offered(Entry("Sound", "", "audacity/audacity")));
+        Assert.Empty(Offered(Entry("Sound", dir.File("Mine/other.exe"), "audacity/audacity")));
+    }
+
+    [Fact]
+    public void A_recognized_app_is_not_offered_again_from_another_folder()
+    {
+        const string Known = """[{ "name": "Kite", "exe": ["%ProgramFiles%\\Nowhere\\kite.exe"], "installed": ["Kite"], "source": "github", "repo": "o/kite", "update": ["page"] }]""";
+        InstalledProgram kite = App("Kite", "P/Kite/kite.exe", "https://github.com/o/kite");
+        Assert.Empty(Scan([kite], Known, [Entry("Mine", dir.Write("Q/mine.exe", "x"), "o/kite")]).Candidates);
+    }
+
+    [Fact]
+    public void Another_app_from_a_tracked_page_is_offered_but_not_selected()
+    {
+        const string Page = "https://github.com/o/kite";
+        string mine = dir.Write("Q/kite-1.2.exe", "x");
+        string[] tracked = [Entry("My Kite", mine, "o/kite")];
+        InstalledProgram studio = App("Kite Studio", "P/Studio/studio.exe", Page);
+        ScanCandidate c = Assert.Single(Scan([studio], tracked: tracked).Candidates);
+        Assert.Equal((CandidateKind.Linked, "Kite Studio", false), (c.Kind, c.Name, c.Selected));
+        // the same app: its file name without the version, or its name
+        Assert.Empty(Scan([App("Kite", "P/Kite/kite-1.3.exe", Page)], tracked: tracked).Candidates);
+        Assert.Empty(Scan([App("My Kite 1.3", "P/Kite/app.exe", Page)], tracked: tracked).Candidates);
+        // no telling which one it is
+        Assert.Empty(Scan([App("Kite Studio", links: Page)], tracked: tracked).Candidates);
+        Assert.Empty(Scan([studio], tracked: [Entry("My Kite", "", "o/kite")]).Candidates);
+        Assert.Empty(Scan([studio], tracked: [Entry("My Kite", dir.File("Q/gone.exe"), "o/kite")]).Candidates);
+
+        marks.Mark(dir.Write("Apps/Kite Tools/tools.exe", "x"), Page + "/releases/download/v1/tools.exe");
+        c = Assert.Single(Scan([], tracked: tracked).Candidates);
+        Assert.Equal((CandidateKind.Found, "Kite Tools", false), (c.Kind, c.Name, c.Selected));
+        Assert.True(Assert.Single(Scan([]).Candidates).Selected);
+    }
+
+    [Fact]
+    public void Hiding_one_Audacity_never_touches_the_other()
+    {
+        string catalog = new JsonArray([.. Catalog.LoadBuiltIn().Where(k => k.GetString("repo") == "audacity/audacity").Select(k => k.DeepClone())]).ToJsonString();
+        InstalledProgram a3 = App("Audacity 3.7.9", "P/Audacity/Audacity.exe", key: "3"), a4 = App("Audacity 4.0.2", "P/Audacity 4/bin/Audacity4.exe", key: "4");
+        string[] Recognized(InstalledProgram[] apps, string hide, params string[] tracked) =>
+            [.. Scan(apps, catalog, tracked, [hide]).Candidates.Where(c => c.Kind == CandidateKind.Known).Select(c => c.Name)];
+
+        string three = Assert.Single(Scan([a3], catalog).Candidates).Key;
+        Assert.Equal([three], Scan([a3, a4], catalog).Candidates.Where(c => c.Name == "Audacity 3").Select(c => c.Key));
+        Assert.Equal(["Audacity"], Recognized([a3, a4], three));
+        Assert.Empty(Recognized([a3, a4], three, Entry("Audacity", dir.File("P/Audacity 4/bin/Audacity4.exe"), "audacity/audacity")));
+        Assert.Empty(Recognized([a3, a4], "audacity/audacity")); // hidden before each had its own key
+    }
+
+    [Theory]
+    [InlineData("kite_1.2", "kite_1.3")]
+    [InlineData("kite-v12", "kite-v13")]
+    [InlineData("kite", "kite (1)")]
+    [InlineData("kite-1.2-win64", "kite-1.3-win64")]
+    [InlineData("kite1.2", "kite1.3")]
+    [InlineData("kite", "kite-1.3")]
+    [InlineData("kite_v1.2_x64", "kite_v1.3_x64")]
+    [InlineData("kite", "kite-x64")]
+    [InlineData("kite", "kite-windows-amd64 (2)")]
+    public void Another_version_or_copy_of_a_tracked_program_is_not_offered(string tracked, string found)
+    {
+        string mine = dir.Write($"Q/{tracked}.exe", "x");
+        marks.Mark(dir.Write($"Apps/Some folder/{found}.exe", "x"), "https://github.com/o/kite/releases/download/v1/kite.exe");
+        Assert.Empty(Scan([], tracked: [Entry("Mine", mine, "o/kite")]).Candidates);
+    }
+
+    [Theory]
+    [InlineData("Wintainium (1)")]
+    [InlineData("Wintainium-test")]
+    public void Another_copy_of_Wintainium_is_never_offered(string found)
+    {
+        string mine = dir.Write("Q/Wintainium.exe", "x");
+        marks.Mark(dir.Write($"Apps/Some folder/{found}.exe", "x"), "https://github.com/Ay1man2/Wintainium/releases/download/v0.7.0/Wintainium.exe");
+        Assert.Empty(Scan([], tracked: [Entry("Wintainium", mine, "Ay1man2/Wintainium")]).Candidates);
+    }
+
+    [Fact]
+    public void A_hidden_second_app_stays_hidden_once_the_first_is_tracked()
+    {
+        const string Page = "https://github.com/o/kite";
+        InstalledProgram[] apps = [App("Kite", "P/Kite/kite.exe", Page), App("Kite Studio", "P/Studio/studio.exe", Page)];
+        string studio = Scan(apps).Candidates[1].Key;
+        string[] tracked = [Entry("Kite", dir.File("P/Kite/kite.exe"), "o/kite")];
+        Assert.Equal(studio, Assert.Single(Scan(apps, tracked: tracked).Candidates).Key);
+        Assert.Empty(Scan(apps, tracked: tracked, ignore: [studio]).Candidates);
+
+        // the other way round: Kite was hidden with the page's own key, then Studio was added
+        tracked = [Entry("Kite Studio", dir.File("P/Studio/studio.exe"), "o/kite")];
+        ScanResult hidden = Scan(apps, tracked: tracked, ignore: ["o/kite"]);
+        Assert.Equal((0, 1), (hidden.Candidates.Count, hidden.Hidden));
+        marks.Mark(dir.Write("Apps/Kite Tools/tools.exe", "x"), Page + "/releases/download/v1/tools.exe");
+        Assert.Single(Scan([], tracked: tracked).Candidates);
+        hidden = Scan([], tracked: tracked, ignore: ["o/kite"]);
+        Assert.Equal((0, 1), (hidden.Candidates.Count, hidden.Hidden));
     }
 }
