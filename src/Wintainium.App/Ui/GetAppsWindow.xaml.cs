@@ -19,7 +19,7 @@ public partial class GetAppsWindow : BoxWindow
 {
     private const int StepLines = 4;
     private const string Choose = "Select the apps you want to install";
-    private const string ChooseMissing = "Do you want to install the apps you imported?";
+    private const string ChooseMissing = "Which apps do you want to install now?";
 
     private readonly GetApps get;
     private readonly bool missing;
@@ -55,11 +55,11 @@ public partial class GetAppsWindow : BoxWindow
         FolderNote.Text = choice.Summary(root);
         if (missing)
         {
-            Title = "Install apps";
+            Title = "Import app list";
             CancelButton.Content = "Not now";
             MoreButton.Visibility = Visibility.Collapsed;
             SelectAll(true);
-            SwitchTo(done: false);
+            ShowChoice();
         }
 
         ContentRendered += (_, _) => (missing ? GoButton : (UIElement)SearchBox).Focus();
@@ -75,7 +75,7 @@ public partial class GetAppsWindow : BoxWindow
         return w.installed;
     }
 
-    /// <summary>Offers to install apps that are in the list but not on this PC.</summary>
+    /// <summary>The second step of an import: offers to install apps that are in the list but not on this PC.</summary>
     public static void RunMissing(Window owner, AppSession session, WindowLog log, IShell shell, IThreatInfo threats, IReadOnlyList<AppEntry> apps) =>
         new GetAppsWindow(owner, session, log, shell, threats, apps).ShowDialog();
 
@@ -280,6 +280,7 @@ public partial class GetAppsWindow : BoxWindow
         (DoneTitle.Text, DoneText.Text) = GetApps.Outcome(added, missed, cancelled);
         DoneTitle.Foreground = added.Count > 0 ? Palette.Green : Palette.Amber;
         DoneTick.Visibility = When(added.Count > 0);
+        StepText = "";
         DoneText.Visibility = When(DoneText.Text.Length > 0);
         AgainButton.Visibility = When(missed.Length > 0);
         Question = "";
@@ -295,6 +296,7 @@ public partial class GetAppsWindow : BoxWindow
     private void ShowChoice()
     {
         Question = missing ? ChooseMissing : Choose;
+        StepText = missing ? SetupSteps.StepLabel(2, 2) : "";
         items.ForEach(i => i.Finish(false));
         SwitchTo(done: false);
     }

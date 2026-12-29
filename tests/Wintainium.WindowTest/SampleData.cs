@@ -88,6 +88,21 @@ internal sealed class SampleData : IDisposable
     /// <summary>Puts the list back as the test wrote it.</summary>
     public void RestoreList() => File.WriteAllBytes(ListFile, listAtStart);
 
+    /// <summary>Adds an app that isn't on this PC to an exported list, as if it came from another one.</summary>
+    public void AddToExport(string file, string name)
+    {
+        JsonNode list = JsonNode.Parse(File.ReadAllText(file))!;
+        list["apps"]!.AsArray().Add(new JsonObject
+        {
+            ["name"] = name,
+            ["exe"] = Program(name, create: false),
+            ["source"] = "github",
+            ["repo"] = "example/" + name.Replace(' ', '-'),
+            ["update"] = new JsonArray("zip", "page"),
+        });
+        File.WriteAllText(file, list.ToJsonString());
+    }
+
     private string ListFile => Path.Combine(Folder, "wintainium-apps.json");
 
     public void Dispose()

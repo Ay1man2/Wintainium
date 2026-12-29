@@ -7,7 +7,7 @@ using Wintainium.Core.Session;
 
 namespace Wintainium.App.Ui;
 
-/// <summary>Shows what an exported list would add, with a tick per app, before anything changes (X-54).</summary>
+/// <summary>Shows what an exported list would add, with a tick per app, before anything changes; the first step of an import (X-54).</summary>
 public partial class ImportDialog : BoxWindow
 {
     private readonly List<(ImportItem Item, CheckBox Box)> rows = [];
@@ -19,8 +19,10 @@ public partial class ImportDialog : BoxWindow
         Over(owner);
         bool any = found.Items.Count > 0;
         Question = found.Problem.Length > 0 ? "This list can't be imported"
-            : any ? $"Which apps do you want to add from {file}?"
+            : any ? "Which apps do you want to add to your list?"
             : "There is nothing new in this list";
+        StepText = found.Items.Any(i => !i.Here) ? SetupSteps.StepLabel(1, 2) : ""; // the second offers to install those
+        Trust.Text = $"These are the new ones in {file}. The apps in your list stay as they are. Updates come from the page under each name, so only import a list from someone you trust.";
         foreach (ImportItem item in found.Items)
         {
             AddRow(item);
@@ -130,7 +132,7 @@ public partial class ImportDialog : BoxWindow
     {
         int n = rows.Count(r => r.Box.IsChecked == true);
         AddButton.IsEnabled = n > 0;
-        AddButton.Content = ScanPicker.AddLabel(n);
+        AddButton.Content = n > 0 ? $"Add to list ({n})" : "Add to list";
         AllButton.Content = n == rows.Count ? "Deselect all" : "Select all";
     }
 

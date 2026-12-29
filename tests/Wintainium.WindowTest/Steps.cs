@@ -29,6 +29,7 @@ internal static class Steps
         ("edit app", EditApp),
         ("tags", Tags),
         ("menus and log", MenusAndLog),
+        ("export and import", ExportAndImport),
         ("switch away", SwitchAway),
         ("sorting", Sorting), // stays sorted, so it goes last
         ("close while updating", CloseWhileUpdating),
@@ -571,7 +572,7 @@ internal static class Steps
 
         IReadOnlyDictionary<string, AutomationElement> more = app.MoreMenu();
         app.Shot("more");
-        True(more.Keys.SequenceEqual(["Re-check all", "Setup"]), $"More has: {string.Join(", ", more.Keys)}");
+        True(more.Keys.SequenceEqual(["Re-check all", "Export app list...", "Import app list...", "Setup"]), $"More has: {string.Join(", ", more.Keys)}");
         Native.PressEscape();
         app.WaitForNoMenu();
 
@@ -589,6 +590,46 @@ internal static class Steps
         app.WaitFor("the newest log line to show below the list", () => app.Has("LastLine") && app.TextOf("LastLine").StartsWith("Not found:", StringComparison.Ordinal));
         app.Toggle("BtnLog");
         app.WaitFor("the log to open again", () => app.Has("LogScroll"));
+    }
+
+    /// <summary>
+    /// The exported file is confirmed at the top right. Importing asks what to add, then what to install, and
+    /// leaves the apps in the list alone.
+    /// </summary>
+    private static void ExportAndImport(AppWindow app, SampleData data)
+    {
+        string file = Path.Combine(data.Folder, "my apps.json");
+        AppWindow.Press(app.MoreMenu()["Export app list..."]);
+        app.PickFile("Export your app list", file);
+        app.WaitFor("the message about the export", () => app.Has("Toast"));
+        app.Shot("exported");
+        True(app.TextOf("ToastFile") == "my apps.json" && app.TextOf("ToastFolder") == data.Folder, "the message doesn't say where the file is");
+        True(File.Exists(file), "nothing was exported");
+        app.WaitFor("the message to go away by itself", () => !app.Has("Toast"));
+
+        const string added = "Silver Thimble";
+        data.AddToExport(file, added);
+        AppWindow.Press(app.MoreMenu()["Import app list..."]);
+        app.PickFile("Import an app list", file);
+        AutomationElement first = app.Dialog("Which apps do you want to add to your list?");
+        app.Shot("step-1");
+        app.WaitForText(first, "Step 1 of 2");
+        app.WaitForText(first, "Already in your list (5)");
+        True(AppWindow.Ticks(first).SequenceEqual([(added, true)]), "only the new app should be offered, selected");
+        app.Press(first, "Add to list (1)");
+        AutomationElement second = app.Dialog("Which apps do you want to install now?");
+        app.Shot("step-2");
+        app.WaitForText(second, "Step 2 of 2");
+        True(AppWindow.Ticks(second).SequenceEqual([(added, true)]), "the app that isn't on this PC should be offered, selected");
+        app.Answer(second, "Not now");
+        app.WaitFor("the new app to be in the list", () => app.Apps.Count == 6 && app.Apps.Contains(added));
+        app.WaitUntilReady();
+        True(data.Saved(added) is not null, "the new app is not saved");
+
+        data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitForApps(SampleData.InListOrder);
+        app.WaitUntilReady();
     }
 
     /// <summary>During a download, closing asks first, and No keeps it going.</summary>
