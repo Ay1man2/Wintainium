@@ -194,9 +194,9 @@ public sealed class AssetRankingTests
             new ReleaseAsset("tool-1.2-windows.zip", "https://dl.example/win"));
         var prompts = new FakePrompts();
         prompts.Choices.Enqueue(0);
-        ReleaseAsset? got = AssetPicker.Select(row, prompts, out bool cancelled);
-        Assert.False(cancelled);
-        Assert.Equal("tool-1.2-windows.zip", got!.Name);
+        PickedFile got = AssetPicker.Pick(row, prompts);
+        Assert.False(got.Cancelled);
+        Assert.Equal("tool-1.2-windows.zip", got.File!.Name);
         Assert.Equal("Which file?: tool-1.2-windows.zip  (suggested) | tool-1.2-windows-pdb.zip | tool-1.2-linux.tar.gz", prompts.Asked[0]);
         Assert.Equal(0, Assert.Single(prompts.EnterPicks));
     }
@@ -205,11 +205,13 @@ public sealed class AssetRankingTests
     public void Picker_without_suggestion_selects_nothing()
     {
         AppRow row = Row(
-            new ReleaseAsset("tool-1.2-linux.tar.gz", "https://dl.example/tar"),
-            new ReleaseAsset("tool-1.2-macos.dmg", "https://dl.example/dmg"));
+            new ReleaseAsset("tool-1.2.jar", "https://dl.example/jar"),
+            new ReleaseAsset("tool-1.2-docs.jar", "https://dl.example/docs"));
         var prompts = new FakePrompts();
-        Assert.Null(AssetPicker.Select(row, prompts, out bool cancelled));
-        Assert.True(cancelled);
+        prompts.Choices.Enqueue(null);
+        PickedFile got = AssetPicker.Pick(row, prompts);
+        Assert.Null(got.File);
+        Assert.True(got.Cancelled);
         Assert.DoesNotContain(AssetPicker.SuggestedMark, prompts.Asked[0], StringComparison.Ordinal);
         Assert.Null(Assert.Single(prompts.EnterPicks));
     }

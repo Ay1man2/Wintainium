@@ -116,12 +116,7 @@ public sealed partial class AddApp
     /// The file name pattern saved as "asset", so the next release's file is found: the downloaded
     /// name with its version number wildcarded (A-09).
     /// </summary>
-    public static string AssetPattern(string fileName, string tag)
-    {
-        string pattern = "^" + Regex.Escape(fileName) + "$";
-        string ver = VersionCompare.TagNumber(tag);
-        return ver.Length > 0 ? pattern.Replace(Regex.Escape(ver), ".+", StringComparison.Ordinal) : pattern;
-    }
+    public static string AssetPattern(string fileName, string tag) => FileRules.Plain(fileName, tag);
 
     /// <summary>
     /// The link worth offering from the clipboard or a drop: the first line, when it is a web address

@@ -4,12 +4,16 @@
 
 ### Added
 - Wintainium asks before it installs itself for the first time. A small window shows the version, the folder and what it does, and lets you choose the Desktop and Start menu shortcuts. **Cancel** installs nothing. Updates, `--install-only` and the portable zip don't ask.
+- Wintainium recognizes an app's file when a new release names it differently. If only numbers or punctuation changed, it uses the new file. If the name really changed, it asks which file to use, usually with the best match already selected. Before, it opened the release page.
+- Wintainium remembers your answer to **Which file?** for the next update. You can change it in **Edit**.
 
 ### Changed
+- A new release that only has files for other systems, such as Mac or Linux, shows **no Windows file** instead of **UPDATE**. It changes to **UPDATE** as soon as there is a file for Windows.
 - Setup is shorter: the font and the folders share one step, and after a first install it has three steps instead of five.
 - **More** > **Setup** shows which shortcuts you have. Clearing a tick there now removes that shortcut; before, it did nothing.
 
 ### Fixed
+- A Mac, Linux or ARM file is no longer downloaded when it is the only file that matches.
 - Signing out of Windows while the first Setup is open no longer leaves Wintainium running without a window. Setup opens again the next time you start it.
 - Build dates in the **Installed** and **Latest** columns, such as "Build 2026-10-04", are no longer cut off when the window has its normal size.
 - **Scan** offers Audacity 4 when Audacity 3 is in your list, and the other way round. The same goes for other apps that share a page with one in your list, but those aren't selected for you. An app you already have in the list isn't offered again.
