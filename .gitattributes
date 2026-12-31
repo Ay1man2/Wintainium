@@ -6,6 +6,8 @@
 *.svg  text eol=crlf
 .gitignore     text eol=crlf
 .gitattributes text eol=crlf
+# build scripts, not part of the app: leave them out of the language bar on GitHub
+*.ps1 linguist-detectable=false
 # binaries
 *.ico binary
 *.png binary

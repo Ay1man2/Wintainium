@@ -16,7 +16,7 @@ This is a personal project shared as-is, so there's no promised response time an
 
 ## In scope
 
-- The Wintainium source in `src/` and `known-apps.json`
+- The Wintainium source in `src/`
 - `Wintainium.exe` and how it installs, updates and uninstalls itself
 - The release files: `Wintainium.exe`, the portable zip and their `.sha256` files
 

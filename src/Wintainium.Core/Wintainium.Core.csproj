@@ -13,8 +13,8 @@
 
   <ItemGroup>
     <!-- the recognized-apps catalog, built in so the exe needs no files beside it -->
-    <EmbeddedResource Include="..\..\known-apps.json" LogicalName="Wintainium.known-apps.json" Link="Scan\known-apps.json" />
-    <EmbeddedResource Include="..\..\known-packs.json" LogicalName="Wintainium.known-packs.json" Link="Scan\known-packs.json" />
+    <EmbeddedResource Include="Scan\known-apps.json" LogicalName="Wintainium.known-apps.json" />
+    <EmbeddedResource Include="Scan\known-packs.json" LogicalName="Wintainium.known-packs.json" />
   </ItemGroup>
 
   <ItemGroup>
