@@ -128,5 +128,5 @@ body:
       options:
         - label: Tests added or updated (with mocked release servers), and `dotnet test Wintainium.sln` passes
         - label: README updated (features, field table, options, as relevant)
-        - label: wintainium-apps.example.json updated if the schema changed
+        - label: docs/wintainium-apps.example.json updated if the schema changed
         - label: CHANGELOG.md entry under the next version's "Added" or "Changed"
