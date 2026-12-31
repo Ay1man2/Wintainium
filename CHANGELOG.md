@@ -4,6 +4,7 @@
 
 ### Added
 - When an update opens an app's own setup, Wintainium asks you to finish it and notices when it's done: the box closes by itself and the app shows **up to date**, without **Refresh**. If the setup closed without updating the app, the box says so and can open it again.
+- After you run a newer `Wintainium.exe` that you downloaded, a box says that Wintainium was updated, from which version to which. It also says that you can delete the downloaded file, and **Delete the file** moves it to the Recycle Bin for you. Nothing is deleted unless you click it.
 
 ### Changed
 - **Update all** leaves apps with their own setup for last and opens the setups one at a time. You can skip any of them.

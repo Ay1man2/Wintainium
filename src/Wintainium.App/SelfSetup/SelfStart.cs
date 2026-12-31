@@ -59,12 +59,13 @@ internal static class SelfStart
                 return installOnly ? (ok ? 0 : 1) : null;
             case StartMode.InstallAndStart:
                 bool first = !installOnly && SelfInstaller.IsFirstInstall(dir);
+                OwnUpdate? update = ownExe is null ? null : OwnUpdate.Before(dir, Own, ownExe, ExeVersion);
                 if (ownExe is null || !(first ? AskAndInstall(ownExe, dir) : Install(ownExe, dir, installOnly)))
                 {
                     return 1;
                 }
 
-                return installOnly ? 0 : StartInstalled(dir, args, first);
+                return installOnly ? 0 : StartInstalled(dir, args, first, update);
         }
 
         return installOnly ? 0 : StartInstalled(dir, args, justInstalled: false);
@@ -194,7 +195,7 @@ internal static class SelfStart
     }
 
     /// <summary>Starts the installed copy and lets this one exit, so the download can be deleted.</summary>
-    private static int StartInstalled(string dir, IReadOnlyList<string> args, bool justInstalled)
+    private static int StartInstalled(string dir, IReadOnlyList<string> args, bool justInstalled, OwnUpdate? update = null)
     {
         try
         {
@@ -208,6 +209,8 @@ internal static class SelfStart
             {
                 psi.Environment[JustInstalled] = "1";
             }
+
+            update?.Give(psi.Environment);
 
             using Process? p = Process.Start(psi);
             return 0;
