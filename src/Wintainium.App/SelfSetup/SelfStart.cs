@@ -52,6 +52,7 @@ internal static class SelfStart
         string here = AppContext.BaseDirectory;
         string dir = SelfInstaller.InstallDir();
         string? ownExe = Environment.ProcessPath;
+        bool agreed = OwnUpdate.TakeAgreed(Path.Combine(dir, SelfInstaller.ExeName)); // always, so the copy started next doesn't get it
         switch (SelfInstaller.Decide(here, dir, SingleFile, Own, WindowsIntegration.DropFolders(), ExeVersion))
         {
             case StartMode.RunHere:
@@ -60,7 +61,7 @@ internal static class SelfStart
             case StartMode.InstallAndStart:
                 bool first = !installOnly && SelfInstaller.IsFirstInstall(dir);
                 OwnUpdate? update = ownExe is null ? null : OwnUpdate.Before(dir, Own, ownExe, ExeVersion);
-                if (ownExe is null || !(first ? AskAndInstall(ownExe, dir) : Install(ownExe, dir, installOnly)))
+                if (ownExe is null || !(first ? AskAndInstall(ownExe, dir) : Install(ownExe, dir, installOnly, agreed)))
                 {
                     return 1;
                 }
@@ -112,12 +113,8 @@ internal static class SelfStart
     private static bool AskAndInstall(string ownExe, string dir)
     {
         // an app list kept by an earlier uninstall also kept the font
-        Ui.UiFonts.Apply(Settings.Load(new DataFolder(dir).SettingsFile).Font);
-
+        ShowBoxes(dir);
         var problems = new MemoryLog();
-
-        // otherwise closing this window, the first one, would end the app before the installed copy starts
-        Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var window = new Ui.InstallWindow(SelfInstaller.ShortVersion(Own), dir, (desktop, startMenu) =>
         {
             if (!Install(ownExe, dir, quiet: false))
@@ -155,25 +152,13 @@ internal static class SelfStart
     private const string JustInstalled = "WINTAINIUM_JUST_INSTALLED";
 
     /// <summary>I-01 to I-04: installs or updates the copy in the install folder. False when cancelled or failed.</summary>
-    private static bool Install(string ownExe, string dir, bool quiet)
+    private static bool Install(string ownExe, string dir, bool quiet, bool agreed = false)
     {
         string target = Path.Combine(dir, SelfInstaller.ExeName);
-        while (SelfInstaller.InUse(target))
+        bool wasOpen = SelfInstaller.InUse(target);
+        if (wasOpen && (quiet || !WaitUntilClosed(target, dir, agreed)))
         {
-            if (quiet)
-            {
-                return false;
-            }
-
-            MessageBoxResult r = MessageBox.Show(
-                $"Wintainium is open. Close it, then click OK to finish updating to version {SelfInstaller.ShortVersion(Own)}.",
-                AppInfo.Name,
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Information);
-            if (r != MessageBoxResult.OK)
-            {
-                return false;
-            }
+            return false;
         }
 
         try
@@ -190,8 +175,28 @@ internal static class SelfStart
                 MessageBox.Show($"Wintainium could not be installed to\n{dir}\n\n{ex.Message}", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
             }
 
+            if (wasOpen && File.Exists(target))
+            {
+                // it was closed for this update, so it opens again as it was
+                StartInstalled(dir, [], justInstalled: false);
+            }
+
             return false;
         }
+    }
+
+    /// <summary>X-60: asks the open copy to close, and waits for it. False when cancelled.</summary>
+    private static bool WaitUntilClosed(string target, string dir, bool agreed) => Application.Current.Dispatcher.Invoke(() =>
+    {
+        ShowBoxes(dir);
+        return Ui.CloseFirstDialog.Update(target, SelfInstaller.ShortVersion(Own), () => SelfInstaller.InUse(target), agreed);
+    });
+
+    /// <summary>Gets Wintainium's own boxes ready before the main window: the chosen font, and closing one doesn't end the app.</summary>
+    private static void ShowBoxes(string dir)
+    {
+        Ui.UiFonts.Apply(Settings.Load(new DataFolder(dir).SettingsFile).Font);
+        Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
     }
 
     /// <summary>Starts the installed copy and lets this one exit, so the download can be deleted.</summary>
@@ -234,16 +239,9 @@ internal static class SelfStart
         }
 
         string installedExe = Path.Combine(dir, SelfInstaller.ExeName);
-        while (WindowsIntegration.OtherInstanceRunning(installedExe))
-        {
-            if (MessageBox.Show("Wintainium is open. Close it, then click OK to remove it.", AppInfo.Name, MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK)
-            {
-                return 1;
-            }
-        }
-
         if (MessageBox.Show(
-                "Remove Wintainium from this PC?\n\nThe apps it tracks are not touched; only Wintainium itself is removed.",
+                "Remove Wintainium from this PC?\n\nThe apps it tracks are not touched; only Wintainium itself is removed."
+                    + (WindowsIntegration.OtherInstanceRunning(installedExe) ? "\n\nWintainium is open and will be closed first." : ""),
                 AppInfo.Name,
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Question) != MessageBoxResult.OK)
@@ -266,6 +264,16 @@ internal static class SelfStart
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return 1;
+        }
+
+        // X-60: only now, so that Cancel above leaves an open window alone
+        if (WindowsIntegration.OtherInstanceRunning(installedExe))
+        {
+            ShowBoxes(dir);
+            if (!Ui.CloseFirstDialog.Remove(installedExe))
+            {
+                return 1;
+            }
         }
 
         WindowsIntegration.RemoveShortcuts(dir);

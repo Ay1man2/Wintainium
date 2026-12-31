@@ -2,6 +2,7 @@ using System.Globalization;
 using Wintainium.Core.Data;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
+using Wintainium.Core.SelfInstall;
 using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Install;
@@ -62,7 +63,7 @@ public sealed class Updater
 
     /// <summary>
     /// The Update button of a row: the first method, at once. The click stands in for the zip "Continue?"
-    /// (the backup is still made), and an installer opens and is waited for. EmuDeck, which makes no backup, and Wintainium's own installer still ask.
+    /// (the backup is still made), and an installer opens and is waited for. EmuDeck, which makes no backup, still asks.
     /// </summary>
     public async Task UpdateNowAsync(AppRow row, CancellationToken cancel = default)
     {
@@ -106,7 +107,7 @@ public sealed class Updater
         var failed = new List<string>();
         var notStarted = new List<string>();
         // setups need clicking through, so they come one after another once everything else is done. Wintainium's own
-        // goes last of all: it asks to close Wintainium, which would end the run
+        // goes last of all: it closes Wintainium, which would end the run
         AppRow[] order = [.. ticked.Select(i => todo[i]).OrderBy(r => !UsesInstaller(r) ? 0 : r.Entry.IsSelf ? 2 : 1)];
         string[] setups = [.. order.Where(IsSetup).Select(r => r.App)];
         foreach (AppRow row in order)
@@ -291,8 +292,11 @@ public sealed class Updater
                 log.Write($"  Saved to {file}");
                 if (app.IsSelf)
                 {
-                    // its own setup closes this window, so there is nothing to wait for
-                    if (!ctx.Prompts.Confirm("Run the installer now?") || !ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log))
+                    // X-60: the new exe closes this window, so there is nothing to wait for. After Update all it asks
+                    // first, so the results stay readable
+                    bool Start() => ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log);
+                    log.Write(row.Status == Statuses.Update ? $"  {row.App} closes and opens again with the new version." : $"  Starting {Path.GetFileName(file)}.", LogColor.Cyan);
+                    if (!(yes ? Start() : OwnUpdate.StartAgreed(Start)))
                     {
                         return UpdateResult.NotDone;
                     }

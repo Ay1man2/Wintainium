@@ -7,7 +7,7 @@ namespace Wintainium.WindowTest;
 /// <summary>
 /// The first install, in temporary folders: Cancel leaves nothing behind; Install makes only the ticked
 /// shortcut and starts the installed copy with the short Setup; a second start of the download doesn't
-/// ask again; a newer download says that it updated and can be deleted; the shortcut step of Setup adds and removes shortcuts; and signing out of Windows during
+/// ask again; a newer download says that it updated and can be deleted; it closes an open copy itself, and so does uninstalling; the shortcut step of Setup adds and removes shortcuts; and signing out of Windows during
 /// the first Setup ends Wintainium.
 /// </summary>
 internal static class InstallCheck
@@ -90,6 +90,8 @@ internal static class InstallCheck
             Check(!File.Exists(downloaded), "the download is still there");
             Check(File.Exists(installed), "the installed copy is gone");
 
+            CloseOpenCopy(exe, downloaded, install, installed, links, shot);
+
             // an unticked shortcut of another copy isn't ours to remove
             string otherCopy = Path.Combine(root, "other", "Wintainium.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(otherCopy)!);
@@ -143,6 +145,23 @@ internal static class InstallCheck
                 Native.AskToEndSession(p.Id);
                 Exit(p, 0);
             }
+
+            // X-60: uninstalling closes an open copy, after its questions
+            using (Process open = Start(installed, install, links))
+            using (Process p = Start(installed, install, links, "--uninstall"))
+            {
+                Answer(p, "will be closed first", "Cancel");
+                Exit(p, 1);
+                Check(!open.HasExited, "Cancel closed the open copy");
+                using Process again = Start(installed, install, links, "--uninstall");
+                Answer(again, "will be closed first", "OK");
+                Answer(again, "Also delete your app list", "No");
+                Exit(open, 0);
+                Answer(again, "has been removed", "OK");
+                Exit(again, 0);
+                Wait("the installed copy to go", () => File.Exists(installed) ? null : "gone");
+                Check(File.Exists(Path.Combine(install, "wintainium-settings.json")), "No deleted the settings");
+            }
         }
         finally
         {
@@ -161,6 +180,92 @@ internal static class InstallCheck
                 Console.WriteLine($"Could not delete {root}: {ex.Message}");
             }
         }
+    }
+
+    /// <summary>X-60: a newer download closes the open installed copy itself, and waits while that copy has a window of its own open.</summary>
+    private static void CloseOpenCopy(string exe, string downloaded, string install, string installed, string links, Action<string> shot)
+    {
+        File.Copy(exe, downloaded);
+        using (Process open = Start(installed, install, links))
+        {
+            AutomationElement main = AutomationElement.FromHandle(MainOf(open));
+            Wait("the Add app window", () =>
+            {
+                PressAdd(main);
+                Thread.Sleep(500);
+                return Native.VisibleWindows(open.Id).Any(w => w.Title == "Add an app") ? "open" : null;
+            });
+            AutomationElement add = Window("the Add app window", () => open, "Add an app");
+
+            File.WriteAllText(Path.Combine(install, "installed-version.txt"), "0.1.0.0");
+            using Process p = Start(downloaded, install, links);
+            AutomationElement box = Window("the update question", () => p, "Wintainium");
+            shot("update-while-open");
+            Press(box, "Update now");
+            Title(box, "Wintainium is still open");
+            shot("still-open");
+            Check(!open.HasExited, "the open copy was ended");
+            Press(add, "Cancel");
+            MainOf(open);
+            Press(box, "Try again");
+            Exit(open, 0);
+            Exit(p, 0);
+        }
+
+        CloseUpdated(installed);
+
+        // after UPDATE on Wintainium's own row nothing is asked
+        using (Process open = Start(installed, install, links))
+        {
+            MainOf(open);
+            File.WriteAllText(Path.Combine(install, "installed-version.txt"), "0.1.0.0");
+            Environment.SetEnvironmentVariable("WINTAINIUM_UPDATE_AGREED", installed);
+            using Process p = Start(downloaded, install, links);
+            Environment.SetEnvironmentVariable("WINTAINIUM_UPDATE_AGREED", null);
+            Exit(open, 0);
+            Exit(p, 0);
+        }
+
+        CloseUpdated(installed);
+        File.Delete(downloaded);
+    }
+
+    /// <summary>
+    /// Presses Add app if it can be pressed now: it does nothing before the list is loaded, and the first check
+    /// for updates turns it off for a moment.
+    /// </summary>
+    private static void PressAdd(AutomationElement main)
+    {
+        try
+        {
+            if (main.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "BtnAdd")) is AutomationElement add)
+            {
+                AppWindow.Press(add);
+            }
+        }
+        catch (ElementNotEnabledException)
+        {
+            // the caller tries again
+        }
+    }
+
+    private static void CloseUpdated(string installed)
+    {
+        using Process p = Wait("the updated copy", () => Running(installed));
+        AutomationElement told = Window("the box after the update", () => p, "Wintainium");
+        Title(told, "Wintainium successfully updated");
+        Press(told, "OK");
+        CloseMain(p);
+    }
+
+    /// <summary>Answers a message box that has this text in it.</summary>
+    private static void Answer(Process p, string text, string button)
+    {
+        AutomationElement box = Wait($"the message \"{text}\"", () => Native.VisibleWindows(p.Id)
+            .Select(w => AutomationElement.FromHandle(w.Handle))
+            .FirstOrDefault(w => w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text))
+                .Cast<AutomationElement>().Any(t => t.Current.Name.Contains(text, StringComparison.Ordinal))));
+        Press(box, button);
     }
 
     private static Process Start(string exe, string install, string links, params string[] args)
@@ -216,16 +321,19 @@ internal static class InstallCheck
 
     private static void CloseMain(Process p)
     {
-        IntPtr main = Wait("the main window", () =>
+        Native.AskToClose(MainOf(p));
+        Exit(p, null);
+    }
+
+    /// <summary>The main window, once no other window of it is open.</summary>
+    private static IntPtr MainOf(Process p) =>
+        Wait("the main window", () =>
         {
             var open = Native.VisibleWindows(p.Id).Where(w => w.Title.Length > 0).ToList();
             return open.Count == 1 && open[0].Title.StartsWith("Wintainium ", StringComparison.Ordinal) && open[0].Title != "Wintainium setup"
                 ? (IntPtr?)open[0].Handle
                 : null;
         })!.Value;
-        Native.AskToClose(main);
-        Exit(p, null);
-    }
 
     private static void Exit(Process p, int? code)
     {
