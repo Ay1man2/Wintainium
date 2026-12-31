@@ -274,7 +274,20 @@ internal static class WindowsIntegration
     private static readonly Guid DownloadsFolderId = new("374DE290-123F-4565-9164-39C4925E467B");
 
     /// <summary>True if another process is running that exe (an open Wintainium window).</summary>
-    public static bool OtherInstanceRunning(string exe)
+    public static bool OtherInstanceRunning(string exe) => AnyInstance(exe, _ => true);
+
+    /// <summary>
+    /// X-60: asks every open copy of that exe to close, as its X button does. A copy that is still working asks
+    /// first, and one with a question open doesn't close.
+    /// </summary>
+    public static void AskToClose(string exe) => AnyInstance(exe, p =>
+    {
+        p.CloseMainWindow();
+        return false;
+    });
+
+    /// <summary>Goes through the other processes running that exe until <paramref name="stop"/> says true.</summary>
+    private static bool AnyInstance(string exe, Func<Process, bool> stop)
     {
         int me = Environment.ProcessId;
         foreach (Process p in Process.GetProcessesByName("Wintainium"))
@@ -283,7 +296,7 @@ internal static class WindowsIntegration
             {
                 try
                 {
-                    if (p.Id != me && p.MainModule?.FileName is string f && SelfInstaller.SameFolder(f, exe))
+                    if (p.Id != me && p.MainModule?.FileName is string f && SelfInstaller.SameFolder(f, exe) && stop(p))
                     {
                         return true;
                     }

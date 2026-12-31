@@ -12,6 +12,7 @@ public sealed record OwnUpdate(Version From, string File)
 {
     private const string FromVariable = "WINTAINIUM_UPDATED_FROM";
     private const string FileVariable = "WINTAINIUM_UPDATED_FILE";
+    private const string AgreedVariable = "WINTAINIUM_UPDATE_AGREED";
 
     /// <summary>
     /// The update that installing <paramref name="own"/> from <paramref name="download"/> will be; ask before
@@ -42,6 +43,32 @@ public sealed record OwnUpdate(Version From, string File)
         return Version.TryParse(from, out Version? v) && !string.IsNullOrEmpty(file) && Path.IsPathFullyQualified(file)
             ? new OwnUpdate(v, file)
             : null;
+    }
+
+    /// <summary>
+    /// X-60: runs <paramref name="start"/>, which starts the new Wintainium.exe, so that it knows that UPDATE was
+    /// clicked in the installed copy and doesn't ask again.
+    /// </summary>
+    public static bool StartAgreed(Func<bool> start)
+    {
+        ArgumentNullException.ThrowIfNull(start);
+        Environment.SetEnvironmentVariable(AgreedVariable, "1");
+        try
+        {
+            return start();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(AgreedVariable, null);
+        }
+    }
+
+    /// <summary>True when <see cref="StartAgreed"/> started this process. Cleared at once.</summary>
+    public static bool TakeAgreed()
+    {
+        bool yes = Environment.GetEnvironmentVariable(AgreedVariable) == "1";
+        Environment.SetEnvironmentVariable(AgreedVariable, null);
+        return yes;
     }
 
     /// <summary>

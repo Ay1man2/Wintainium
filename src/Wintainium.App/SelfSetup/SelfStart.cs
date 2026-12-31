@@ -158,22 +158,10 @@ internal static class SelfStart
     private static bool Install(string ownExe, string dir, bool quiet)
     {
         string target = Path.Combine(dir, SelfInstaller.ExeName);
-        while (SelfInstaller.InUse(target))
+        bool agreed = OwnUpdate.TakeAgreed();
+        if (SelfInstaller.InUse(target) && (quiet || !WaitUntilClosed(target, dir, agreed)))
         {
-            if (quiet)
-            {
-                return false;
-            }
-
-            MessageBoxResult r = MessageBox.Show(
-                $"Wintainium is open. Close it, then click OK to finish updating to version {SelfInstaller.ShortVersion(Own)}.",
-                AppInfo.Name,
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Information);
-            if (r != MessageBoxResult.OK)
-            {
-                return false;
-            }
+            return false;
         }
 
         try
@@ -193,6 +181,16 @@ internal static class SelfStart
             return false;
         }
     }
+
+    /// <summary>X-60: asks the open copy to close, and waits for it. False when cancelled.</summary>
+    private static bool WaitUntilClosed(string target, string dir, bool agreed) => Application.Current.Dispatcher.Invoke(() =>
+    {
+        Ui.UiFonts.Apply(Settings.Load(new DataFolder(dir).SettingsFile).Font);
+
+        // otherwise closing this box, the first window, would end the app before the installed copy starts
+        Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        return Ui.CloseToUpdateDialog.Wait(target, SelfInstaller.ShortVersion(Own), agreed);
+    });
 
     /// <summary>Starts the installed copy and lets this one exit, so the download can be deleted.</summary>
     private static int StartInstalled(string dir, IReadOnlyList<string> args, bool justInstalled, OwnUpdate? update = null)
