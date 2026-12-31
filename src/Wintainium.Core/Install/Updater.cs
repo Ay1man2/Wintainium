@@ -62,7 +62,7 @@ public sealed class Updater
 
     /// <summary>
     /// The Update button of a row: the first method, at once. The click stands in for the zip "Continue?"
-    /// (the backup is still made). Installers and EmuDeck, which makes no backup, still ask.
+    /// (the backup is still made), and an installer opens and is waited for. EmuDeck, which makes no backup, and Wintainium's own installer still ask.
     /// </summary>
     public async Task UpdateNowAsync(AppRow row, CancellationToken cancel = default)
     {
@@ -105,8 +105,9 @@ public sealed class Updater
         var running = new List<string>();
         var failed = new List<string>();
         var notStarted = new List<string>();
-        // setups need clicking through, so they come last and one after another; everything else runs by itself first
-        AppRow[] order = [.. ticked.Select(i => todo[i]).OrderBy(r => IsSetup(r) ? 1 : 0)];
+        // setups need clicking through, so they come one after another once everything else is done. Wintainium's own
+        // goes last of all: it asks to close Wintainium, which would end the run
+        AppRow[] order = [.. ticked.Select(i => todo[i]).OrderBy(r => !UsesInstaller(r) ? 0 : r.Entry.IsSelf ? 2 : 1)];
         string[] setups = [.. order.Where(IsSetup).Select(r => r.App)];
         foreach (AppRow row in order)
         {
@@ -371,7 +372,7 @@ public sealed class Updater
             }
 
             ctx.Progress?.Working(canCancel: false);
-            answer = ctx.Prompts.WaitForSetup(new SetupQuestion(row.App, row.InstalledCell.Text, row.LatestCell.Text, ended, watch.Changed) { Step = step });
+            answer = ctx.Prompts.WaitForSetup(new SetupQuestion(row.App, row.InstalledCell.Text, row.LatestCell.Text.Replace(VersionText.CachedMark, "", StringComparison.Ordinal), ended, watch.Changed) { Step = step });
         }
         while (answer == SetupAnswer.OpenAgain);
 
@@ -394,7 +395,10 @@ public sealed class Updater
     internal static string SetupStep(IReadOnlyList<string> setups, int at) => at < 0 || setups.Count < 2 ? ""
         : $"Setup {at + 1} of {setups.Count}, " + (at + 1 < setups.Count ? $"next is {setups[at + 1]}" : "the last one");
 
-    private static bool IsSetup(AppRow row) => row.Methods[0].Equals("installer", StringComparison.OrdinalIgnoreCase) && !row.Entry.IsSelf;
+    private static bool UsesInstaller(AppRow row) => row.Methods[0].Equals("installer", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A setup that is waited for.</summary>
+    private static bool IsSetup(AppRow row) => UsesInstaller(row) && !row.Entry.IsSelf;
 
     /// <summary>Picks, downloads and checks the release file. Null when there is nothing safe to use.</summary>
     public async Task<string?> GetAssetFileAsync(AppRow row, CancellationToken cancel = default) => (await GetFileAsync(row, cancel).ConfigureAwait(false)).File;

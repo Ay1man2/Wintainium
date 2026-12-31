@@ -16,7 +16,7 @@ public sealed class SetupUpdateTests : IDisposable
     private const string Dl = "https://github.com/o/r/releases/download/v2/";
 
     private readonly InstallRig rig = new(new FakeHttp()
-        .On(Dl + "Kite-setup.exe", _ => File([1])).On(Dl + "Owl-setup.exe", _ => File([2])).On(Dl + "Page-setup.exe", _ => File([3])));
+        .On(Dl + "Kite-setup.exe", _ => File([1])).On(Dl + "Owl-setup.exe", _ => File([2])).On(Dl + "Page-setup.exe", _ => File([3])).On(Dl + "Own-setup.exe", _ => File([4])));
 
     public void Dispose() => rig.Dispose();
 
@@ -24,7 +24,7 @@ public sealed class SetupUpdateTests : IDisposable
 
     private static string Exe(string name) => $"/apps/{name}.exe";
 
-    private AppRow Row(string name, string method = "installer", string more = "")
+    private AppRow Row(string name, string method = "installer", string more = "", string latest = "2")
     {
         var e = new AppEntry((JsonObject)JsonNode.Parse($$"""{ "name": "{{name}}", "exe": "{{Exe(name)}}", "update": ["{{method}}"]{{more}} }""")!);
         if (!rig.Probe.Programs.ContainsKey(Exe(name)))
@@ -35,7 +35,7 @@ public sealed class SetupUpdateTests : IDisposable
         return new AppRow
         {
             Entry = e, Status = Statuses.Update, Installed = "1.0", Latest = "v2", LatestTag = "v2", Released = "", Methods = e.Update, Page = "https://gh/" + name, Exe = Exe(name),
-            InstalledCell = new VersionCell("1.0", false, ""), LatestCell = new VersionCell("2", false, ""),
+            InstalledCell = new VersionCell("1.0", false, ""), LatestCell = new VersionCell(latest, false, ""),
             Assets = [new ReleaseAsset($"{name}-setup.exe", Dl + $"{name}-setup.exe")],
         };
     }
@@ -104,6 +104,26 @@ public sealed class SetupUpdateTests : IDisposable
         Assert.Equal(["Setup 1 of 2, next is Owl", "Setup 2 of 2, the last one"], rig.Prompts.SetupsWaitedFor.Select(q => q.Step));
         Assert.Contains("Finished: Page, Owl", rig.Log.AllText, StringComparison.Ordinal);
         Assert.Contains("Not updated (see above): Kite", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "X-58: Wintainium's own setup comes after all others in Update all")]
+    public async Task Own_setup_runs_last()
+    {
+        rig.Shell.OnSetup = () => Assert.Empty(rig.Prompts.Asked[1..]); // only the tick list so far
+        rig.Prompts.Ticks.Enqueue([0, 1, 2, 3]);
+        rig.Prompts.Confirms.Enqueue(true);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([Row("Own", more: $", \"repo\": \"{AppInfo.Repo}\""), Row("Kite"), Row("Page", "page"), Row("Owl")]);
+        Assert.Equal(["Kite", "Owl"], rig.Prompts.SetupsWaitedFor.Select(q => q.App));
+        Assert.Equal("Run the installer now?", rig.Prompts.Asked[^1]);
+        Assert.Equal("Own-setup.exe", Path.GetFileName(Assert.Single(rig.Shell.Started)));
+    }
+
+    [Fact(DisplayName = "X-58: the box names the version without the note about an earlier check")]
+    public async Task No_cached_note_in_the_box()
+    {
+        AppRow row = Row("Kite", latest: "2" + VersionText.CachedMark);
+        await new Updater(rig.Ctx, null).InvokeMethodAsync(row, "installer", yes: false);
+        Assert.Equal("2", Assert.Single(rig.Prompts.SetupsWaitedFor).To);
     }
 
     [Theory(DisplayName = "X-58: Wintainium's own setup closes it, so that one asks first and isn't waited for")]
