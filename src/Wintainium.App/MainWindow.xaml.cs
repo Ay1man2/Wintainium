@@ -168,7 +168,7 @@ public partial class MainWindow : Window
         Task check = RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
         if (updated is not null && Environment.ProcessPath is string ownExe && UpdatedDialog.Tell(this, updated, ownExe) && !closed)
         {
-            ShowToast("Moved to the Recycle Bin", updated.File, show: false);
+            ShowToast("File deleted", updated.File, show: false);
         }
 
         await check;

@@ -30,7 +30,7 @@ public partial class UpdatedDialog : BoxWindow
         }
     }
 
-    /// <summary>True when the download went to the Recycle Bin.</summary>
+    /// <summary>True when the download was deleted: to the Recycle Bin, or for good where Windows has none and asked first.</summary>
     public static bool Tell(Window owner, OwnUpdate update, string ownExe)
     {
         var d = new UpdatedDialog(owner, update, ownExe);
