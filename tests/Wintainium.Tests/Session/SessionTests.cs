@@ -136,6 +136,10 @@ public sealed class SessionTests : IDisposable
         Assert.Equal("A is up to date. Run its update anyway?", prompts.Asked.Single());
         prompts.Confirms.Enqueue(true);
         Assert.True(RowActions.ConfirmUpdate(Row("""{ "name": "A", "exe": "a.exe" }"""), prompts));
+
+        // the program is gone: the update gets it (X-54)
+        RowActions.ConfirmUpdate(Row("""{ "name": "A", "exe": "a.exe" }""", Statuses.ExeNotFound), prompts);
+        Assert.Equal("A wasn't found on this PC. Get its latest version?", prompts.Asked[^1]);
     }
 
     [Fact]

@@ -234,6 +234,13 @@ public sealed class AppSession : IDisposable
         return new(Catalog.LoadBuiltIn(), l => AddApp(prompts, shell, threats, l, installed), log ?? Log, () => File.Exists(ctx.SevenZip));
     }
 
+    /// <summary>Installs the programs of apps that are in the list but not on this PC (X-54).</summary>
+    public GetApps GetMissing(IEnumerable<AppEntry> missing, IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, ILog? log = null)
+    {
+        InstallContext ctx = InstallContext(prompts, shell);
+        return Session.GetApps.ForMissing(missing, Catalog.LoadBuiltIn(), l => AddApp(prompts, shell, threats, l, installed), log ?? Log, () => File.Exists(ctx.SevenZip));
+    }
+
     /// <summary>Looks one app up with the saved token, without the cache.</summary>
     internal async Task<ReleaseInfo?> LatestReleaseAsync(AppEntry entry, CancellationToken cancel)
     {

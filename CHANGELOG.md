@@ -4,6 +4,8 @@
 
 ### Added
 - Wintainium asks before it installs itself for the first time. A small window shows the version, the folder and what it does, and lets you choose the Desktop and Start menu shortcuts. **Cancel** installs nothing. Updates, `--install-only` and the portable zip don't ask.
+- **More** > **Export app list** saves your list to a file, for another PC or as a backup. Your tags and their colors come along; your GitHub token and VirusTotal key are never in it. A short message shows where the file is.
+- **More** > **Import app list** adds the apps from such a file to your list, also from **Setup**. First you choose which ones to add, then which of those that aren't on this PC to install now. The apps you already have stay as they are, and so do tag colors you picked. An app that looks the same as one of yours under another name is shown but not selected.
 - Wintainium recognizes an app's file when a new release names it differently. If only numbers or punctuation changed, it uses the new file. If the name really changed, it asks which file to use, usually with the best match already selected. Before, it opened the release page.
 - Wintainium remembers your answer to **Which file?** for the next update. You can change it in **Edit**.
 

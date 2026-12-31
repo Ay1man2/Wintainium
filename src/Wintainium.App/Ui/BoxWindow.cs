@@ -26,6 +26,9 @@ public class BoxWindow : Window
     public static readonly DependencyProperty LeftButtonProperty =
         DependencyProperty.Register(nameof(LeftButton), typeof(object), typeof(BoxWindow));
 
+    public static readonly DependencyProperty StepTextProperty =
+        DependencyProperty.Register(nameof(StepText), typeof(string), typeof(BoxWindow), new PropertyMetadata(""));
+
     public BoxWindow()
     {
         Style = (Style)Application.Current.FindResource("Box");
@@ -38,6 +41,13 @@ public class BoxWindow : Window
         // on a small screen the body shrinks and scrolls, so the buttons stay visible
         MaxHeight = SystemParameters.WorkArea.Height;
         DoubleClickGuard.Watch(this);
+    }
+
+    /// <summary>Which step this box is when several follow each other, such as "Step 1 of 2"; "" hides it.</summary>
+    public string StepText
+    {
+        get => (string)GetValue(StepTextProperty);
+        set => SetValue(StepTextProperty, value);
     }
 
     /// <summary>The log lines above the question; "" hides them.</summary>

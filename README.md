@@ -169,7 +169,7 @@ In the window:
   - **Skip this version** shows the app as "skipped" until a newer version is out. **Stop skipping** takes it back.
   - **Undo last update...** puts the version before the last zip update back from its backup. Saves, settings and other files changed since stay as they are. It works for zip updates made with v0.5.0 or newer.
 - **Scan** finds apps you already have; see [below](#find-what-you-have).
-- **Re-check all** and **Setup** are under **More**.
+- **Re-check all**, **Export app list**, **Import app list** and **Setup** are under **More**.
 - **Log** at the bottom left shows what Wintainium did.
 - **Keys:** F5 refreshes, and Delete removes the selected app from the list (asking first).
 
@@ -184,6 +184,8 @@ This list is a first draft that will grow with future releases, so suggestions f
 ## Your app list
 
 Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder or the portable folder; `--data` points elsewhere). It is created empty on first run and is git-ignored. Add apps from the window and change them with right-click > **Edit...**, or copy entries from [`wintainium-apps.example.json`](wintainium-apps.example.json). Paths can use environment variables such as `%APPDATA%`.
+
+**On another PC:** **More > Export app list** saves the list, your tags and their colors to a file. Your GitHub token and VirusTotal key are never in it. On the other PC, **More > Import app list** (or the button in Setup) asks which apps to add, then which of the missing ones to install now. The apps already in that list stay as they are. Updates come from the pages in the file, so only import a list from someone you trust.
 
 | Field | Meaning |
 |---|---|

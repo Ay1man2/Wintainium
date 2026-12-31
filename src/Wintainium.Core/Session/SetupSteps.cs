@@ -50,11 +50,25 @@ public static class SetupSteps
         ? $"Added {added} app{(added != 1 ? "s" : "")} to your list. Click Next."
         : "Nothing added. You can scan again any time with Scan in the main window.";
 
+    /// <summary>X-54: the line under Import app list once its box closed.</summary>
+    public static string ImportResult(int added) => added > 0
+        ? $"Added {ListExport.Count(added)} to your list."
+        : "Nothing added. You can import a list any time with More > Import app list.";
+
     /// <summary>
     /// N-07: saves the folders (empty boxes keep the current ones) and setupDone, and logs it.
     /// Returns the folders saved.
     /// </summary>
     public static (string InstallRoot, string DownloadDir) Finish(AppSession session, string? installBox, string? downloadBox)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        (string inst, string dl) = SaveFolders(session, installBox, downloadBox, done: true);
+        session.Log.Write($"Setup saved. New apps go to {inst}, downloads to {dl}.", LogColor.Green);
+        return (inst, dl);
+    }
+
+    /// <summary>Saves the folders alone, before the import step installs apps into them.</summary>
+    public static (string InstallRoot, string DownloadDir) SaveFolders(AppSession session, string? installBox, string? downloadBox, bool done = false)
     {
         ArgumentNullException.ThrowIfNull(session);
         string inst = (installBox ?? "").Trim();
@@ -69,13 +83,13 @@ public static class SetupSteps
             dl = session.DownloadDir;
         }
 
-        session.Settings.Save(new Dictionary<string, JsonNode?>
+        var values = new Dictionary<string, JsonNode?> { ["installRoot"] = inst, ["downloadDir"] = dl };
+        if (done)
         {
-            ["installRoot"] = inst,
-            ["downloadDir"] = dl,
-            ["setupDone"] = true,
-        });
-        session.Log.Write($"Setup saved. New apps go to {inst}, downloads to {dl}.", LogColor.Green);
+            values["setupDone"] = true;
+        }
+
+        session.Settings.Save(values);
         return (inst, dl);
     }
 

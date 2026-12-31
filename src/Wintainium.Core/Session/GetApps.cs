@@ -21,6 +21,59 @@ public sealed record KnownApp(string Name, string About, string How, string Asse
 
     public bool IsSetup => How == "setup";
 
+    /// <summary>The file isn't known yet, and it could be a setup.</summary>
+    public bool MayBeSetup { get; init; }
+
+    /// <summary>The entry in the list that has no program on this PC and gets it from this install (X-54); null for a new app.</summary>
+    public AppEntry? Replaces { get; init; }
+
+    /// <summary>
+    /// How to install an app that is in the list but not on this PC. What Wintainium knows about it comes first; for
+    /// any other app the entry says which file to get, or its page is opened.
+    /// </summary>
+    public static KnownApp ForMissing(AppEntry entry, IEnumerable<KnownApp> catalog)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(catalog);
+        KnownApp[] same = [.. catalog.Where(k => k.Source.Source.Equals(entry.Source, StringComparison.OrdinalIgnoreCase) && ListImport.SameSource(NewEntry(k), entry))];
+        KnownApp? known = same.Length == 1 ? same[0] : same.FirstOrDefault(k => k.Name.Equals(entry.Name, StringComparison.OrdinalIgnoreCase));
+        if (known is not null)
+        {
+            return known with
+            {
+                Name = entry.Name,
+                Prerelease = entry.Prerelease,
+                Source = known.Source with { Tag = entry.Tag },
+                Replaces = entry,
+            };
+        }
+
+        var source = new AddSource(entry.Source, entry.Repo, entry.Url, entry.Api, entry.Name) { Tag = entry.Tag, Known = true, DownloadUrl = entry.DownloadUrl };
+        bool gets = EntryEdits.HasDownloads(entry) && (entry.Asset.Length > 0 || entry.Update.Any(m => m.ToLowerInvariant() is "zip" or "installer" or "download"));
+        string how = !gets ? "page"
+            : entry.Update[0].Equals("installer", StringComparison.OrdinalIgnoreCase) ? "setup"
+            : entry.Asset.Contains(".7z", StringComparison.OrdinalIgnoreCase) ? "7z"
+            : IsSetupFile(entry.Asset) == true ? "setup" : "zip";
+        string page = same.Length > 0 ? same[0].Page
+            : source.Source.ToLowerInvariant() switch
+            {
+                "github" => $"https://github.com/{entry.Repo}/releases",
+                "gitea" or "gitlab" when Links.IsHttps(entry.Api) => "https://" + ListImport.PageOfApi(entry.Api), // what is looked up, as in the import
+                "dolphin" => "https://dolphin-emu.org",
+                _ => Links.ParseHttps(entry.Url) is Uri u ? new UriBuilder(u) { Host = u.IdnHost }.Uri.AbsoluteUri : entry.Url,
+            };
+        return new KnownApp(entry.Name, "", how, entry.Asset, page, entry.Prerelease, source, [entry.Exe]) { Replaces = entry, MayBeSetup = how == "zip" && IsSetupFile(entry.Asset) is null };
+    }
+
+    /// <summary>What an "asset" pattern says about its file (<see cref="SetupFiles.ByName"/>); null when that shows only after the lookup.</summary>
+    private static bool? IsSetupFile(string pattern)
+    {
+        string file = pattern.TrimEnd('$').Replace("\\", "", StringComparison.Ordinal);
+        return Path.GetExtension(file).ToLowerInvariant() is ".zip" or ".exe" or ".msi" ? SetupFiles.ByName(file) : null;
+    }
+
+    private static AppEntry NewEntry(KnownApp k) => AddApp.NewEntry(k.Source, k.Name, k.Prerelease);
+
     /// <summary>Null for an entry without a "get" block, which only Scan uses.</summary>
     public static KnownApp? From(JsonObject json)
     {
@@ -98,6 +151,24 @@ public sealed class GetApps
         Apps = [.. catalog.Select(KnownApp.From).OfType<KnownApp>()];
     }
 
+    /// <summary>
+    /// Get apps for apps of the list that aren't on this PC (X-54). 7-Zip is offered too when one of them needs it.
+    /// </summary>
+    public static GetApps ForMissing(IEnumerable<AppEntry> missing, IEnumerable<JsonObject> catalog, Func<ILog, AddApp> add, ILog log, Func<bool> sevenZip, Func<string, bool>? exists = null)
+    {
+        ArgumentNullException.ThrowIfNull(missing);
+        var get = new GetApps(catalog, add, log, sevenZip, exists);
+        KnownApp[] apps = [.. missing.Select(e => KnownApp.ForMissing(e, get.Apps))];
+        bool unpacker = apps.Any(a => a.How == "7z") && !sevenZip() && !apps.Any(a => a.Name.Equals(SevenZipName, StringComparison.OrdinalIgnoreCase));
+        return new GetApps(get, unpacker ? [.. apps, .. get.Apps.Where(a => a.Name == SevenZipName && get.add.AlreadyListed(a.Source, a.Name) is null)] : apps);
+    }
+
+    private GetApps(GetApps from, IReadOnlyList<KnownApp> apps)
+    {
+        (add, log, sevenZip, exists) = (from.add, from.log, from.sevenZip, from.exists);
+        Apps = apps;
+    }
+
     public IReadOnlyList<KnownApp> Apps { get; }
 
     /// <summary>What can be installed first, then what opens a page, then what is here already; by name.</summary>
@@ -110,19 +181,19 @@ public sealed class GetApps
 
     private GetRow Row(KnownApp a, bool unpacks, bool canGetIt)
     {
-        if (add.AlreadyListed(a.Source, a.Name) is not null)
+        if (a.Replaces is null && add.AlreadyListed(a.Source, a.Name) is not null)
         {
             return new GetRow(a, GetState.Listed, "In your list");
         }
 
-        if (a.Exe.Any(e => !e.Contains('{', StringComparison.Ordinal) && exists(AppEntry.Expand(e))))
+        if (a.Replaces is null && a.Exe.Any(e => !e.Contains('{', StringComparison.Ordinal) && exists(AppEntry.Expand(e))))
         {
             return new GetRow(a, GetState.OnThisPc, "On this PC, Scan adds it");
         }
 
         return a.How switch
         {
-            "zip" => new GetRow(a, GetState.Ready, ""),
+            "zip" => new GetRow(a, GetState.Ready, a.MayBeSetup ? "May open its own setup" : ""),
             "setup" => new GetRow(a, GetState.Ready, "Opens its own setup"),
             "7z" when unpacks => new GetRow(a, GetState.Ready, ""),
             "7z" when canGetIt => new GetRow(a, GetState.Ready, "Installs 7-Zip too") { NeedsSevenZip = true },
@@ -167,17 +238,29 @@ public sealed class GetApps
             }
 
             ReleaseAsset[] files = [.. release.Latest.Assets.Where(f => f.Url.Length > 0 && AssetPicker.Matches(f.Name, app.Asset))];
-            if (app.Asset.Length == 0 || files.Length != 1)
+            ReleaseAsset? file = app.Asset.Length > 0 && files.Length == 1 ? files[0]
+                : app.Replaces is null ? null
+                : app.Asset.Length == 0 ? release.DefaultFile
+                : AssetRanking.Suggested(files, System.Runtime.InteropServices.RuntimeInformation.OSArchitecture);
+            if (file is null)
             {
-                string why = $"The latest release ({release.Latest.Tag}) doesn't have the file Wintainium expects. Add app lets you pick another one.";
+                string why = $"The latest release ({release.Latest.Tag}) doesn't have the file Wintainium expects. "
+                    + (app.Replaces is null ? "Add app lets you pick another one." : "Right-click the app in your list and choose Open release page to get it there.");
                 log.Write($"  {why}", LogColor.Yellow);
                 return new GetResult(null, why);
             }
 
-            AddPlan plan = add.Plan(app.Source, release, app.Asset, [.. app.Exe.Select(FileName)], app.IsSetup ? Places(app) : []);
+            if (file.Name.EndsWith(".7z", StringComparison.OrdinalIgnoreCase) && !sevenZip())
+            {
+                const string Why = "It needs 7-Zip to unpack, which isn't installed.";
+                log.Write($"  {Why}", LogColor.Yellow);
+                return new GetResult(null, Why);
+            }
+
+            AddPlan plan = add.Plan(app.Source, release, app.Asset, [.. app.Exe.Select(FileName)], app.IsSetup ? Places(app) : [], app.Replaces);
             plan.Name = app.Name;
-            plan.File = files[0];
-            plan.RunSetup = app.IsSetup;
+            plan.File = file;
+            plan.RunSetup = app.IsSetup || app.About.Length > 0 ? app.IsSetup : null; // unknown apps go by the file itself
             plan.Step = step;
             AppEntry? added = await add.CarryOutAsync(plan, cancel).ConfigureAwait(false);
             // no reason was logged when a question was answered with No or Cancel

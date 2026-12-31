@@ -145,8 +145,8 @@ public sealed partial class AddApp
     }
 
     /// <summary>A plan for a known app, with what is known about its file and program.</summary>
-    internal AddPlan Plan(AddSource source, AddRelease release, string asset, IReadOnlyList<string> programs, IReadOnlyList<UsualPlace> places) =>
-        new(source, installRoot, release) { Asset = asset, Programs = programs, Places = places };
+    internal AddPlan Plan(AddSource source, AddRelease release, string asset, IReadOnlyList<string> programs, IReadOnlyList<UsualPlace> places, AppEntry? replaces = null) =>
+        new(source, installRoot, release) { Asset = asset, Programs = programs, Places = places, Replaces = replaces };
 
     /// <summary>Looks the release up. A failure is logged and explained in the result; only a cancel throws.</summary>
     public async Task<AddRelease> LookUpAsync(AddSource source, bool prerelease, CancellationToken cancel = default)
@@ -269,7 +269,14 @@ public sealed partial class AddApp
             }
 
             cancel.ThrowIfCancellationRequested();
-            Save(def);
+            if (plan.Replaces is AppEntry entry)
+            {
+                SaveInstalled(entry, def);
+            }
+            else
+            {
+                Save(def);
+            }
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -284,6 +291,12 @@ public sealed partial class AddApp
         }
 
         installed = null;
+        if (plan.Replaces is not null)
+        {
+            log.Write($"  Installed {plan.Replaces.Name}.", LogColor.Green);
+            return plan.Replaces;
+        }
+
         log.Write(
             itch ? $"  Added {def.Name}. Updates open its itch.io page." : $"  Added {def.Name}. To change how it updates, right-click it and choose Edit.",
             LogColor.Green);
@@ -615,6 +628,40 @@ public sealed partial class AddApp
         def.Update = ["installer", "page"];
         log.Write($"  Main program: {def.Exe}");
         return true;
+    }
+
+    /// <summary>What an install decides. Everything else about an entry stays: its name, page, tags and so on.</summary>
+    private static readonly string[] InstallFields = ["exe", "asset", "update", "installDir", "installedTag", "launch"];
+
+    /// <summary>Points an entry of the list at the program just installed for it; when saving fails it is as before.</summary>
+    private void SaveInstalled(AppEntry entry, AppEntry def)
+    {
+        var before = new AppEntry((System.Text.Json.Nodes.JsonObject)entry.Json.DeepClone());
+        Copy(def);
+        try
+        {
+            list.Save();
+        }
+        catch
+        {
+            Copy(before);
+            throw;
+        }
+
+        void Copy(AppEntry from)
+        {
+            foreach (string field in InstallFields)
+            {
+                if (from.Json.GetField(field) is System.Text.Json.Nodes.JsonNode value)
+                {
+                    entry.Json.SetField(field, value.DeepClone());
+                }
+                else
+                {
+                    entry.Json.RemoveField(field);
+                }
+            }
+        }
     }
 
     /// <summary>Adds and saves; when saving fails the entry is taken out again, so a retry doesn't add it twice.</summary>
