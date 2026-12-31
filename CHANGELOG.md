@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- When an update opens an app's own setup, Wintainium asks you to finish it and notices when it's done: the box closes by itself and the app shows **up to date**, without **Refresh**. If the setup closed without updating the app, the box says so and can open it again.
+
+### Changed
+- **Update all** leaves apps with their own setup for last and opens the setups one at a time. You can skip any of them.
+- **UPDATE** opens an app's setup right away, without asking "Run the installer now?" first. Updating Wintainium itself still asks.
+
 ## v0.8.0 - 2026-12-31
 
 ### Added

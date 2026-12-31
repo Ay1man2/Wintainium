@@ -1,4 +1,5 @@
 using Wintainium.Core.Logging;
+using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Install;
 
@@ -19,6 +20,9 @@ public sealed class InstallContext
 
     /// <summary>What is installed on this PC, to find an app its setup installed; null when it can't be read.</summary>
     public IInstalledPrograms? Installed { get; init; }
+
+    /// <summary>Reads the version and date of an app's program, to notice that its setup replaced it.</summary>
+    public IExeProbe Probe { get; init; } = new FileExeProbe();
 
     /// <summary>Told how far an update is; null when nothing shows it.</summary>
     public IUpdateProgress? Progress { get; init; }

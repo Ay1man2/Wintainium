@@ -522,11 +522,10 @@ public sealed class InstallTests : IDisposable
             Methods = r.Methods, Page = r.Page, Exe = r.Exe, Assets = [new ReleaseAsset("Mod-v1.3.zip", ZipUrl)],
         } : throw new InvalidOperationException();
         var u = new Updater(rig.Ctx, null);
-        rig.Prompts.Confirms.Enqueue(true);
         await u.InvokeMethodAsync(row, "installer", false);
         string file = Path.Combine(rig.Ctx.DownloadDir, "Mod-v1.3.zip");
-        Assert.Equal([file], rig.Shell.Started);
-        Assert.Contains("Run the installer now?", rig.Prompts.Asked);
+        Assert.Equal([file], rig.Shell.Setups);
+        Assert.Empty(rig.Prompts.Asked); // X-58
         await u.InvokeMethodAsync(row, "download", false);
         Assert.Equal([file], rig.Shell.Shown);
         await u.InvokeMethodAsync(row, "page", false);
@@ -602,12 +601,12 @@ public sealed class InstallTests : IDisposable
     }
 
     [Fact]
-    public async Task Update_button_still_asks_for_installers_and_EmuDeck()
+    public async Task Update_button_opens_a_setup_at_once_and_still_asks_for_EmuDeck()
     {
         zipBytes = [1, 2, 3];
         await new Updater(rig.Ctx, null).UpdateNowAsync(ZipRow("Tool", "\"installer\""));
-        Assert.Equal(["Run the installer now?"], rig.Prompts.Asked);
-        Assert.Empty(rig.Shell.Started);
+        Assert.Empty(rig.Prompts.Asked);
+        Assert.Single(rig.Shell.Setups);
 
         rig.Dir.Write("AppData/EmuDeck/backend/functions/all.ps1", "#");
         await new Updater(rig.Ctx, null).UpdateNowAsync(PlainRow(EmuApp("emu_install")));
