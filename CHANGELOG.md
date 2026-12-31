@@ -8,7 +8,7 @@
 
 ### Changed
 - **UPDATE** opens an app's setup right away, without asking "Run the installer now?" first.
-- **UPDATE** on Wintainium's own row does it all: Wintainium closes, updates and opens again.
+- **UPDATE** on Wintainium's own row no longer asks "Run the installer now?": Wintainium closes, updates and opens again. Windows can still ask whether to run the file, because Wintainium isn't signed; click **Run**.
 - **Update all** leaves apps with their own setup for last and opens the setups one at a time. You can skip any of them.
 
 ### Fixed

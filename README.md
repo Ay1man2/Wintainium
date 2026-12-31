@@ -136,7 +136,7 @@ A build run this way always runs in place: it never installs itself.
 
 ## Updating and uninstalling
 
-**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and runs it. Wintainium closes by itself and reopens updated, with a box that shows the old and the new version. After **Update all**, and in versions up to v0.8.0, it asks first.
+**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and runs it. Windows may ask whether to run the file, because Wintainium isn't signed: click **Run**. Then Wintainium closes by itself and reopens updated, with a box that shows the old and the new version. After **Update all**, and in versions up to v0.8.0, it asks first.
 
 You can also update by hand: download and run the new [`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe). If Wintainium is open, click **Update now** and it closes by itself. The new file replaces the installed version, and the box then offers to delete the file you downloaded. Either way your app list, settings and token are kept, and an older exe never replaces a newer install.
 
