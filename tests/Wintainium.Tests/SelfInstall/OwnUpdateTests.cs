@@ -4,6 +4,7 @@ using Wintainium.Tests.Helpers;
 namespace Wintainium.Tests.SelfInstall;
 
 /// <summary>What the box after an update of Wintainium itself says and may delete (X-59).</summary>
+[Collection("own update")] // both use this process's environment
 public sealed class OwnUpdateTests : IDisposable
 {
     private static readonly Version V090 = new(0, 9, 0, 0);
@@ -43,6 +44,17 @@ public sealed class OwnUpdateTests : IDisposable
         Assert.Equal(update, OwnUpdate.Take(env.GetValueOrDefault, n => env.Remove(n)));
         Assert.Empty(env);
         Assert.Null(OwnUpdate.Take(env.GetValueOrDefault, n => env.Remove(n)));
+    }
+
+    [Fact(DisplayName = "X-60: only the exe started by UPDATE knows that the person agreed, and only once")]
+    public void Agreed_reaches_only_the_started_exe()
+    {
+        string? me = Environment.ProcessPath;
+        Assert.False(OwnUpdate.TakeAgreed(me));
+        Assert.True(OwnUpdate.StartAgreed(() => OwnUpdate.TakeAgreed(me)));
+        Assert.False(OwnUpdate.StartAgreed(() => OwnUpdate.TakeAgreed(Exe) || OwnUpdate.TakeAgreed(me))); // another copy's UPDATE; gone after the first look
+        Assert.Throws<InvalidOperationException>(() => OwnUpdate.StartAgreed(() => throw new InvalidOperationException()));
+        Assert.False(OwnUpdate.TakeAgreed(me));
     }
 
     [Theory]

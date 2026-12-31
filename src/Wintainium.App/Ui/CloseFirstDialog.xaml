@@ -1,0 +1,13 @@
+<ui:BoxWindow x:Class="Wintainium.App.Ui.CloseFirstDialog"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:ui="clr-namespace:Wintainium.App.Ui"
+              Icon="pack://application:,,,/Assets/icon.ico">
+  <TextBlock x:Name="Note" Foreground="#BAC2DE" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+  <ui:BoxWindow.Buttons>
+    <StackPanel Orientation="Horizontal">
+      <Button x:Name="MainButton" Style="{StaticResource BoxPrimary}" IsDefault="True" Click="Main_Click"/>
+      <Button x:Name="CancelButton" Style="{StaticResource BoxButton}" Content="Cancel" IsCancel="True"/>
+    </StackPanel>
+  </ui:BoxWindow.Buttons>
+</ui:BoxWindow>
