@@ -189,9 +189,12 @@ internal static class InstallCheck
         using (Process open = Start(installed, install, links))
         {
             AutomationElement main = AutomationElement.FromHandle(MainOf(open));
-            AppWindow.Press(Wait("Add app", () => main.FindFirst(TreeScope.Descendants, new AndCondition(
-                new PropertyCondition(AutomationElement.AutomationIdProperty, "BtnAdd"),
-                new PropertyCondition(AutomationElement.IsEnabledProperty, true)))));
+            Wait("the Add app window", () =>
+            {
+                PressAdd(main);
+                Thread.Sleep(500);
+                return Native.VisibleWindows(open.Id).Any(w => w.Title == "Add an app") ? "open" : null;
+            });
             AutomationElement add = Window("the Add app window", () => open, "Add an app");
 
             File.WriteAllText(Path.Combine(install, "installed-version.txt"), "0.1.0.0");
@@ -225,6 +228,25 @@ internal static class InstallCheck
 
         CloseUpdated(installed);
         File.Delete(downloaded);
+    }
+
+    /// <summary>
+    /// Presses Add app if it can be pressed now: it does nothing before the list is loaded, and the first check
+    /// for updates turns it off for a moment.
+    /// </summary>
+    private static void PressAdd(AutomationElement main)
+    {
+        try
+        {
+            if (main.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "BtnAdd")) is AutomationElement add)
+            {
+                AppWindow.Press(add);
+            }
+        }
+        catch (ElementNotEnabledException)
+        {
+            // the caller tries again
+        }
     }
 
     private static void CloseUpdated(string installed)
