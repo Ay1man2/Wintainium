@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.8.0 - 2026-12-31
 
 ### Added
 - Wintainium asks before it installs itself for the first time. A small window shows the version, the folder and what it does, and lets you choose the Desktop and Start menu shortcuts. **Cancel** installs nothing. Updates, `--install-only` and the portable zip don't ask.
