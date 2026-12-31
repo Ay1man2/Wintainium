@@ -92,7 +92,7 @@ public sealed partial class EditApp
     private static readonly (string Method, string About)[] KnownMethods =
     [
         ("zip", "backs up the folder, unpacks the release"),
-        ("installer", "downloads the installer and offers to run it"),
+        ("installer", "downloads the installer, opens it and waits for it"),
         ("download", "downloads the file and shows it in Explorer"),
         ("inapp", "starts the app, to use its own updater"),
         ("emudeck", "uses EmuDeck's own installer"),

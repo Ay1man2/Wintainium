@@ -1,5 +1,6 @@
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
+using Wintainium.Core.Status;
 
 namespace Wintainium.Tests.Helpers;
 
@@ -56,6 +57,17 @@ public sealed class FakePrompts : IUserPrompts
     {
         Asked.Add($"Installed: {question.App}");
         return Installed(question);
+    }
+
+    /// <summary>What the person does in the box that waits for an update's setup. By default it looks twice, then they stop waiting.</summary>
+    public Func<SetupQuestion, SetupAnswer> Setup { get; set; } = q => !q.Changed() && q.Changed() ? SetupAnswer.Updated : SetupAnswer.NotUpdated;
+
+    public List<SetupQuestion> SetupsWaitedFor { get; } = [];
+
+    public SetupAnswer WaitForSetup(SetupQuestion question)
+    {
+        SetupsWaitedFor.Add(question);
+        return Setup(question);
     }
 
     /// <summary>Typed answers; null is Cancel.</summary>
@@ -138,6 +150,16 @@ public sealed class FakeInstalled : IInstalledPrograms
     public IReadOnlyList<InstalledProgram> List() => [.. Entries];
 }
 
+/// <summary>The programs on this PC with their versions; a test's setup changes them.</summary>
+public sealed class FakeProbe : IExeProbe
+{
+    public Dictionary<string, ExeInfo> Programs { get; } = [];
+
+    public void Set(string exe, string version, int day = 1) => Programs[exe] = new ExeInfo(true, version, new DateTime(2026, 12, day, 0, 0, 0, DateTimeKind.Utc));
+
+    public ExeInfo Probe(string path) => Programs.GetValueOrDefault(path) ?? ExeInfo.Missing;
+}
+
 /// <summary>Records what the progress bar would show; a test can act (press Cancel) at any point.</summary>
 public sealed class FakeProgress : IUpdateProgress
 {
@@ -212,6 +234,7 @@ public sealed class InstallRig : IDisposable
             Threats = Threats,
             Progress = Progress,
             Installed = Installed,
+            Probe = Probe,
             Processes = Runner,
             DownloadDir = Dir.File("dl"),
             EmuDeckExe = Dir.File("EmuDeck/EmuDeck.exe"),
@@ -245,6 +268,8 @@ public sealed class InstallRig : IDisposable
 
     public FakeInstalled Installed { get; } = new();
 
+    public FakeProbe Probe { get; } = new();
+
     public DateTime Now { get; set; } = new(2026, 11, 27, 14, 30, 0);
 
     public InstallContext Ctx { get; private set; }
@@ -262,6 +287,7 @@ public sealed class InstallRig : IDisposable
             Threats = Threats,
             Progress = Progress,
             Installed = Installed,
+            Probe = Probe,
             Processes = Runner,
             DownloadDir = Ctx.DownloadDir,
             EmuDeckExe = Ctx.EmuDeckExe,

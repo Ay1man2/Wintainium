@@ -286,14 +286,14 @@ public class ReleaseSourcesTests
 
     [Fact]
     public void The_catalog_entry_of_EsDe_is_the_address_that_is_redirected() =>
-        Assert.Contains(EsDeRelease.OldApi, File.ReadAllText(Path.Combine(RepoRoot(), "known-apps.json")), StringComparison.Ordinal);
+        Assert.Contains(EsDeRelease.OldApi, File.ReadAllText(Path.Combine(RepoRoot(), "src", "Wintainium.Core", "Scan", "known-apps.json")), StringComparison.Ordinal);
 
     private static string RepoRoot()
     {
         string dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "known-apps.json")))
+        while (!File.Exists(Path.Combine(dir, "Wintainium.sln")))
         {
-            dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("known-apps.json not found");
+            dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("Wintainium.sln not found");
         }
 
         return dir;

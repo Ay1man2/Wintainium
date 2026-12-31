@@ -29,7 +29,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
   |---|---|
   | `emudeck` | Runs EmuDeck's own installer function for that emulator (install step only, so your settings stay) |
   | `inapp` | Starts the app (or its launcher) so its built-in updater can do the job |
-  | `installer` | Downloads the new installer and asks before running it |
+  | `installer` | Downloads the new installer, opens it and waits until you finished it |
   | `zip` | Downloads the archive, backs up the app folder, then unpacks over it |
   | `download` | Downloads the file and shows it in Explorer |
   | `page` | Opens the release page |
@@ -64,7 +64,7 @@ What it does to keep that reasonable:
 - **Integrity check on downloads:** where a release publishes a SHA-256 checksum, or GitHub lists one for the file, the download is checked against it and deleted on a mismatch. This catches corrupted or altered downloads, not a compromised release: the checksum comes from the same place as the file. A file without any checksum is downloaded anyway, and Wintainium says so. A checksum file that is there but can't be used stops the download.
 - **SmartScreen for downloads:** a downloaded installer or file keeps Windows' "downloaded from the internet" mark, so Windows checks it before it runs. Programs and scripts unpacked from a zip keep that mark too.
 - **Hands off your security settings:** it never restores quarantined files, allows threats, or adds Defender exclusions. When Windows Security removes something, it explains why and leaves the decision to you.
-- **Nothing runs by surprise:** nothing is updated until you click Update or confirm the Update all list. Installers ask before they run, an EmuDeck update started from its own row asks first, and zip installs back up the app folder first. **Cancel** stops an update until its backup starts.
+- **Nothing runs by surprise:** nothing is updated until you click Update or confirm the Update all list. An app's own installer opens only for an app you chose to update, and Wintainium's own asks first. An EmuDeck update started from its own row asks first, and zip installs back up the app folder first. **Cancel** stops an update until its backup starts.
 
 A safe way to start is `Wintainium.exe --list` from a terminal, which only reads and prints the status table.
 
@@ -136,9 +136,9 @@ A build run this way always runs in place: it never installs itself.
 
 ## Updating and uninstalling
 
-**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and asks before running it. Close Wintainium when asked, and it reopens updated.
+**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and asks before running it. Close Wintainium when asked, and it reopens updated, with a box that shows the old and the new version.
 
-You can also update by hand: close Wintainium, then download and run the new [`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe). It replaces the installed version. Either way your app list, settings and token are kept, and an older exe never replaces a newer install.
+You can also update by hand: close Wintainium, then download and run the new [`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe). It replaces the installed version, and the box then offers to delete the file you downloaded. Either way your app list, settings and token are kept, and an older exe never replaces a newer install.
 
 - **UPDATE only opens the release page?** In an installed copy, that is an old setting from v0.2.0. Update by hand this time. To make the row work from then on, right-click Wintainium > **Edit...**, set **File to get** to `Wintainium.exe` with **Choose...**, select **installer** under **Update by**, and click **Save**.
 - **Portable zip:** here **UPDATE** opens the release page on purpose. Download the new portable zip, close Wintainium and unpack the zip over its folder; your list, settings and token are kept. Don't run a downloaded `Wintainium.exe` instead: it would install a separate copy.
@@ -177,13 +177,13 @@ In the window:
 
 **Get apps** in the toolbar lists the emulators and tools Wintainium knows, with a search box. Select the ones you want and press **Install**: the latest release of each is downloaded, checked, unpacked into its own folder and added to your list. Apps you already have say so. Apps with their own setup come last, one setup at a time. A few apps have an **Open page** button instead. For apps that come as a `.7z` file, Wintainium uses EmuDeck's 7-Zip or an installed one, and installs 7-Zip first if you have neither.
 
-**Packs** select several apps at once: Emulation, PC gaming, Content creation, Essentials and Developer. You can deselect any app, and those you already have are left out. The packs are in [`known-packs.json`](known-packs.json).
+**Packs** select several apps at once: Emulation, PC gaming, Content creation, Essentials and Developer. You can deselect any app, and those you already have are left out. The packs are in [`known-packs.json`](src/Wintainium.Core/Scan/known-packs.json).
 
 This list is a first draft that will grow with future releases, so suggestions for apps to add here are welcome: use the [Recognize an app](https://github.com/Ay1man2/Wintainium/issues/new?template=3-known-app.yml) issue form.
 
 ## Your app list
 
-Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder or the portable folder; `--data` points elsewhere). It is created empty on first run and is git-ignored. Add apps from the window and change them with right-click > **Edit...**, or copy entries from [`wintainium-apps.example.json`](wintainium-apps.example.json). Paths can use environment variables such as `%APPDATA%`.
+Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder or the portable folder; `--data` points elsewhere). It is created empty on first run and is git-ignored. Add apps from the window and change them with right-click > **Edit...**, or copy entries from [`wintainium-apps.example.json`](docs/wintainium-apps.example.json). Paths can use environment variables such as `%APPDATA%`.
 
 **On another PC:** **More > Export app list** saves the list, your tags and their colors to a file. Your GitHub token and VirusTotal key are never in it. On the other PC, **More > Import app list** (or the button in Setup) asks which apps to add, then which of the missing ones to install now. The apps already in that list stay as they are. Updates come from the pages in the file, so only import a list from someone you trust.
 
@@ -231,7 +231,7 @@ The token is saved to `wintainium-token.xml`, encrypted with Windows DPAPI so on
 
 Click **Scan** (or use step 3 of the setup wizard). Wintainium looks for:
 
-- **Recognized apps**, such as EmuDeck's emulators, ES-DE, Playnite, Notepad++ and 7-Zip, at their usual install paths or where Windows says they are. These come with the right release source and update method already filled in; the list is [`known-apps.json`](known-apps.json).
+- **Recognized apps**, such as EmuDeck's emulators, ES-DE, Playnite, Notepad++ and 7-Zip, at their usual install paths or where Windows says they are. These come with the right release source and update method already filled in; the list is [`known-apps.json`](src/Wintainium.Core/Scan/known-apps.json).
 - **Programs whose files came from a code-hosting site or an itch.io page**, using Windows' "downloaded from" mark on the files (or on the zip they were unpacked from).
 - **Downloads** from those sites where the installed program wasn't found. These have an amber edge: click **Locate .exe** (or select its box) to pick the installed program, or click **Don't show again** to leave it out of future scans. **Show hidden** brings those back. Files that can't be a Windows program (Android `.apk`, Linux and macOS builds) are skipped.
 - **Installed apps with a project page:** apps in Windows' list of installed apps that recorded their own GitHub, GitLab, Codeberg or itch.io link, or that you downloaded from one. These are never selected for you. Click **Open page** to look at the page, then select the app if it's the right one. Wintainium looks up its latest release before it can be added. A link doesn't prove an app is safe. Wintainium never searches for a page.

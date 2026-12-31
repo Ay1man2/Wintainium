@@ -42,6 +42,9 @@ public sealed record VersionCell(string Text, bool Dim, string Tip) : IComparabl
 /// </summary>
 public static partial class VersionText
 {
+    /// <summary>Ends the Latest text when it comes from an earlier check.</summary>
+    public const string CachedMark = " (cached)";
+
     /// <summary>What is known about the installed side.</summary>
     /// <param name="Version">Version of the program, or "".</param>
     /// <param name="Tag">Release recorded as installed, for apps without a version; or "".</param>
@@ -84,7 +87,7 @@ public static partial class VersionText
         return (
             have.Text.Length == 0 ? VersionCell.Empty : new VersionCell(have.Text, have.Dim, tip),
             newest is not Label l ? VersionCell.Empty : new VersionCell(
-                l.Text + (latest!.Cached ? " (cached)" : ""),
+                l.Text + (latest!.Cached ? CachedMark : ""),
                 l.Dim,
                 $"Release name: {latest.Tag}" + (latest.Cached ? "\nFrom an earlier check; the last one failed." : "")));
     }

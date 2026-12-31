@@ -246,13 +246,13 @@ public sealed class FileMatchTests
     [Theory(DisplayName = "X-56: a picked file is remembered once the update worked")]
     [InlineData("download", true, true)]
     [InlineData("installer", true, true)]
-    [InlineData("installer", false, false)] // "Run the installer now?" answered with No
+    [InlineData("installer", false, false)] // the setup was cancelled
     public async Task Picked_file_is_remembered(string method, bool yes, bool saved)
     {
         using var rig = new InstallRig(Http());
         (AppList list, AppRow row) = Listed(rig, "");
         rig.Prompts.Choices.Enqueue(1);
-        rig.Prompts.Confirms.Enqueue(yes);
+        rig.Prompts.Setup = _ => yes ? SetupAnswer.Updated : SetupAnswer.NotUpdated;
         await new Updater(rig.Ctx, list).InvokeMethodAsync(row, method, yes: false);
         string rule = AppList.Load(rig.Dir.File("wintainium-apps.json"), rig.Log).Find("Tool")!.Asset;
         Assert.Equal(saved ? @"^Tool-.+-setup\.exe$" : "", rule);

@@ -210,13 +210,14 @@ public sealed class AppSession : IDisposable
         Threats = threats,
         Progress = progress,
         Installed = installed,
+        Probe = probe,
         DownloadDir = DownloadDir,
         EmuDeckExe = EmuDeckExe,
         InstalledSevenZip = () => SevenZipFinder.Find(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), this.installed),
     };
 
     public Updater Updater(IUserPrompts prompts, IShell shell, IThreatInfo? threats = null, IUpdateProgress? progress = null) =>
-        new(InstallContext(prompts, shell, threats, progress), List, LatestReleaseAsync);
+        new(InstallContext(prompts, shell, threats, progress, installed: installed), List, LatestReleaseAsync);
 
     /// <summary>Add app with this session's folders, looking releases up with the saved token.</summary>
     /// <param name="log">Where its messages go; this session's log when null.</param>

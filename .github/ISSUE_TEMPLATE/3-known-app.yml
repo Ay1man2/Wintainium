@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        This becomes one entry in `known-apps.json`. The more of these fields come straight off your PC and the release page, the less Claude has to guess.
+        This becomes one entry in `src/Wintainium.Core/Scan/known-apps.json`. The more of these fields come straight off your PC and the release page, the less Claude has to guess.
 
   - type: input
     id: name
@@ -118,7 +118,7 @@ body:
     attributes:
       label: Definition of done
       options:
-        - label: Entry added to known-apps.json, consistent with existing entries
+        - label: Entry added to src/Wintainium.Core/Scan/known-apps.json, consistent with existing entries
         - label: "`get` block says how Get apps installs it (zip, 7z, setup, installer or page)"
         - label: Scan test covers the new path(s) and the `asset` regex matches the real asset names
         - label: README / CHANGELOG mention it under "Recognized apps added"

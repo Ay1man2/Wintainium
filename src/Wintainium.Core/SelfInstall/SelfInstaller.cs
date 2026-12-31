@@ -101,6 +101,13 @@ public static class SelfInstaller
         }
     }
 
+    /// <summary>The installed version: the marker's, or without one the installed exe's own. Null when neither is known.</summary>
+    public static Version? InstalledVersion(string installDir, Func<string, Version?>? exeVersion = null)
+    {
+        string exe = Path.Combine(installDir, ExeName);
+        return ReadMarker(installDir) ?? (File.Exists(exe) ? exeVersion?.Invoke(exe) : null);
+    }
+
     /// <summary>
     /// True when Wintainium was never installed here, or was uninstalled: the only time it asks
     /// before installing. An app list kept by an uninstall doesn't count as an install.
@@ -130,8 +137,7 @@ public static class SelfInstaller
             return StartMode.RunHere;
         }
 
-        string installedExe = Path.Combine(installDir, ExeName);
-        Version? installed = ReadMarker(installDir) ?? (File.Exists(installedExe) ? exeVersion?.Invoke(installedExe) : null);
+        Version? installed = InstalledVersion(installDir, exeVersion);
         bool needed = installed is null || own > installed || !File.Exists(Path.Combine(installDir, ExeName));
         return needed ? StartMode.InstallAndStart : StartMode.StartInstalled;
     }

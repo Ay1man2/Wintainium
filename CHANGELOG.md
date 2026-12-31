@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.8.1 - 2026-12-31
+
+### Added
+- When an update opens an app's own setup, a box waits for you to finish it. Then it closes by itself and the app shows **up to date**, without **Refresh**. If the setup closed without updating the app, the box can open it again.
+- After Wintainium updates itself, a box shows the old and the new version. If you ran a downloaded `Wintainium.exe`, **Delete the file** moves it to the Recycle Bin. Nothing is deleted unless you click it.
+
+### Changed
+- **UPDATE** opens an app's setup right away, without asking "Run the installer now?" first. Updating Wintainium itself still asks.
+- **Update all** leaves apps with their own setup for last and opens the setups one at a time. You can skip any of them.
+
 ## v0.8.0 - 2026-12-31
 
 ### Added
