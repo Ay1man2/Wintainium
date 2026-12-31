@@ -7,7 +7,7 @@ namespace Wintainium.WindowTest;
 /// <summary>
 /// The first install, in temporary folders: Cancel leaves nothing behind; Install makes only the ticked
 /// shortcut and starts the installed copy with the short Setup; a second start of the download doesn't
-/// ask again; the shortcut step of Setup adds and removes shortcuts; and signing out of Windows during
+/// ask again; a newer download says that it updated and can be deleted; the shortcut step of Setup adds and removes shortcuts; and signing out of Windows during
 /// the first Setup ends Wintainium.
 /// </summary>
 internal static class InstallCheck
@@ -66,6 +66,29 @@ internal static class InstallCheck
             {
                 CloseMain(p);
             }
+
+            // X-59: over an older install, the installed copy says what happened and can remove the download
+            string downloaded = Path.Combine(root, "saved", "Wintainium.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(downloaded)!);
+            File.Copy(exe, downloaded);
+            File.WriteAllText(Path.Combine(install, "installed-version.txt"), "0.1.0.0");
+            using (Process p = Start(downloaded, install, links))
+            {
+                Exit(p, 0);
+            }
+
+            using (Process p = Wait("the updated copy", () => Running(installed)))
+            {
+                AutomationElement told = Window("the box after the update", () => p, "Wintainium");
+                shot("updated");
+                Title(told, "Wintainium successfully updated");
+                Text(told, "v0.1.0");
+                Press(told, "Delete the file");
+                CloseMain(p);
+            }
+
+            Check(!File.Exists(downloaded), "the download is still there");
+            Check(File.Exists(installed), "the installed copy is gone");
 
             // an unticked shortcut of another copy isn't ours to remove
             string otherCopy = Path.Combine(root, "other", "Wintainium.exe");
@@ -224,6 +247,16 @@ internal static class InstallCheck
                 new PropertyCondition(AutomationElement.NameProperty, name))));
 
     private static void Text(AutomationElement window, string text) => Find(window, ControlType.Text, text);
+
+    /// <summary>A box's own title comes from its template, which UI Automation shows only in its raw view.</summary>
+    private static void Title(AutomationElement box, string text)
+    {
+        var raw = new CacheRequest { TreeFilter = Automation.RawViewCondition };
+        using (raw.Activate())
+        {
+            Text(box, text);
+        }
+    }
 
     private static void Press(AutomationElement window, string button) => AppWindow.Press(Find(window, ControlType.Button, button));
 

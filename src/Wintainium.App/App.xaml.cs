@@ -5,6 +5,7 @@ using Wintainium.Core;
 using Wintainium.Core.Data;
 using Wintainium.Core.Json;
 using Wintainium.Core.Logging;
+using Wintainium.Core.SelfInstall;
 using Wintainium.Core.Session;
 using Wintainium.Core.Status;
 using Wintainium.Core.Token;
@@ -65,10 +66,11 @@ public partial class App : Application
         }
 
         bool justInstalled = SelfSetup.SelfStart.TakeJustInstalled();
+        OwnUpdate? updated = OwnUpdate.Take();
 
         // before the window opens, so it never shows the other font first
         Ui.UiFonts.Apply(await Task.Run(() => Settings.Load(new DataFolder(data).SettingsFile).Font));
-        var main = new MainWindow(data, setupFirst: cl.Setup, justInstalled: justInstalled);
+        var main = new MainWindow(data, setupFirst: cl.Setup, justInstalled: justInstalled, updated: updated);
         MainWindow = main;
         main.Show();
     }

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- After you run a newer `Wintainium.exe` that you downloaded, a box says that Wintainium was updated, from which version to which. It also says that you can delete the downloaded file, and **Delete the file** moves it to the Recycle Bin for you. Nothing is deleted unless you click it.
+
 ## v0.8.0 - 2026-12-31
 
 ### Added

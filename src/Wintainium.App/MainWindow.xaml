@@ -354,9 +354,9 @@
       </DataGrid.Columns>
     </DataGrid>
 
-    <!-- Says that an export worked, for a few seconds. A click shows the file. -->
+    <!-- Says that something worked, for a few seconds. After an export, a click shows the file. -->
     <Button x:Name="Toast" Grid.RowSpan="4" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,20,0" MaxWidth="460" Panel.ZIndex="1"
-            Visibility="Collapsed" Cursor="Hand" ToolTip="Show the file in its folder" Click="Toast_Click" AutomationProperties.LiveSetting="Polite">
+            Visibility="Collapsed" Cursor="Hand" Click="Toast_Click" AutomationProperties.LiveSetting="Polite">
       <Button.Template>
         <ControlTemplate TargetType="Button">
           <Border Background="#313244" BorderBrush="#A6E3A1" BorderThickness="1" CornerRadius="8" Padding="14,11">
@@ -368,7 +368,7 @@
       <DockPanel>
         <Path Data="M2,8 L6.5,12.5 L15,3" Stroke="#A6E3A1" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Top" Margin="0,2,12,0"/>
         <StackPanel>
-          <TextBlock Text="App list exported" Foreground="#CDD6F4" FontWeight="SemiBold" FontSize="14"/>
+          <TextBlock x:Name="ToastTitle" Foreground="#CDD6F4" FontWeight="SemiBold" FontSize="14"/>
           <TextBlock x:Name="ToastFile" Foreground="#CDD6F4" TextWrapping="Wrap" Margin="0,4,0,0"/>
           <TextBlock x:Name="ToastFolder" Foreground="#A6ADC8" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
         </StackPanel>
