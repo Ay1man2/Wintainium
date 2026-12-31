@@ -72,7 +72,7 @@ A safe way to start is `Wintainium.exe --list` from a terminal, which only reads
 
 ## Official downloads
 
-Official builds of Wintainium come only from this repository's [Releases page](https://github.com/Ay1man2/Wintainium/releases). Forks and builds shared anywhere else are unofficial: they may contain different code, and they aren't supported here. I don't review, build or vouch for them, so if you use one, you do so at your own risk and I'm not responsible for what it does. How official builds will be signed is in the [Code signing policy](#code-signing-policy).
+Official builds of Wintainium come only from this repository's [Releases page](https://github.com/Ay1man2/Wintainium/releases). Forks and builds shared anywhere else are unofficial: they may contain different code, and they aren't supported here. I don't review, build or vouch for them, so if you use one, you do so at your own risk and I'm not responsible for what it does. How official builds would be signed is in the [Code signing policy](#code-signing-policy).
 
 To check that a `Wintainium.exe` or portable zip is an official build:
 
@@ -87,7 +87,7 @@ The second check is the stronger one: it confirms the file was built by this rep
 
 ## Code signing policy
 
-Wintainium is applying for free code signing for open source projects. **Releases aren't signed yet.** Once the application is accepted, this will apply to signed releases:
+Wintainium is looking into free code signing for open source projects. **Releases aren't signed yet.** If it is accepted for signing, this will apply to signed releases:
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Windows will then show SignPath Foundation as the publisher.
 
