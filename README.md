@@ -64,7 +64,7 @@ What it does to keep that reasonable:
 - **Integrity check on downloads:** where a release publishes a SHA-256 checksum, or GitHub lists one for the file, the download is checked against it and deleted on a mismatch. This catches corrupted or altered downloads, not a compromised release: the checksum comes from the same place as the file. A file without any checksum is downloaded anyway, and Wintainium says so. A checksum file that is there but can't be used stops the download.
 - **SmartScreen for downloads:** a downloaded installer or file keeps Windows' "downloaded from the internet" mark, so Windows checks it before it runs. Programs and scripts unpacked from a zip keep that mark too.
 - **Hands off your security settings:** it never restores quarantined files, allows threats, or adds Defender exclusions. When Windows Security removes something, it explains why and leaves the decision to you.
-- **Nothing runs by surprise:** nothing is updated until you click Update or confirm the Update all list. An app's own installer opens only for an app you chose to update, and Wintainium's own asks first. An EmuDeck update started from its own row asks first, and zip installs back up the app folder first. **Cancel** stops an update until its backup starts.
+- **Nothing runs by surprise:** nothing is updated until you click Update or confirm the Update all list. An app's own installer opens only for an app you chose to update, and updating Wintainium itself closes it and opens it again. An EmuDeck update started from its own row asks first, and zip installs back up the app folder first. **Cancel** stops an update until its backup starts.
 
 A safe way to start is `Wintainium.exe --list` from a terminal, which only reads and prints the status table.
 
@@ -136,9 +136,9 @@ A build run this way always runs in place: it never installs itself.
 
 ## Updating and uninstalling
 
-**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and asks before running it. Close Wintainium when asked, and it reopens updated, with a box that shows the old and the new version.
+**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and runs it. Wintainium closes by itself and reopens updated, with a box that shows the old and the new version. After **Update all**, and in versions up to v0.8.0, it asks first.
 
-You can also update by hand: close Wintainium, then download and run the new [`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe). It replaces the installed version, and the box then offers to delete the file you downloaded. Either way your app list, settings and token are kept, and an older exe never replaces a newer install.
+You can also update by hand: download and run the new [`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe). If Wintainium is open, click **Update now** and it closes by itself. The new file replaces the installed version, and the box then offers to delete the file you downloaded. Either way your app list, settings and token are kept, and an older exe never replaces a newer install.
 
 - **UPDATE only opens the release page?** In an installed copy, that is an old setting from v0.2.0. Update by hand this time. To make the row work from then on, right-click Wintainium > **Edit...**, set **File to get** to `Wintainium.exe` with **Choose...**, select **installer** under **Update by**, and click **Save**.
 - **Portable zip:** here **UPDATE** opens the release page on purpose. Download the new portable zip, close Wintainium and unpack the zip over its folder; your list, settings and token are kept. Don't run a downloaded `Wintainium.exe` instead: it would install a separate copy.

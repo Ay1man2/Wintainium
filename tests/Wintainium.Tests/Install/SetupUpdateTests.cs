@@ -5,12 +5,14 @@ using Wintainium.Core;
 using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Releases;
+using Wintainium.Core.SelfInstall;
 using Wintainium.Core.Status;
 using Wintainium.Tests.Helpers;
 
 namespace Wintainium.Tests.Install;
 
 /// <summary>X-58: updates that open the app's own setup wait for it.</summary>
+[Collection("own update")] // both use this process's environment
 public sealed class SetupUpdateTests : IDisposable
 {
     private const string Dl = "https://github.com/o/r/releases/download/v2/";
@@ -109,12 +111,12 @@ public sealed class SetupUpdateTests : IDisposable
     [Fact(DisplayName = "X-58: Wintainium's own setup comes after all others in Update all")]
     public async Task Own_setup_runs_last()
     {
-        rig.Shell.OnSetup = () => Assert.Empty(rig.Prompts.Asked[1..]); // only the tick list so far
+        rig.Shell.OnSetup = () => Assert.Empty(rig.Shell.Started);
+        rig.Shell.OnStart = () => Assert.False(OwnUpdate.TakeAgreed()); // so the new exe asks, and the results stay readable
         rig.Prompts.Ticks.Enqueue([0, 1, 2, 3]);
-        rig.Prompts.Confirms.Enqueue(true);
         await new Updater(rig.Ctx, null).UpdateAllAsync([Row("Own", more: $", \"repo\": \"{AppInfo.Repo}\""), Row("Kite"), Row("Page", "page"), Row("Owl")]);
         Assert.Equal(["Kite", "Owl"], rig.Prompts.SetupsWaitedFor.Select(q => q.App));
-        Assert.Equal("Run the installer now?", rig.Prompts.Asked[^1]);
+        Assert.Single(rig.Prompts.Asked); // the tick list
         Assert.Equal("Own-setup.exe", Path.GetFileName(Assert.Single(rig.Shell.Started)));
     }
 
@@ -126,17 +128,26 @@ public sealed class SetupUpdateTests : IDisposable
         Assert.Equal("2", Assert.Single(rig.Prompts.SetupsWaitedFor).To);
     }
 
-    [Theory(DisplayName = "X-58: Wintainium's own setup closes it, so that one asks first and isn't waited for")]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Own_setup_is_not_waited_for(bool yes)
+    [Fact(DisplayName = "X-60: UPDATE on Wintainium's own row asks nothing, and the new exe knows it")]
+    public async Task Own_setup_is_not_waited_for()
     {
-        rig.Prompts.Confirms.Enqueue(yes);
+        bool agreed = false;
+        rig.Shell.OnStart = () => agreed = OwnUpdate.TakeAgreed();
         AppRow row = Row("Kite", more: $", \"repo\": \"{AppInfo.Repo}\"");
-        Assert.Equal(yes ? UpdateResult.Done : UpdateResult.NotDone, await new Updater(rig.Ctx, null).InvokeMethodAsync(row, "installer", yes: false));
-        Assert.Equal(["Run the installer now?"], rig.Prompts.Asked);
-        Assert.Equal(yes ? 1 : 0, rig.Shell.Started.Count);
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.True(agreed);
+        Assert.Empty(rig.Prompts.Asked);
+        Assert.Single(rig.Shell.Started);
         Assert.Empty(rig.Prompts.SetupsWaitedFor);
+    }
+
+    [Fact(DisplayName = "X-60: No to Windows' question about the new Wintainium.exe is not an update")]
+    public async Task Own_setup_refused()
+    {
+        rig.Shell.StartFails = new Win32Exception(1223);
+        AppRow row = Row("Kite", more: $", \"repo\": \"{AppInfo.Repo}\"");
+        Assert.Equal(UpdateResult.NotDone, await new Updater(rig.Ctx, null).InvokeMethodAsync(row, "installer", yes: false));
+        Assert.False(OwnUpdate.TakeAgreed());
     }
 
     [Fact(DisplayName = "X-58: a program still being copied, or gone, doesn't count yet")]

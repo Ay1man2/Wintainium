@@ -96,6 +96,9 @@ public sealed class FakeShell : IShell
     /// <summary>What Windows answers instead of starting a program.</summary>
     public Exception? StartFails { get; set; }
 
+    /// <summary>What a program does when it starts.</summary>
+    public Action? OnStart { get; set; }
+
     public void Start(string file, string workingDirectory)
     {
         if (StartFails is not null)
@@ -104,6 +107,7 @@ public sealed class FakeShell : IShell
         }
 
         Started.Add(file);
+        OnStart?.Invoke();
     }
 
     public List<string> Setups { get; } = [];

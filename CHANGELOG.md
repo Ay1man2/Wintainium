@@ -7,8 +7,12 @@
 - After Wintainium updates itself, a box shows the old and the new version. If you ran a downloaded `Wintainium.exe`, **Delete the file** moves it to the Recycle Bin. Nothing is deleted unless you click it.
 
 ### Changed
-- **UPDATE** opens an app's setup right away, without asking "Run the installer now?" first. Updating Wintainium itself still asks.
+- **UPDATE** opens an app's setup right away, without asking "Run the installer now?" first.
+- **UPDATE** on Wintainium's own row does it all: Wintainium closes, updates and opens again.
 - **Update all** leaves apps with their own setup for last and opens the setups one at a time. You can skip any of them.
+
+### Fixed
+- A new `Wintainium.exe` started while Wintainium was open asked you to close it, again and again until you did. Now **Update now** closes it for you. If it can't close, for example because it's asking you something, a box says so and the update goes on once it's closed. Uninstalling closes an open Wintainium the same way. It is never forced to close.
 
 ## v0.8.0 - 2026-12-31
 
