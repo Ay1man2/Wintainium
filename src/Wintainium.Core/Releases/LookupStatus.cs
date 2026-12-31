@@ -17,6 +17,9 @@ public static class Statuses
     /// <summary>A "manual" app: nothing tells its latest version, so it is never an update and never "up to date" (X-39).</summary>
     public const string CantTrack = "can't track";
 
+    /// <summary>There is a newer release, but all its programs are for other systems (X-57).</summary>
+    public const string NoWindowsFile = "no Windows file";
+
     /// <summary>There is an update, but the user skipped that version (X-28).</summary>
     public const string Skipped = "skipped";
 

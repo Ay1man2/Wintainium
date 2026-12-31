@@ -31,7 +31,7 @@ public sealed class SetupAndScanTests : IDisposable
     [Fact]
     public void Wizard_texts()
     {
-        Assert.Equal("Step 3 of 5", SetupSteps.StepLabel(3));
+        Assert.Equal("Step 3 of 4", SetupSteps.StepLabel(3, 4));
         Assert.Equal("", SetupSteps.TokenStatus(false, null));
         Assert.Equal("A token is saved (expires 2027-01-31). Paste a new one only to replace it.", SetupSteps.TokenStatus(true, new DateTime(2027, 1, 31)));
         Assert.Contains("(no expiry date recorded)", SetupSteps.TokenStatus(true, null), StringComparison.Ordinal);

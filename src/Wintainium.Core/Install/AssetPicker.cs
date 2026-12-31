@@ -1,9 +1,15 @@
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
 using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Install;
+
+/// <summary>The file for an update, or null when there is none or the person cancelled the question.</summary>
+/// <param name="Cancelled">The person cancelled the question, as opposed to no file matching.</param>
+/// <param name="NewRule">The rule that finds the file the person picked, to save once the update worked (X-56); "" when there is nothing to save.</param>
+public sealed record PickedFile(ReleaseAsset? File, bool Cancelled = false, string NewRule = "");
 
 /// <summary>Which file of a release to download (Select-Asset).</summary>
 public static class AssetPicker
@@ -11,15 +17,14 @@ public static class AssetPicker
     /// <summary>Added after the first file when it is clearly the best Windows download for this PC.</summary>
     public const string SuggestedMark = "  (suggested)";
 
-    public static ReleaseAsset? Select(AppRow row, IUserPrompts prompts) => Select(row, prompts, out _);
+    public static ReleaseAsset? Select(AppRow row, IUserPrompts prompts) => Pick(row, prompts).File;
 
     /// <summary>
-    /// Like <see cref="Select(AppRow, IUserPrompts)"/>; <paramref name="cancelled"/> is true when the
-    /// person cancelled the "Which file?" question, as opposed to no file matching.
+    /// The file for an update. Asks when the release doesn't make it clear, also when the file the entry's
+    /// rule was made for has another name now (X-55). A file for another system is never taken by itself (X-57).
     /// </summary>
-    public static ReleaseAsset? Select(AppRow row, IUserPrompts prompts, out bool cancelled)
+    public static PickedFile Pick(AppRow row, IUserPrompts prompts, ILog? log = null)
     {
-        cancelled = false;
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(prompts);
 
@@ -28,44 +33,53 @@ public static class AssetPicker
         string downloadUrl = row.Entry.DownloadUrl;
         if (downloadUrl.Length > 0 && row.LatestTag.Length > 0)
         {
-            return FromTemplate(downloadUrl, row.LatestTag);
+            return new PickedFile(FromTemplate(downloadUrl, row.LatestTag));
         }
 
-        var assets = row.Assets.Where(a => a.Url.Length > 0).ToList();
-        string pattern = row.Entry.Asset;
-        if (pattern.Length > 0)
+        Architecture os = RuntimeInformation.OSArchitecture;
+        FileMatch match = FileMatch.Find(row.Entry, row.Assets, os);
+        if (match.Files.Count == 0)
         {
-            assets = [.. assets.Where(a => Matches(a.Name, pattern))];
+            return new PickedFile(null);
         }
 
-        if (assets.Count == 0)
+        if (match.Files.Count == 1 && match.By != FoundBy.Guess)
         {
-            return null;
-        }
+            if (match.By == FoundBy.SameName)
+            {
+                log?.Write($"  The file is called {match.Files[0].Name} now.");
+            }
 
-        if (assets.Count == 1)
-        {
-            return assets[0];
+            return new PickedFile(match.Files[0]);
         }
 
         // Best match for this PC first, so it can start selected when it clearly beats the rest; every file stays on the list.
-        Architecture os = RuntimeInformation.OSArchitecture;
-        IReadOnlyList<ReleaseAsset> ordered = AssetRanking.Order(assets, os);
+        IReadOnlyList<ReleaseAsset> ordered = match.By == FoundBy.Guess ? match.Files : AssetRanking.Order(match.Files, os);
         string[] items = [.. ordered.Select(a => a.Name)];
-        bool suggested = AssetRanking.Suggested(assets, os) is not null;
+        bool suggested = match.Suggested is not null;
         if (suggested)
         {
             items[0] += SuggestedMark;
         }
 
-        int? pick = prompts.Choose("Which file?", items, enterPicks: suggested ? 0 : null);
-        if (pick is int i && i >= 0 && i < ordered.Count)
+        string title = "Which file?";
+        if (match.By == FoundBy.Guess)
         {
-            return ordered[i];
+            title = $"The file for {row.App} has a new name. Which one is it?";
+            if (FileRules.NameOf(row.Entry.Asset, "...") is string was)
+            {
+                log?.Write($"  Until now: {was}");
+            }
         }
 
-        cancelled = true;
-        return null;
+        log?.Write("  Wintainium remembers your answer. You can change it in Edit.");
+        if (prompts.Choose(title, items, enterPicks: suggested ? 0 : null) is not int i || i < 0 || i >= ordered.Count)
+        {
+            return new PickedFile(null, Cancelled: true);
+        }
+
+        string rule = FileRules.For(ordered[i], row.LatestTag, row.Assets);
+        return new PickedFile(ordered[i], NewRule: rule == row.Entry.Asset ? "" : rule);
     }
 
     /// <summary>The file a "downloadUrl" points to for this release.</summary>

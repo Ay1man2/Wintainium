@@ -107,19 +107,88 @@ public sealed class GetAppsTests : IDisposable
 
     private static ReleaseInfo Release(string tag, params string[] files) => new() { Tag = tag, Assets = [.. files.Select(f => new ReleaseAsset(f, Base + f))] };
 
-    private GetApps Get(bool sevenZip = true)
-    {
-        AddApp Add(ILog log)
-        {
-            InstallContext ctx = Logging(log);
-            return new AddApp(ctx, new Updater(ctx, list), list, rig.Dir.File("Apps"), (e, _) =>
-            {
-                lookups.Add(e);
-                return lookupFails is null ? Task.FromResult(latest) : throw lookupFails;
-            });
-        }
+    private GetApps Get(bool sevenZip = true) => new(Catalog.Parse(Made), Add, rig.Log, () => sevenZip, onDisk.Contains);
 
-        return new GetApps(Catalog.Parse(Made), Add, rig.Log, () => sevenZip, onDisk.Contains);
+    private AddApp Add(ILog log)
+    {
+        InstallContext ctx = Logging(log);
+        return new AddApp(ctx, new Updater(ctx, list), list, rig.Dir.File("Apps"), (e, _) =>
+        {
+            lookups.Add(e);
+            return lookupFails is null ? Task.FromResult(latest) : throw lookupFails;
+        });
+    }
+
+    // ---- apps that are in the list but not on this PC (X-54) ----
+
+    private AppEntry Listed(string json)
+    {
+        var e = new AppEntry((JsonObject)JsonNode.Parse(json)!);
+        list.Add(e);
+        list.Save();
+        return e;
+    }
+
+    private GetApps Missing(params AppEntry[] apps) => GetApps.ForMissing(apps, Catalog.Parse(Made), Add, rig.Log, () => true);
+
+    [Fact]
+    public async Task A_missing_app_is_installed_into_its_own_entry()
+    {
+        AppEntry other = Listed("""{ "name": "Other", "exe": "C:\\o.exe", "source": "manual" }""");
+        AppEntry kite = Listed("""{ "name": "My kite", "exe": "C:\\gone\\kite.exe", "source": "github", "repo": "O/Kite", "update": ["emudeck", "page"], "tags": ["Fun"], "future": 1 }""");
+        GetApps get = Missing(kite);
+        Assert.Equal("My kite:Ready", Show(get));
+        latest = Release("v1", "kite-abc123-win64.zip", "kite-abc123-linux.zip");
+        GetResult r = await get.InstallAsync(get.Apps[0]);
+        Assert.Same(kite, r.Added);
+
+        AppEntry[] saved = [.. AppList.Load(list.FilePath, rig.Log).Entries];
+        Assert.Equal(["Other", "My kite"], saved.Select(e => e.Name));
+        Assert.Equal(other.Json.ToJsonString(), saved[0].Json.ToJsonString());
+        Assert.True(File.Exists(saved[1].Exe), saved[1].Exe);
+        Assert.Equal("Kite-QT.exe", Path.GetFileName(saved[1].Exe));
+        Assert.Equal(["zip", "page", "Fun"], [.. saved[1].Update, .. saved[1].Tags]);
+        Assert.Equal(("O/Kite", 1), (saved[1].Repo, (int)saved[1].Json["future"]!));
+    }
+
+    [Fact]
+    public async Task An_unknown_missing_app_gets_the_file_its_entry_names()
+    {
+        AppEntry e = Listed("""{ "name": "Raft", "exe": "C:\\gone\\boat.exe", "source": "github", "repo": "x/raft", "asset": "^boat-.+\\.zip$", "update": ["zip", "page"] }""");
+        GetApps get = Missing(e);
+        latest = Release("v1.5", "boat-1.5.zip", "boat-src.tar.gz");
+        Assert.NotNull((await get.InstallAsync(get.Apps[0])).Added);
+        Assert.True(File.Exists(e.Exe), e.Exe);
+
+        string before = e.Json.ToJsonString();
+        latest = Release("v2", "raft-a.zip", "raft-b.zip");
+        GetResult r = await get.InstallAsync(get.Apps[0]);
+        Assert.Null(r.Added);
+        Assert.Contains("Open release page", r.Problem, StringComparison.Ordinal);
+        Assert.Equal(before, e.Json.ToJsonString());
+    }
+
+    [Fact]
+    public void Missing_apps_without_files_open_their_page()
+    {
+        GetApps get = Missing(
+            new AppEntry { Name = "Site", Source = "manual", Url = "https://site.example/", Update = ["page"] },
+            new AppEntry { Name = "Game", Source = "itch", Url = "https://a.itch.io/game", Update = ["page"] },
+            new AppEntry { Name = "Only page", Source = "github", Repo = "x/y", Update = ["page"] },
+            new AppEntry { Name = "Set", Source = "github", Repo = "x/z", Asset = @"^set\.exe$", Update = ["installer", "page"] });
+        Assert.Equal("Set:Ready, Game:Page, Only page:Page, Site:Page", Show(get));
+        Assert.Equal(["https://github.com/x/z/releases", "https://a.itch.io/game", "https://github.com/x/y/releases", "https://site.example/"], get.Rows().Select(r => r.App.Page));
+        Assert.True(get.Rows()[0].App.IsSetup);
+    }
+
+    [Fact]
+    public void Seven_zip_is_offered_when_a_missing_app_needs_it()
+    {
+        var anvil = new AppEntry { Name = "Anvil", Source = "github", Repo = "o/anvil" };
+        GetApps without = GetApps.ForMissing([anvil], Catalog.LoadBuiltIn().Concat(Catalog.Parse(Made)), Add, rig.Log, () => false, _ => false);
+        Assert.Equal(["7-Zip", "Anvil"], without.Apps.Select(a => a.Name).Order());
+        Assert.True(without.Rows().Single(r => r.App.Name == "Anvil").NeedsSevenZip);
+        Assert.Single(Missing(anvil).Apps);
     }
 
     private InstallContext Logging(ILog log) => new()

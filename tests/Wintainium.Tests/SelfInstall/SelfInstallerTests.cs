@@ -34,6 +34,25 @@ public sealed class SelfInstallerTests : IDisposable
     }
 
     [Fact]
+    public void Only_a_first_install_asks()
+    {
+        Assert.True(SelfInstaller.IsFirstInstall(Install));
+        Assert.False(Directory.Exists(Install)); // looking leaves nothing behind
+
+        // an uninstall that kept the app list: a new install asks again
+        dir.Write("Programs/Wintainium/wintainium-apps.json", "[]");
+        Assert.True(SelfInstaller.IsFirstInstall(Install));
+
+        // an update, also when the marker or the exe is missing
+        Installed("0.3.0.0", withExe: false);
+        Assert.False(SelfInstaller.IsFirstInstall(Install));
+        Installed("0.3.0.0");
+        Assert.False(SelfInstaller.IsFirstInstall(Install));
+        File.Delete(Path.Combine(Install, SelfInstaller.Marker));
+        Assert.False(SelfInstaller.IsFirstInstall(Install));
+    }
+
+    [Fact]
     public void A_development_build_always_runs_in_place() =>
         Assert.Equal(StartMode.RunHere, SelfInstaller.Decide(Downloads, Install, singleFile: false, V040));
 

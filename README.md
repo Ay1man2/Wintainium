@@ -46,7 +46,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **Tags:** each app shows where its updates come from (GitHub, GitLab, itch.io and so on), and you can add tags of your own. Click a tag to filter the list, or right-click it to change its color. **Tags** next to the search lists them all, and **Manage tags** there adds new ones, changes colors and deletes the ones you no longer want.
 - **Clean window:** search, an "Only show updates" filter, a short toolbar, a menu on each row (right-click, or the **...** at its end) with What's new, Launch, Open folder and more, and a log that stays folded until you open it or something goes wrong. The list appears at once from the last check, then refreshes in place. The font is Montserrat, or Segoe UI if you choose it in Setup.
 - **Mods and data packs too:** a release with no program inside (a widescreen patch, a texture pack) is tracked by the release you installed, and flagged when a newer one is published.
-- **Easy start:** download one file, `Wintainium.exe`, and double-click it. It installs itself for your user (no admin rights), and a short setup wizard asks where new apps should go, walks you through an optional no-permission GitHub token, finds the apps you already have, and adds shortcuts.
+- **Easy start:** download one file, `Wintainium.exe`, and double-click it. A small window says what will be installed and where, for your user only (no admin rights), and asks which shortcuts you want. A short setup wizard then asks where new apps should go, walks you through an optional no-permission GitHub token, and finds the apps you already have.
 - **Scan your PC:** **Scan** finds apps Wintainium recognizes, programs that came from GitHub, GitLab, Codeberg or itch.io, and the apps Windows lists as installed, and adds the ones you select in one go. Read-only until you click Add.
 - **Light on GitHub's rate limit:** lookups are cached for an hour, and an optional token is stored encrypted with Windows DPAPI. If a site is briefly down, the last known version is shown instead of an error.
 
@@ -72,7 +72,7 @@ A safe way to start is `Wintainium.exe --list` from a terminal, which only reads
 
 ## Official downloads
 
-Official builds of Wintainium come only from this repository's [Releases page](https://github.com/Ay1man2/Wintainium/releases). Forks and builds shared anywhere else are unofficial: they may contain different code, and they aren't supported here. I don't review, build or vouch for them, so if you use one, you do so at your own risk and I'm not responsible for what it does. How official builds will be signed is in the [Code signing policy](#code-signing-policy).
+Official builds of Wintainium come only from this repository's [Releases page](https://github.com/Ay1man2/Wintainium/releases). Forks and builds shared anywhere else are unofficial: they may contain different code, and they aren't supported here. I don't review, build or vouch for them, so if you use one, you do so at your own risk and I'm not responsible for what it does. How official builds would be signed is in the [Code signing policy](#code-signing-policy).
 
 To check that a `Wintainium.exe` or portable zip is an official build:
 
@@ -87,7 +87,7 @@ The second check is the stronger one: it confirms the file was built by this rep
 
 ## Code signing policy
 
-Wintainium is applying for free code signing for open source projects. **Releases aren't signed yet.** Once the application is accepted, this will apply to signed releases:
+Wintainium is looking into free code signing for open source projects. **Releases aren't signed yet.** If it is accepted for signing, this will apply to signed releases:
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Windows will then show SignPath Foundation as the publisher.
 
@@ -115,8 +115,8 @@ Each [release](https://github.com/Ay1man2/Wintainium/releases/latest) has four f
 
 1. Download **[`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe)** (from the [latest release](https://github.com/Ay1man2/Wintainium/releases/latest), under Assets).
 2. Double-click it. If SmartScreen appears, see [Before you run it](#before-you-run-it).
-3. It installs itself to `%LOCALAPPDATA%\Programs\Wintainium` for your user only (no admin rights needed) and opens. You can delete the file you downloaded.
-4. The setup wizard asks which font you like and where new apps should go, offers the optional [GitHub token](#github-token-optional), scans for apps you already have, and adds Desktop and Start menu shortcuts. Pin Wintainium by right-clicking its taskbar button while it's open. Reopen the wizard any time with **More > Setup**.
+3. A window shows what will be installed and where, and asks which shortcuts you want. Click **Install**: it goes to `%LOCALAPPDATA%\Programs\Wintainium` for your user only (no admin rights needed) and opens. **Cancel** installs nothing. You can delete the file you downloaded.
+4. The setup wizard asks which font you like and where new apps should go, offers the optional [GitHub token](#github-token-optional), and scans for apps you already have. Pin Wintainium by right-clicking its taskbar button while it's open. Reopen the wizard any time with **More > Setup**, which can also add or remove the shortcuts.
 
 Your app list, settings and token are saved in the install folder.
 
@@ -169,7 +169,7 @@ In the window:
   - **Skip this version** shows the app as "skipped" until a newer version is out. **Stop skipping** takes it back.
   - **Undo last update...** puts the version before the last zip update back from its backup. Saves, settings and other files changed since stay as they are. It works for zip updates made with v0.5.0 or newer.
 - **Scan** finds apps you already have; see [below](#find-what-you-have).
-- **Re-check all** and **Setup** are under **More**.
+- **Re-check all**, **Export app list**, **Import app list** and **Setup** are under **More**.
 - **Log** at the bottom left shows what Wintainium did.
 - **Keys:** F5 refreshes, and Delete removes the selected app from the list (asking first).
 
@@ -184,6 +184,8 @@ This list is a first draft that will grow with future releases, so suggestions f
 ## Your app list
 
 Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder or the portable folder; `--data` points elsewhere). It is created empty on first run and is git-ignored. Add apps from the window and change them with right-click > **Edit...**, or copy entries from [`wintainium-apps.example.json`](wintainium-apps.example.json). Paths can use environment variables such as `%APPDATA%`.
+
+**On another PC:** **More > Export app list** saves the list, your tags and their colors to a file. Your GitHub token and VirusTotal key are never in it. On the other PC, **More > Import app list** (or the button in Setup) asks which apps to add, then which of the missing ones to install now. The apps already in that list stay as they are. Updates come from the pages in the file, so only import a list from someone you trust.
 
 | Field | Meaning |
 |---|---|
@@ -218,7 +220,7 @@ The token is saved to `wintainium-token.xml`, encrypted with Windows DPAPI so on
 
 ## VirusTotal key (optional)
 
-**Check** in the **VirusTotal** column looks up an app's latest file and shows how many of about 70 antivirus engines flag it. That needs a free [VirusTotal](https://www.virustotal.com) account and its API key: paste it in step 3 of the setup wizard (**More > Setup**), which saves it only when VirusTotal accepts it. Without a key, **Check** offers the report in your browser.
+**Check** in the **VirusTotal** column looks up an app's latest file and shows how many of about 70 antivirus engines flag it. That needs a free [VirusTotal](https://www.virustotal.com) account and its API key: paste it in step 2 of the setup wizard (**More > Setup**), which saves it only when VirusTotal accepts it. Without a key, **Check** offers the report in your browser.
 
 - Only the file's SHA-256 is sent, never the file. It comes from GitHub, so apps from other sites show "-".
 - A free key allows 4 checks a minute and 500 a day, so scores are never fetched on their own. VirusTotal's free keys are for personal, non-commercial use.
@@ -227,7 +229,7 @@ The token is saved to `wintainium-token.xml`, encrypted with Windows DPAPI so on
 
 ## Find what you have
 
-Click **Scan** (or use step 4 of the setup wizard). Wintainium looks for:
+Click **Scan** (or use step 3 of the setup wizard). Wintainium looks for:
 
 - **Recognized apps**, such as EmuDeck's emulators, ES-DE, Playnite, Notepad++ and 7-Zip, at their usual install paths or where Windows says they are. These come with the right release source and update method already filled in; the list is [`known-apps.json`](known-apps.json).
 - **Programs whose files came from a code-hosting site or an itch.io page**, using Windows' "downloaded from" mark on the files (or on the zip they were unpacked from).

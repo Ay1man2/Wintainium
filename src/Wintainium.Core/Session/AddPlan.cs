@@ -20,7 +20,7 @@ public sealed record AddRelease(bool Prerelease, ReleaseInfo? Latest, string Pro
     public ReleaseAsset? Suggested => AssetRanking.Suggested(Files, RuntimeInformation.OSArchitecture);
 
     /// <summary>The file to use when nobody picks one: the only one or the suggested one, else null.</summary>
-    public ReleaseAsset? DefaultFile => Files.Count == 1 ? Files[0] : Suggested;
+    public ReleaseAsset? DefaultFile => Files.Count == 1 && !FileSystems.IsForAnother(Files[0].Name, RuntimeInformation.OSArchitecture) ? Files[0] : Suggested;
 }
 
 /// <summary>Where a setup is known to put an app.</summary>
@@ -97,6 +97,9 @@ public sealed class AddPlan
 
     /// <summary>The file is run as a setup, which picks its own folder, instead of being put in <see cref="Folder"/> (X-36).</summary>
     public bool IsSetup => (CanBeEither ? RunSetup : null) ?? SetupFiles.ByName(File?.Name) ?? false;
+
+    /// <summary>The entry this installs the program of, when the list has it already without one (X-54); null adds a new entry.</summary>
+    public AppEntry? Replaces { get; init; }
 
     /// <summary>Ask which program is the main one even when it seems clear.</summary>
     public bool AskMainProgram { get; set; }

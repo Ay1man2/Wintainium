@@ -24,11 +24,11 @@ public static class ReportFiles
         }
 
         Architecture pc = os ?? RuntimeInformation.OSArchitecture;
-        string pattern = row.Entry.Asset;
-        List<ReleaseAsset> assets = [.. row.Assets.Where(a => a.Url.Length > 0 && (pattern.Length == 0 || AssetPicker.Matches(a.Name, pattern)))];
+        FileMatch match = FileMatch.Find(row.Entry, row.Assets, pc);
+        IReadOnlyList<ReleaseAsset> assets = match.Files;
         if (assets.Count > 1)
         {
-            assets = AssetRanking.Suggested(assets, pc) is ReleaseAsset best
+            assets = match.Suggested is ReleaseAsset best
                 ? [best]
                 : [.. AssetRanking.Order(assets, pc).Where(a => AssetRanking.RunsHere(a.Name, pc))];
         }

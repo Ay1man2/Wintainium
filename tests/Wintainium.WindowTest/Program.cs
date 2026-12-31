@@ -28,6 +28,21 @@ catch (Exception ex)
     return 1;
 }
 
+try
+{
+    var time = Stopwatch.StartNew();
+    InstallCheck.Run(Path.GetFullPath(args[0]), name => Native.Screenshot(Path.Combine(shots, $"00-install-{name}.png")));
+    Console.WriteLine($"PASS  first install ({time.Elapsed.TotalSeconds:0.0} s)");
+}
+#pragma warning disable CA1031 // whatever went wrong, the check failed
+catch (Exception ex)
+#pragma warning restore CA1031
+{
+    Console.WriteLine($"FAIL  first install: {(ex is StepFailedException ? ex.Message : ex)}");
+    Native.Screenshot(Path.Combine(shots, "00-install-FAILED.png"));
+    return 1;
+}
+
 using var data = new SampleData();
 using var app = new AppWindow(Path.GetFullPath(args[0]), data.Folder);
 int n = 0;

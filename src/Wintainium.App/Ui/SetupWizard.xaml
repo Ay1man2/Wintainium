@@ -71,46 +71,43 @@
     <TextBlock x:Name="StepLabel" Grid.Row="0" Foreground="#6C7086" Margin="0,0,0,8"/>
 
     <Grid Grid.Row="1">
-      <!-- 1: welcome -->
-      <StackPanel x:Name="P1">
-        <TextBlock Style="{StaticResource H}" AutomationProperties.Name="Welcome to Wintainium">
-          <Run Text="Welcome to "/><InlineUIContainer BaselineAlignment="Baseline"><TextBlock Style="{StaticResource NameText}" Text="Wintainium"/></InlineUIContainer>
-        </TextBlock>
-        <TextBlock Style="{StaticResource Body}" Text="Wintainium keeps the apps you install by hand (emulators, PC ports, mods and tools) up to date, straight from their release pages on GitHub, GitLab, Codeberg and itch.io."/>
-        <TextBlock Style="{StaticResource Body}" Text="This takes about a minute. You can change everything later with More > Setup."/>
-        <Border Background="#2A2A3C" CornerRadius="8" Padding="14,10" Margin="0,6,0,0">
-          <StackPanel>
-            <TextBlock Text="Before you use it" FontWeight="SemiBold" Foreground="#F9E2AF" Margin="0,0,0,6"/>
-            <!-- X-15: describes the exe instead of the PowerShell script -->
-            <TextBlock Style="{StaticResource Body}" Margin="0" Text="Wintainium is an unsigned program that downloads and runs programs. Its full source code is public on GitHub if you want to read it. Only add apps you trust; it checks published checksums when a project provides them and never turns off Windows Security."/>
+      <!-- 1: welcome, font, folders -->
+      <ScrollViewer x:Name="P1" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel>
+          <TextBlock Style="{StaticResource H}" AutomationProperties.Name="Welcome to Wintainium">
+            <Run Text="Welcome to "/><InlineUIContainer BaselineAlignment="Baseline"><TextBlock Style="{StaticResource NameText}" Text="Wintainium"/></InlineUIContainer>
+          </TextBlock>
+          <TextBlock Style="{StaticResource Body}" Text="A few settings to start with. You can change everything later with More > Setup."/>
+          <!-- the install window says this; a portable copy never shows that window -->
+          <Border x:Name="Before" Background="#2A2A3C" CornerRadius="8" Padding="14,10" Margin="0,2,0,0">
+            <StackPanel>
+              <TextBlock Text="Before you use it" FontWeight="SemiBold" Foreground="#F9E2AF" Margin="0,0,0,6"/>
+              <TextBlock Style="{StaticResource Body}" Margin="0" Text="Wintainium is an unsigned program that downloads and runs programs. Its full source code is public on GitHub if you want to read it. Only add apps you trust; it checks published checksums when a project provides them and never turns off Windows Security."/>
+            </StackPanel>
+          </Border>
+          <!-- X-31: each name in its own font -->
+          <TextBlock Text="Font" FontWeight="SemiBold" FontSize="14" Margin="0,16,0,8"/>
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="FontMontserrat" Style="{StaticResource Pick}" GroupName="Font" Content="Montserrat" FontFamily="{StaticResource MontserratFont}"/>
+            <RadioButton x:Name="FontSegoe" Style="{StaticResource Pick}" GroupName="Font" Content="Segoe UI" FontFamily="{StaticResource SegoeFont}"/>
           </StackPanel>
-        </Border>
-        <!-- X-31: each name in its own font -->
-        <TextBlock Text="Font" FontWeight="SemiBold" Margin="0,18,0,8"/>
-        <StackPanel Orientation="Horizontal">
-          <RadioButton x:Name="FontMontserrat" Style="{StaticResource Pick}" GroupName="Font" Content="Montserrat" FontFamily="{StaticResource MontserratFont}"/>
-          <RadioButton x:Name="FontSegoe" Style="{StaticResource Pick}" GroupName="Font" Content="Segoe UI" FontFamily="{StaticResource SegoeFont}"/>
+          <TextBlock x:Name="FontNote" Style="{StaticResource Body}" Margin="0,8,0,0" Text="Click one to use it everywhere in Wintainium. It changes right away."/>
+          <TextBlock Text="Folders" FontWeight="SemiBold" FontSize="14" Margin="0,18,0,8"/>
+          <TextBlock Style="{StaticResource Body}" Margin="0,0,0,6" Text="New apps go here. Apps you already have stay where they are."/>
+          <DockPanel Margin="0,0,0,12">
+            <Button x:Name="BrowseInstall" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Browse..." Margin="8,0,0,0" AutomationProperties.Name="Browse for the apps folder" Click="BrowseInstall_Click"/>
+            <TextBox x:Name="InstallBox" Style="{StaticResource Field}" AutomationProperties.Name="Folder for new apps"/>
+          </DockPanel>
+          <TextBlock Style="{StaticResource Body}" Margin="0,0,0,6" Text="Downloads (setups, zips) are saved here."/>
+          <DockPanel>
+            <Button x:Name="BrowseDownload" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Browse..." Margin="8,0,0,0" AutomationProperties.Name="Browse for the downloads folder" Click="BrowseDownload_Click"/>
+            <TextBox x:Name="DownloadBox" Style="{StaticResource Field}" AutomationProperties.Name="Folder for downloads"/>
+          </DockPanel>
         </StackPanel>
-        <TextBlock x:Name="FontNote" Style="{StaticResource Body}" Margin="0,8,0,0" Text="Click one to use it everywhere in Wintainium. It changes right away."/>
-      </StackPanel>
+      </ScrollViewer>
 
-      <!-- 2: folders -->
-      <StackPanel x:Name="P2" Visibility="Collapsed">
-        <TextBlock Style="{StaticResource H}" Text="Folders"/>
-        <TextBlock Style="{StaticResource Body}" Text="Where should Wintainium put apps you add from a link? Apps you already have stay where they are."/>
-        <DockPanel Margin="0,0,0,18">
-          <Button x:Name="BrowseInstall" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Browse..." Margin="8,0,0,0" Click="BrowseInstall_Click"/>
-          <TextBox x:Name="InstallBox" Style="{StaticResource Field}"/>
-        </DockPanel>
-        <TextBlock Style="{StaticResource Body}" Text="Where should downloads (installers, zips) be saved?"/>
-        <DockPanel>
-          <Button x:Name="BrowseDownload" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Browse..." Margin="8,0,0,0" Click="BrowseDownload_Click"/>
-          <TextBox x:Name="DownloadBox" Style="{StaticResource Field}"/>
-        </DockPanel>
-      </StackPanel>
-
-      <!-- 3: free keys -->
-      <ScrollViewer x:Name="P3" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <!-- 2: free keys -->
+      <ScrollViewer x:Name="P2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel>
           <TextBlock Style="{StaticResource H}" Text="Free keys (both optional)"/>
           <Border Style="{StaticResource Card}">
@@ -148,23 +145,29 @@
         </StackPanel>
       </ScrollViewer>
 
-      <!-- 4: find existing apps -->
-      <StackPanel x:Name="P4" Visibility="Collapsed">
+      <!-- 3: find existing apps -->
+      <StackPanel x:Name="P3" Visibility="Collapsed">
         <TextBlock Style="{StaticResource H}" Text="Find apps you already have"/>
         <TextBlock Style="{StaticResource Body}" Text="Already have emulators or tools installed? Wintainium can look for the ones it recognizes, and for programs you downloaded from GitHub, GitLab, Codeberg or itch.io, so you don't have to add them one by one."/>
         <TextBlock Style="{StaticResource Body}" Text="It only reads your files and shows you a list to choose from. Nothing is added until you say so."/>
         <Button x:Name="ScanNow" Style="{StaticResource Primary}" Content="Scan this PC" HorizontalAlignment="Left" Margin="0,6,0,12" Click="ScanNow_Click"/>
         <TextBlock x:Name="ScanResultText" Style="{StaticResource Body}" Text="You can also skip this and scan later with Scan in the main window."/>
+        <TextBlock Text="Coming from another PC?" FontWeight="SemiBold" FontSize="14" Margin="0,10,0,6"/>
+        <TextBlock Style="{StaticResource Body}" Text="Import the list from another PC. New apps are added, and anything already in your list stays just as it is. To make the file, choose More > Export app list on the other PC."/>
+        <Button x:Name="ImportNow" Style="{StaticResource Btn}" Content="Import app list..." HorizontalAlignment="Left" Margin="0,0,0,8" Click="ImportNow_Click"/>
+        <TextBlock x:Name="ImportResultText" Style="{StaticResource Body}" Margin="0"/>
+        <StackPanel x:Name="Set">
+          <TextBlock Style="{StaticResource H}" Text="You're set" Margin="0,18,0,8"/>
+          <TextBlock Style="{StaticResource Body}" Text="Add more apps any time with Add app (paste a GitHub, GitLab, Codeberg or itch.io link), Get apps or Scan. Double-click a row to update it, right-click for more."/>
+        </StackPanel>
       </StackPanel>
 
-      <!-- 5: shortcuts -->
-      <StackPanel x:Name="P5" Visibility="Collapsed">
+      <!-- 4: shortcuts, left out right after the install window -->
+      <StackPanel x:Name="P4" Visibility="Collapsed">
         <TextBlock Style="{StaticResource H}" Text="Shortcuts"/>
         <CheckBox x:Name="SCDesktop" Style="{StaticResource BoxTick}" Content="Desktop shortcut" IsChecked="True" Margin="-2,0,-2,4"/>
         <CheckBox x:Name="SCStart" Style="{StaticResource BoxTick}" Content="Start menu shortcut" IsChecked="True" Margin="-2,0,-2,10"/>
         <TextBlock Style="{StaticResource Body}" Text="To pin Wintainium to the taskbar, right-click its taskbar button while it's open (or its Start menu entry) and choose Pin to taskbar." Margin="0,0,0,10"/>
-        <TextBlock Style="{StaticResource H}" Text="You're set" Margin="0,8,0,8"/>
-        <TextBlock Style="{StaticResource Body}" Text="Add more apps any time with Add app (paste a GitHub, GitLab, Codeberg or itch.io link), Get apps or Scan. Double-click a row to update it, right-click for more."/>
       </StackPanel>
     </Grid>
 

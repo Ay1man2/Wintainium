@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Scan;
@@ -18,8 +19,10 @@ public partial class GetAppsWindow : BoxWindow
 {
     private const int StepLines = 4;
     private const string Choose = "Select the apps you want to install";
+    private const string ChooseMissing = "Which apps do you want to install now?";
 
     private readonly GetApps get;
+    private readonly bool missing;
     private readonly WindowLog log;
     private readonly IShell shell;
     private readonly PackChoice choice;
@@ -31,16 +34,18 @@ public partial class GetAppsWindow : BoxWindow
     private int installed;
     private bool showing;
 
-    private GetAppsWindow(Window owner, AppSession session, WindowLog log, IShell shell, IThreatInfo threats)
+    private GetAppsWindow(Window owner, AppSession session, WindowLog log, IShell shell, IThreatInfo threats, IReadOnlyList<AppEntry>? install = null)
     {
         InitializeComponent();
-        Question = Choose;
+        missing = install is not null;
+        Question = missing ? ChooseMissing : Choose;
         Over(owner);
         this.log = log;
         this.shell = shell;
-        get = session.GetApps(new WindowPrompts(this, log), shell, threats, new StepLog(this));
+        var ask = new WindowPrompts(this, log);
+        get = install is null ? session.GetApps(ask, shell, threats, new StepLog(this)) : session.GetMissing(install, ask, shell, threats, new StepLog(this));
         IReadOnlyList<GetRow> rows = get.Rows();
-        choice = new PackChoice(Catalog.LoadPacks(), rows);
+        choice = new PackChoice(missing ? [] : Catalog.LoadPacks(), rows);
         items = [.. rows.Select(r => new GetAppsItem(r, choice))];
         packs = [.. choice.Packs.Select(p => new GetAppsPack(p, choice))];
         Packs.ItemsSource = packs;
@@ -48,7 +53,16 @@ public partial class GetAppsWindow : BoxWindow
         Steps.ItemsSource = steps;
         root = session.InstallRoot;
         FolderNote.Text = choice.Summary(root);
-        ContentRendered += (_, _) => SearchBox.Focus();
+        if (missing)
+        {
+            Title = "Import app list";
+            CancelButton.Content = "Not now";
+            MoreButton.Visibility = Visibility.Collapsed;
+            SelectAll(true);
+            ShowChoice();
+        }
+
+        ContentRendered += (_, _) => (missing ? GoButton : (UIElement)SearchBox).Focus();
         SizeChanged += (_, _) => KeepOnScreen();
         Closing += Window_Closing;
     }
@@ -60,6 +74,24 @@ public partial class GetAppsWindow : BoxWindow
         w.ShowDialog();
         return w.installed;
     }
+
+    /// <summary>The second step of an import: offers to install apps that are in the list but not on this PC.</summary>
+    public static void RunMissing(Window owner, AppSession session, WindowLog log, IShell shell, IThreatInfo threats, IReadOnlyList<AppEntry> apps) =>
+        new GetAppsWindow(owner, session, log, shell, threats, apps).ShowDialog();
+
+    private void SelectAll(bool on)
+    {
+        foreach (GetAppsItem i in items.Where(i => i.CanTick && (!on || i.Row.App.Replaces is not null)))
+        {
+            choice.Select(i.Name, on);
+        }
+
+        ShowCount();
+    }
+
+    private bool AllSelected => items.All(i => !i.CanTick || i.Row.App.Replaces is null || i.Ticked);
+
+    private void All_Click(object sender, RoutedEventArgs e) => SelectAll(!AllSelected);
 
     /// <summary>The progress lines make the window grow; it moves up when it would pass the bottom of its screen.</summary>
     private void KeepOnScreen()
@@ -75,7 +107,7 @@ public partial class GetAppsWindow : BoxWindow
     private void Search_TextChanged(object sender, TextChangedEventArgs e)
     {
         SearchHint.Visibility = When(SearchBox.Text.Length == 0);
-        PackArea.Visibility = When(string.IsNullOrWhiteSpace(SearchBox.Text));
+        PackArea.Visibility = When(!missing && string.IsNullOrWhiteSpace(SearchBox.Text));
         ShowRows();
     }
 
@@ -138,6 +170,7 @@ public partial class GetAppsWindow : BoxWindow
         FolderNote.Text = choice.Summary(root);
         FolderNote.Foreground = Palette.Muted;
         int n = choice.Count;
+        AllButton.Content = AllSelected ? "Deselect all" : "Select all";
         GoButton.IsEnabled = n > 0 && work is null;
         GoButton.Content = n > 1 ? $"Install {n} apps" : "Install";
     }
@@ -174,7 +207,7 @@ public partial class GetAppsWindow : BoxWindow
         Question = todo.Length > 1 ? $"Installing {todo.Length} apps" : $"Installing {todo[0].Name}";
         SearchBox.Text = "";
         ShowRows(todo);
-        Apps.IsEnabled = Packs.IsEnabled = false;
+        Apps.IsEnabled = Packs.IsEnabled = AllButton.IsEnabled = false;
         SearchBox.IsReadOnly = true; // a search would lose the order of the rows
         CancelButton.Content = "Cancel";
         GoButton.IsEnabled = false;
@@ -230,7 +263,7 @@ public partial class GetAppsWindow : BoxWindow
         {
             work = null;
             steps.Clear();
-            Apps.IsEnabled = Packs.IsEnabled = true;
+            Apps.IsEnabled = Packs.IsEnabled = AllButton.IsEnabled = true;
             SearchBox.IsReadOnly = false;
             ProgressText.Visibility = Visibility.Collapsed;
             CancelButton.Content = installed > 0 ? "Close" : "Cancel";
@@ -247,6 +280,7 @@ public partial class GetAppsWindow : BoxWindow
         (DoneTitle.Text, DoneText.Text) = GetApps.Outcome(added, missed, cancelled);
         DoneTitle.Foreground = added.Count > 0 ? Palette.Green : Palette.Amber;
         DoneTick.Visibility = When(added.Count > 0);
+        StepText = "";
         DoneText.Visibility = When(DoneText.Text.Length > 0);
         AgainButton.Visibility = When(missed.Length > 0);
         Question = "";
@@ -261,7 +295,8 @@ public partial class GetAppsWindow : BoxWindow
     /// <summary>Back to all apps. What wasn't installed is still selected.</summary>
     private void ShowChoice()
     {
-        Question = Choose;
+        Question = missing ? ChooseMissing : Choose;
+        StepText = missing ? SetupSteps.StepLabel(2, 2) : "";
         items.ForEach(i => i.Finish(false));
         SwitchTo(done: false);
     }
@@ -269,7 +304,9 @@ public partial class GetAppsWindow : BoxWindow
     private void SwitchTo(bool done)
     {
         DoneArea.Visibility = DoneButtons.Visibility = When(done);
-        SearchArea.Visibility = PackArea.Visibility = FolderNote.Visibility = ChooseButtons.Visibility = When(!done);
+        FolderNote.Visibility = ChooseButtons.Visibility = When(!done);
+        SearchArea.Visibility = PackArea.Visibility = When(!done && !missing);
+        MissingNote.Visibility = AllButton.Visibility = When(!done && missing);
     }
 
     private void More_Click(object sender, RoutedEventArgs e)
@@ -341,11 +378,12 @@ internal sealed class GetAppsItem(GetRow row, PackChoice choice) : INotifyProper
 
     public string Name => Row.App.Name;
 
-    public string About => Row.App.About;
+    /// <summary>For an imported app the page it comes from, which is what the import showed too.</summary>
+    public string About => Row.App.Replaces is null ? Row.App.About : Row.App.Page.Replace("https://", "", StringComparison.Ordinal);
 
     public string Page => Row.App.Page;
 
-    public bool OpensPage => Row.State == GetState.Page;
+    public bool OpensPage => Row.State == GetState.Page && Page.Length > 0;
 
     public bool CanTick => ready && !finished;
 

@@ -170,6 +170,26 @@ internal sealed class AppWindow : IDisposable
         return d;
     }
 
+    /// <summary>Answers Windows' own Open or Save window: types the file's path and presses its main button.</summary>
+    public void PickFile(string title, string file)
+    {
+        AutomationElement picker = Wait($"Windows' \"{title}\" window", () => Native.VisibleWindows(process.Id)
+            .Where(w => w.Title == title).Select(w => AutomationElement.FromHandle(w.Handle)).FirstOrDefault());
+
+        // the name box is 1001 when saving and 1148 when opening; the main button is 1 in both
+        AutomationElement name = Wait("the file name box", () => All(picker, ControlType.Edit)
+            .FirstOrDefault(e => e.Current.AutomationId is "1001" or "1148" && e.Current.IsEnabled));
+        var box = (ValuePattern)name.GetCurrentPattern(ValuePattern.Pattern);
+
+        // real keys: the window ignores a value that is only set, and keeps the name it suggested
+        name.SetFocus();
+        WaitFor("the file name box to have the keyboard", () => name.Current.HasKeyboardFocus);
+        Native.TypeOver(file);
+        WaitFor("the path to be typed", () => box.Current.Value == file, () => $"the box says \"{box.Current.Value}\"");
+        Press(Wait("the main button", () => picker.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.AutomationIdProperty, "1"))));
+        WaitFor($"Windows' \"{title}\" window to close", () => !Native.VisibleWindows(process.Id).Any(w => w.Title == title));
+    }
+
     /// <summary>True while a dialog that has this text is there.</summary>
     public bool IsOpen(string text) => OtherWindows(titled: true).Any(w => Texts(w).Any(t => t.Contains(text, StringComparison.Ordinal)));
 

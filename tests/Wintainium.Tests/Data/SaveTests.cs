@@ -57,6 +57,22 @@ public class SaveTests
         await save;
     }
 
+    [Fact(DisplayName = "X-52: the thread that ends Wintainium goes on without saving")]
+    public void The_closing_thread_never_waits_for_itself()
+    {
+        var gate = new SaveGate();
+        bool saved = false;
+        var ending = new Thread(() =>
+        {
+            gate.Close(Long);
+            gate.Run(() => saved = true);
+        })
+        { IsBackground = true };
+        ending.Start();
+        Assert.True(ending.Join(Long));
+        Assert.False(saved);
+    }
+
     [Fact(DisplayName = "X-50: a save that fails doesn't hold up closing")]
     public void A_failed_save_is_over()
     {

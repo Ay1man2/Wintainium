@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Wintainium.Core.Data;
+using Wintainium.Core.Install;
 using Wintainium.Core.Releases;
 
 namespace Wintainium.Core.Status;
@@ -31,6 +33,7 @@ public static class StatusEngine
         [Statuses.CantTrack] = 3,
         [Statuses.UpToDate] = 4,
         [Statuses.Skipped] = 4,
+        [Statuses.NoWindowsFile] = 4,
         [Statuses.Checking] = 4,
     };
 
@@ -128,6 +131,10 @@ public static class StatusEngine
         if (status == Statuses.Update && SkippedVersion.IsSkipped(app, latest!.Tag))
         {
             status = Statuses.Skipped;
+        }
+        else if (status == Statuses.Update && FileSystems.NothingForThisPc(app, latest!.Assets, RuntimeInformation.OSArchitecture))
+        {
+            status = Statuses.NoWindowsFile;
         }
 
         IReadOnlyList<string> methods = app.Update;

@@ -24,6 +24,7 @@ public partial class MainWindow : Window
 {
     private readonly string dataFolder;
     private readonly bool setupFirst;
+    private readonly bool justInstalled;
     private readonly List<string> scanExtra = [];
 
     /// <summary>The columns the list is sorted by, first one first; each holds its direction.</summary>
@@ -46,15 +47,18 @@ public partial class MainWindow : Window
     private bool tagsJustClosed;
     private AppTag? menuTag;
     private CancellationTokenSource? updating;
+    private System.Windows.Threading.DispatcherTimer? toastTimer;
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
-    public MainWindow(string dataFolder, bool setupFirst = false)
+    /// <param name="justInstalled">The install window asked for the shortcuts already.</param>
+    public MainWindow(string dataFolder, bool setupFirst = false, bool justInstalled = false)
     {
         InitializeComponent();
         Title = $"{AppInfo.Name} {AppInfo.Version}";
         VersionText.Text = $"v{AppInfo.Version}";
         this.dataFolder = dataFolder;
         this.setupFirst = setupFirst;
+        this.justInstalled = justInstalled;
         log = new WindowLog(Dispatcher, LogScroll, StatusText);
         Log.ItemsSource = log.Lines;
         log.Written += Log_Written;
@@ -149,7 +153,11 @@ public partial class MainWindow : Window
         // M-13: the setup wizard comes first when setup was never done (or with --setup)
         if (setupFirst || !session.Settings.SetupDone)
         {
-            ShowSetup();
+            ShowSetup(justInstalled);
+            if (closed)
+            {
+                return; // signing out of Windows closes everything, Setup too
+            }
         }
 
         await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
@@ -692,7 +700,104 @@ public partial class MainWindow : Window
         await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
     }
 
-    private void ShowSetup() => SetupWizard.Run(
+    private void MenuExport_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || session is null)
+        {
+            return;
+        }
+
+        if (ListExport.Apps(session.List).Count == 0)
+        {
+            log.Write("There are no apps in your list to export yet.", LogColor.Yellow);
+            return;
+        }
+
+        if (Pickers.SaveList(this, ListExport.FileName(DateTime.Now)) is not string file)
+        {
+            return;
+        }
+
+        try
+        {
+            ListExport.Save(session, file);
+            ShowToast(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.Write($"The list was not exported: {ex.Message}", LogColor.Red);
+        }
+    }
+
+    /// <summary>The message about the export. It stays while the mouse is on it.</summary>
+    private void ShowToast(string file)
+    {
+        Toast.Tag = file;
+        ToastFile.Text = Path.GetFileName(file);
+        ToastFolder.Text = Path.GetDirectoryName(file);
+        System.Windows.Automation.AutomationProperties.SetName(Toast, $"App list exported to {file}");
+        Toast.Visibility = Visibility.Visible;
+        System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(Toast)?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+        toastTimer?.Stop();
+        toastTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        toastTimer.Tick += (_, _) =>
+        {
+            if (!Toast.IsMouseOver)
+            {
+                HideToast();
+            }
+        };
+        toastTimer.Start();
+    }
+
+    private void HideToast()
+    {
+        toastTimer?.Stop();
+        Toast.Visibility = Visibility.Collapsed;
+    }
+
+    private void Toast_Click(object sender, RoutedEventArgs e)
+    {
+        HideToast();
+        try
+        {
+            shell.ShowInExplorer((string)Toast.Tag);
+        }
+#pragma warning disable CA1031 // Windows can refuse: that lands in the log, as in Quick
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            log.Write($"Error: {ex.Message}", LogColor.Red);
+        }
+    }
+
+    private async void MenuImport_Click(object sender, RoutedEventArgs e) =>
+        await RunBusyAsync("Importing a list...", async () =>
+        {
+            if (await ImportAsync(this) > 0)
+            {
+                await RefreshGridAsync(force: false);
+            }
+        });
+
+    /// <summary>Asks for an exported list, adds what is picked from it, and offers to install what isn't on this PC. Returns how many apps were added.</summary>
+    private async Task<int> ImportAsync(Window owner)
+    {
+        IReadOnlyList<ImportItem> added = await ImportDialog.RunAsync(owner, session!);
+        if (added.Count > 0)
+        {
+            filter.Tags.Clear(); // or the new apps could be hidden
+        }
+
+        if (added.Any(i => !i.Here))
+        {
+            GetAppsWindow.RunMissing(owner, session!, log, shell, threats, [.. added.Where(i => !i.Here).Select(i => i.Entry)]);
+        }
+
+        return added.Count;
+    }
+
+    private void ShowSetup(bool shortcutsAsked = false) => SetupWizard.Run(
         this,
         session!,
         shell,
@@ -711,7 +816,8 @@ public partial class MainWindow : Window
 
             return added;
         },
-        (desktop, start) => SelfSetup.WindowsIntegration.CreateShortcuts(desktop, start, log));
+        ImportAsync,
+        shortcutsAsked ? null : new SelfSetup.OwnShortcuts(log));
 
     private async void BtnRefresh_Click(object sender, RoutedEventArgs e) =>
         await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
