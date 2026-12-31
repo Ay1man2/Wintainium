@@ -157,6 +157,22 @@ jobs:
           $notes = foreach ($l in $lines[($start + 1)..($lines.Count - 1)]) { if ($l -like '## *') { break }; $l }
           # Fixed opening in description; release notes only, not CHANGELOG.md.
           $opening = '> **Built with Claude.** Wintainium was written with Claude. It downloads and runs programs, so please review the code and use it at your own discretion.'
+          # Fixed Download section, above the version's changes.
+          $download = @'
+          ## Download
+
+          **You only need `Wintainium.exe`.** Download it and double-click it. It shows what it will install and where, lets you choose the shortcuts, and opens (no admin rights, nothing else to download).
+
+          - **Windows SmartScreen will warn you**, because the exe isn't code-signed. Click **More info**, then **Run anyway**.
+          - **Optional:** `Wintainium-{0}-portable.zip` runs from any folder without installing.
+          - **Already have Wintainium?** Click **UPDATE** on its own row. Your list, settings and token are kept.
+            - **If that only opens this page**, close Wintainium and run the new `Wintainium.exe`, which replaces your installed version. To make the row work next time, right-click **Wintainium**, choose **Edit...**, set **File to get** to `Wintainium.exe` and **Update by** to **installer**, then press **Save**.
+            - **Using the portable zip?** Unpack the new zip over your folder instead. Running the exe would install a separate copy.
+
+          Requires Windows 10 or 11 (64-bit).
+
+          ## What's new
+          '@ -f $ver
           # Fixed closing: CHANGELOG link, checksums of the two downloads, security contact.
           $exe = (Get-FileHash dist/Wintainium.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $zip = (Get-FileHash "dist/Wintainium-$ver-portable.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -176,7 +192,7 @@ jobs:
 
           Please don't open a public issue. Use **Security > Report a vulnerability** on this repository (GitHub's private vulnerability reporting); see [SECURITY.md](https://github.com/{0}/blob/main/SECURITY.md).
           '@ -f $env:GITHUB_REPOSITORY, $env:GITHUB_REF_NAME, $exe, $ver, $zip
-          ($opening + "`n`n" + ($notes -join "`n").Trim() + "`n`n" + $closing.Trim()) | Set-Content dist/notes.md -Encoding utf8
+          ($opening + "`n`n" + $download.Trim() + "`n`n" + ($notes -join "`n").Trim() + "`n`n" + $closing.Trim()) | Set-Content dist/notes.md -Encoding utf8
 
       - name: Create the draft release
         shell: pwsh
