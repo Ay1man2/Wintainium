@@ -136,9 +136,9 @@ A build run this way always runs in place: it never installs itself.
 
 ## Updating and uninstalling
 
-**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and asks before running it. Close Wintainium when asked, and it reopens updated.
+**Updating:** click **UPDATE** on Wintainium's own row (shown in gold; **Scan** offers it if it isn't in your list). It downloads the new `Wintainium.exe`, checks it against the published SHA-256 and asks before running it. Close Wintainium when asked, and it reopens updated, with a box that shows the old and the new version.
 
-You can also update by hand: close Wintainium, then download and run the new [`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe). It replaces the installed version. Either way your app list, settings and token are kept, and an older exe never replaces a newer install.
+You can also update by hand: close Wintainium, then download and run the new [`Wintainium.exe`](https://github.com/Ay1man2/Wintainium/releases/latest/download/Wintainium.exe). It replaces the installed version, and the box then offers to delete the file you downloaded. Either way your app list, settings and token are kept, and an older exe never replaces a newer install.
 
 - **UPDATE only opens the release page?** In an installed copy, that is an old setting from v0.2.0. Update by hand this time. To make the row work from then on, right-click Wintainium > **Edit...**, set **File to get** to `Wintainium.exe` with **Choose...**, select **installer** under **Update by**, and click **Save**.
 - **Portable zip:** here **UPDATE** opens the release page on purpose. Download the new portable zip, close Wintainium and unpack the zip over its folder; your list, settings and token are kept. Don't run a downloaded `Wintainium.exe` instead: it would install a separate copy.
