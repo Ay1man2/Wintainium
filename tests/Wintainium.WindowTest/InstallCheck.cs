@@ -81,7 +81,7 @@ internal static class InstallCheck
             {
                 AutomationElement told = Window("the box after the update", () => p, "Wintainium");
                 shot("updated");
-                Text(told, "Wintainium successfully updated");
+                Title(told, "Wintainium successfully updated");
                 Text(told, "v0.1.0");
                 Press(told, "Delete the file");
                 CloseMain(p);
@@ -247,6 +247,16 @@ internal static class InstallCheck
                 new PropertyCondition(AutomationElement.NameProperty, name))));
 
     private static void Text(AutomationElement window, string text) => Find(window, ControlType.Text, text);
+
+    /// <summary>A box's own title comes from its template, which UI Automation shows only in its raw view.</summary>
+    private static void Title(AutomationElement box, string text)
+    {
+        var raw = new CacheRequest { TreeFilter = Automation.RawViewCondition };
+        using (raw.Activate())
+        {
+            Text(box, text);
+        }
+    }
 
     private static void Press(AutomationElement window, string button) => AppWindow.Press(Find(window, ControlType.Button, button));
 
