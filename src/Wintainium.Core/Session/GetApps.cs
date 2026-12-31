@@ -313,9 +313,7 @@ public sealed class GetApps
     public static string SetupStep(IEnumerable<KnownApp> apps, KnownApp app)
     {
         KnownApp[] setups = [.. apps.Where(a => a.IsSetup)];
-        int at = Array.IndexOf(setups, app);
-        return at < 0 || setups.Length < 2 ? ""
-            : $"Setup {at + 1} of {setups.Length}, " + (at + 1 < setups.Length ? $"next is {setups[at + 1].Name}" : "the last one");
+        return Updater.SetupStep([.. setups.Select(s => s.Name)], Array.IndexOf(setups, app));
     }
 
     /// <summary>How it went, once everything that was selected had its turn or the person cancelled: a headline and what to do next.</summary>

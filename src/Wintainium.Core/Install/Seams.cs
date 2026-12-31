@@ -33,6 +33,9 @@ public interface IUserPrompts
     /// </summary>
     string? PickInstalled(InstalledQuestion question);
 
+    /// <summary>Waits for a setup that updates an app, until the app changed or the person stops waiting.</summary>
+    SetupAnswer WaitForSetup(SetupQuestion question);
+
     /// <summary>A typed answer ("" for Enter on an empty box). Null when the question is cancelled or closed.</summary>
     string? Ask(string question);
 }

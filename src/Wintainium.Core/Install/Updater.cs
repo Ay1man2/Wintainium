@@ -62,7 +62,7 @@ public sealed class Updater
 
     /// <summary>
     /// The Update button of a row: the first method, at once. The click stands in for the zip "Continue?"
-    /// (the backup is still made). Installers and EmuDeck, which makes no backup, still ask.
+    /// (the backup is still made), and an installer opens and is waited for. EmuDeck, which makes no backup, and Wintainium's own installer still ask.
     /// </summary>
     public async Task UpdateNowAsync(AppRow row, CancellationToken cancel = default)
     {
@@ -105,7 +105,11 @@ public sealed class Updater
         var running = new List<string>();
         var failed = new List<string>();
         var notStarted = new List<string>();
-        foreach (AppRow row in ticked.Select(i => todo[i]))
+        // setups need clicking through, so they come one after another once everything else is done. Wintainium's own
+        // goes last of all: it asks to close Wintainium, which would end the run
+        AppRow[] order = [.. ticked.Select(i => todo[i]).OrderBy(r => !UsesInstaller(r) ? 0 : r.Entry.IsSelf ? 2 : 1)];
+        string[] setups = [.. order.Where(IsSetup).Select(r => r.App)];
+        foreach (AppRow row in order)
         {
             if (cancel.IsCancellationRequested)
             {
@@ -126,7 +130,7 @@ public sealed class Updater
             UpdateResult result = UpdateResult.NotDone;
             try
             {
-                result = await TryMethodAsync(row, method, yes: true, cancel, offerFolder: false).ConfigureAwait(false);
+                result = await TryMethodAsync(row, method, yes: true, cancel, offerFolder: false, SetupStep(setups, Array.IndexOf(setups, row.App))).ConfigureAwait(false);
             }
 #pragma warning disable CA1031 // one app's error is logged and the others go on
             catch (Exception ex)
@@ -233,12 +237,12 @@ public sealed class Updater
         method.Equals("zip", StringComparison.OrdinalIgnoreCase) || method.Equals("emudeck", StringComparison.OrdinalIgnoreCase);
 
     /// <summary><see cref="InvokeMethodAsync"/>, where Cancel is an answer and not an error.</summary>
-    private async Task<UpdateResult> TryMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel, bool offerFolder = true)
+    private async Task<UpdateResult> TryMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel, bool offerFolder = true, string step = "")
     {
         ctx.Progress?.Working(canCancel: true);
         try
         {
-            return await InvokeMethodAsync(row, method, yes, offerFolder, cancel).ConfigureAwait(false);
+            return await InvokeMethodAsync(row, method, yes, offerFolder, step, cancel).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -248,7 +252,7 @@ public sealed class Updater
     }
 
     /// <summary>Runs one method.</summary>
-    public async Task<UpdateResult> InvokeMethodAsync(AppRow row, string method, bool yes, bool offerFolder = true, CancellationToken cancel = default)
+    public async Task<UpdateResult> InvokeMethodAsync(AppRow row, string method, bool yes, bool offerFolder = true, string step = "", CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(row);
         ILog log = ctx.Log;
@@ -285,18 +289,25 @@ public sealed class Updater
                 }
 
                 log.Write($"  Saved to {file}");
-                if (!ctx.Prompts.Confirm("Run the installer now?"))
+                if (app.IsSelf)
                 {
-                    return UpdateResult.NotDone;
+                    // its own setup closes this window, so there is nothing to wait for
+                    if (!ctx.Prompts.Confirm("Run the installer now?") || !ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log))
+                    {
+                        return UpdateResult.NotDone;
+                    }
+
+                    Remember(row, newRule);
+                    return UpdateResult.Done;
                 }
 
-                if (!ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log))
+                UpdateResult ran = RunSetup(row, file, step);
+                if (ran == UpdateResult.Done)
                 {
-                    return UpdateResult.NotDone;
+                    Remember(row, newRule);
                 }
 
-                Remember(row, newRule);
-                return UpdateResult.Done;
+                return ran;
             }
 
             case "zip":
@@ -345,6 +356,49 @@ public sealed class Updater
                 return WebPage.Open(row.Page, ctx.Shell, log) ? UpdateResult.Done : UpdateResult.NotDone;
         }
     }
+
+    /// <summary>Runs the setup that updates an app and waits until the app changed. It can be opened again when it was closed too soon.</summary>
+    private UpdateResult RunSetup(AppRow row, string file, string step)
+    {
+        ILog log = ctx.Log;
+        var watch = new SetupWatch(row.Entry, ctx);
+        SetupAnswer answer;
+        do
+        {
+            log.Write($"  Starting {Path.GetFileName(file)}. Finish its setup.", LogColor.Cyan);
+            if (ctx.Shell.TryStartSetup(file, Path.GetDirectoryName(file) ?? "", log) is not Task ended)
+            {
+                return UpdateResult.NotDone;
+            }
+
+            ctx.Progress?.Working(canCancel: false);
+            answer = ctx.Prompts.WaitForSetup(new SetupQuestion(row.App, row.InstalledCell.Text, row.LatestCell.Text.Replace(VersionText.CachedMark, "", StringComparison.Ordinal), ended, watch.Changed) { Step = step });
+        }
+        while (answer == SetupAnswer.OpenAgain);
+
+        if (answer == SetupAnswer.Updated)
+        {
+            if (row.Entry.HasInstalledTag)
+            {
+                SaveInstalledTag(row);
+            }
+
+            log.Write($"  {row.App} is updated.", LogColor.Green);
+            return UpdateResult.Done;
+        }
+
+        log.Write($"  {row.App} wasn't updated yet. If you finish its setup later, click Refresh.", LogColor.Yellow);
+        return UpdateResult.NotDone;
+    }
+
+    /// <summary>Which setup this is and what comes next; "" when it's the only one.</summary>
+    internal static string SetupStep(IReadOnlyList<string> setups, int at) => at < 0 || setups.Count < 2 ? ""
+        : $"Setup {at + 1} of {setups.Count}, " + (at + 1 < setups.Count ? $"next is {setups[at + 1]}" : "the last one");
+
+    private static bool UsesInstaller(AppRow row) => row.Methods[0].Equals("installer", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A setup that is waited for.</summary>
+    private static bool IsSetup(AppRow row) => UsesInstaller(row) && !row.Entry.IsSelf;
 
     /// <summary>Picks, downloads and checks the release file. Null when there is nothing safe to use.</summary>
     public async Task<string?> GetAssetFileAsync(AppRow row, CancellationToken cancel = default) => (await GetFileAsync(row, cancel).ConfigureAwait(false)).File;

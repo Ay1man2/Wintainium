@@ -29,7 +29,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
   |---|---|
   | `emudeck` | Runs EmuDeck's own installer function for that emulator (install step only, so your settings stay) |
   | `inapp` | Starts the app (or its launcher) so its built-in updater can do the job |
-  | `installer` | Downloads the new installer and asks before running it |
+  | `installer` | Downloads the new installer, opens it and waits until you finished it |
   | `zip` | Downloads the archive, backs up the app folder, then unpacks over it |
   | `download` | Downloads the file and shows it in Explorer |
   | `page` | Opens the release page |
@@ -64,7 +64,7 @@ What it does to keep that reasonable:
 - **Integrity check on downloads:** where a release publishes a SHA-256 checksum, or GitHub lists one for the file, the download is checked against it and deleted on a mismatch. This catches corrupted or altered downloads, not a compromised release: the checksum comes from the same place as the file. A file without any checksum is downloaded anyway, and Wintainium says so. A checksum file that is there but can't be used stops the download.
 - **SmartScreen for downloads:** a downloaded installer or file keeps Windows' "downloaded from the internet" mark, so Windows checks it before it runs. Programs and scripts unpacked from a zip keep that mark too.
 - **Hands off your security settings:** it never restores quarantined files, allows threats, or adds Defender exclusions. When Windows Security removes something, it explains why and leaves the decision to you.
-- **Nothing runs by surprise:** nothing is updated until you click Update or confirm the Update all list. Installers ask before they run, an EmuDeck update started from its own row asks first, and zip installs back up the app folder first. **Cancel** stops an update until its backup starts.
+- **Nothing runs by surprise:** nothing is updated until you click Update or confirm the Update all list. An app's own installer opens only for an app you chose to update, and Wintainium's own asks first. An EmuDeck update started from its own row asks first, and zip installs back up the app folder first. **Cancel** stops an update until its backup starts.
 
 A safe way to start is `Wintainium.exe --list` from a terminal, which only reads and prints the status table.
 
