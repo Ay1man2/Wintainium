@@ -12,6 +12,7 @@ using Wintainium.Core.Data;
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
+using Wintainium.Core.SelfInstall;
 using Wintainium.Core.Session;
 using Wintainium.Core.Status;
 using Wintainium.Core.Token;
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
     private readonly string dataFolder;
     private readonly bool setupFirst;
     private readonly bool justInstalled;
+    private readonly OwnUpdate? updated;
     private readonly List<string> scanExtra = [];
 
     /// <summary>The columns the list is sorted by, first one first; each holds its direction.</summary>
@@ -51,7 +53,8 @@ public partial class MainWindow : Window
 
     /// <param name="setupFirst">--setup: the wizard opens first even when setup was done.</param>
     /// <param name="justInstalled">The install window asked for the shortcuts already.</param>
-    public MainWindow(string dataFolder, bool setupFirst = false, bool justInstalled = false)
+    /// <param name="updated">A download just updated this installed copy.</param>
+    public MainWindow(string dataFolder, bool setupFirst = false, bool justInstalled = false, OwnUpdate? updated = null)
     {
         InitializeComponent();
         Title = $"{AppInfo.Name} {AppInfo.Version}";
@@ -59,6 +62,7 @@ public partial class MainWindow : Window
         this.dataFolder = dataFolder;
         this.setupFirst = setupFirst;
         this.justInstalled = justInstalled;
+        this.updated = updated;
         log = new WindowLog(Dispatcher, LogScroll, StatusText);
         Log.ItemsSource = log.Lines;
         log.Written += Log_Written;
@@ -160,7 +164,14 @@ public partial class MainWindow : Window
             }
         }
 
-        await RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
+        // the list is checked meanwhile, behind the box
+        Task check = RunBusyAsync("Checking...", () => RefreshGridAsync(force: false));
+        if (updated is not null && Environment.ProcessPath is string ownExe && UpdatedDialog.Tell(this, updated, ownExe) && !closed)
+        {
+            ShowToast("Moved to the Recycle Bin", updated.File, show: false);
+        }
+
+        await check;
     }
 
     /// <summary>Invoke-Busy: one action at a time, buttons off meanwhile, errors to the log.</summary>
@@ -721,7 +732,7 @@ public partial class MainWindow : Window
         try
         {
             ListExport.Save(session, file);
-            ShowToast(file);
+            ShowToast("App list exported", file, show: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -729,13 +740,16 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>The message about the export. It stays while the mouse is on it.</summary>
-    private void ShowToast(string file)
+    /// <summary>A short message about a file. It stays while the mouse is on it.</summary>
+    /// <param name="show">A click shows the file in its folder; otherwise it only hides the message.</param>
+    private void ShowToast(string title, string file, bool show)
     {
-        Toast.Tag = file;
+        Toast.Tag = show ? file : null;
+        Toast.ToolTip = show ? "Show the file in its folder" : null;
+        ToastTitle.Text = title;
         ToastFile.Text = Path.GetFileName(file);
         ToastFolder.Text = Path.GetDirectoryName(file);
-        System.Windows.Automation.AutomationProperties.SetName(Toast, $"App list exported to {file}");
+        System.Windows.Automation.AutomationProperties.SetName(Toast, $"{title}: {file}");
         Toast.Visibility = Visibility.Visible;
         System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(Toast)?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
         toastTimer?.Stop();
@@ -759,9 +773,14 @@ public partial class MainWindow : Window
     private void Toast_Click(object sender, RoutedEventArgs e)
     {
         HideToast();
+        if (Toast.Tag is not string file)
+        {
+            return;
+        }
+
         try
         {
-            shell.ShowInExplorer((string)Toast.Tag);
+            shell.ShowInExplorer(file);
         }
 #pragma warning disable CA1031 // Windows can refuse: that lands in the log, as in Quick
         catch (Exception ex)

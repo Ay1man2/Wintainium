@@ -245,19 +245,30 @@ internal static class WindowsIntegration
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
             Path.GetTempPath(),
         };
-        if (SHGetKnownFolderPath(DownloadsFolderId, 0, IntPtr.Zero, out IntPtr p) == 0)
+        if (DownloadsFolder() is string downloads)
         {
-            try
-            {
-                folders.Add(Marshal.PtrToStringUni(p) ?? "");
-            }
-            finally
-            {
-                Marshal.FreeCoTaskMem(p);
-            }
+            folders.Add(downloads);
         }
 
         return folders;
+    }
+
+    /// <summary>The user's Downloads folder, wherever they moved it; null when Windows reports none.</summary>
+    public static string? DownloadsFolder()
+    {
+        if (SHGetKnownFolderPath(DownloadsFolderId, 0, IntPtr.Zero, out IntPtr p) != 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Marshal.PtrToStringUni(p);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(p);
+        }
     }
 
     private static readonly Guid DownloadsFolderId = new("374DE290-123F-4565-9164-39C4925E467B");
