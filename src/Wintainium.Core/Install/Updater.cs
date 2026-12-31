@@ -278,7 +278,7 @@ public sealed class Updater
 
             case "installer":
             {
-                string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
+                (string? file, string newRule) = await GetFileAsync(row, cancel).ConfigureAwait(false);
                 if (file is null)
                 {
                     return UpdateResult.NotDone;
@@ -290,21 +290,32 @@ public sealed class Updater
                     return UpdateResult.NotDone;
                 }
 
-                return ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log) ? UpdateResult.Done : UpdateResult.NotDone;
+                if (!ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log))
+                {
+                    return UpdateResult.NotDone;
+                }
+
+                Remember(row, newRule);
+                return UpdateResult.Done;
             }
 
             case "zip":
             {
-                string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
+                (string? file, string newRule) = await GetFileAsync(row, cancel).ConfigureAwait(false);
                 if (file is null)
                 {
                     return UpdateResult.NotDone;
                 }
 
                 UpdateResult result = await ZipInstaller.InstallAsync(app, file, ctx, yes, offerFolder, new UpdateVersions(row.Installed, row.LatestTag), cancel).ConfigureAwait(false);
-                if (result == UpdateResult.Done && app.HasInstalledTag)
+                if (result == UpdateResult.Done)
                 {
-                    SaveInstalledTag(row);
+                    if (app.HasInstalledTag)
+                    {
+                        SaveInstalledTag(row);
+                    }
+
+                    Remember(row, newRule);
                 }
 
                 return result;
@@ -312,7 +323,7 @@ public sealed class Updater
 
             case "download":
             {
-                string? file = await GetAssetFileAsync(row, cancel).ConfigureAwait(false);
+                (string? file, string newRule) = await GetFileAsync(row, cancel).ConfigureAwait(false);
                 if (file is null)
                 {
                     return UpdateResult.NotDone;
@@ -320,6 +331,7 @@ public sealed class Updater
 
                 log.Write($"  Saved to {file}");
                 ctx.Shell.ShowInExplorer(file);
+                Remember(row, newRule);
                 return UpdateResult.Done;
             }
 
@@ -335,16 +347,19 @@ public sealed class Updater
     }
 
     /// <summary>Picks, downloads and checks the release file. Null when there is nothing safe to use.</summary>
-    public async Task<string?> GetAssetFileAsync(AppRow row, CancellationToken cancel = default)
+    public async Task<string?> GetAssetFileAsync(AppRow row, CancellationToken cancel = default) => (await GetFileAsync(row, cancel).ConfigureAwait(false)).File;
+
+    /// <summary><see cref="GetAssetFileAsync"/>, with the rule to save when the person picked the file.</summary>
+    private async Task<(string? File, string NewRule)> GetFileAsync(AppRow row, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(row);
         ILog log = ctx.Log;
-        ReleaseAsset? asset = AssetPicker.Select(row, ctx.Prompts, out bool cancelled);
+        (ReleaseAsset? asset, bool cancelled, string newRule) = AssetPicker.Pick(row, ctx.Prompts, log);
         if (cancelled)
         {
             // X-18: cancelling "Which file?" stops here; the release page is only for "nothing matched"
             log.Write("  Cancelled.");
-            return null;
+            return (null, "");
         }
 
         if (asset is null)
@@ -355,14 +370,14 @@ public sealed class Updater
                 WebPage.Open(row.Page, ctx.Shell, log);
             }
 
-            return null;
+            return (null, "");
         }
 
         string? file = DownloadPaths.GetSafe(ctx.DownloadDir, asset.Name);
         if (file is null)
         {
             log.Write($"  Not downloading '{asset.Name}': the release gives it an unsafe file name.", LogColor.Red);
-            return null;
+            return (null, "");
         }
 
         Directory.CreateDirectory(ctx.DownloadDir);
@@ -370,12 +385,12 @@ public sealed class Updater
         if (got == DownloadOutcome.Removed)
         {
             await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
-            return null;
+            return (null, "");
         }
 
         if (got != DownloadOutcome.Ok)
         {
-            return null;
+            return (null, "");
         }
 
         ChecksumOutcome check;
@@ -393,16 +408,16 @@ public sealed class Updater
         if (check == ChecksumOutcome.Removed)
         {
             await QuarantineHelp.ShowAsync(row.Assets, asset.Name, ctx, downloader, asset.Digest, c => CurrentDigestAsync(row.Entry, asset, c), cancel).ConfigureAwait(false);
-            return null;
+            return (null, "");
         }
 
         if (check != ChecksumOutcome.Ok)
         {
             Downloader.TryDelete(file);
-            return null;
+            return (null, "");
         }
 
-        return file;
+        return (file, newRule);
     }
 
     /// <summary>GitHub's SHA-256 of the file as it is now, or "" when it can't be asked.</summary>
@@ -422,6 +437,31 @@ public sealed class Updater
         {
             // as in ReleaseLookup, any failure only means no newer answer: the mismatch stands
             return "";
+        }
+    }
+
+    /// <summary>
+    /// X-56: saves which file the person picked, so the next update gets the same kind without asking. Edit changes it.
+    /// </summary>
+    private void Remember(AppRow row, string rule)
+    {
+        if (rule.Length == 0 || list?.Find(row.App) is not AppEntry entry)
+        {
+            return;
+        }
+
+        string before = entry.Asset;
+        entry.Asset = rule;
+        try
+        {
+            list.Save();
+            ctx.Log.Write($"  {row.App} will get this kind of file from now on. To change that, right-click it and choose Edit.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // the update itself worked; the question just comes again next time
+            entry.Asset = before;
+            ctx.Log.Write($"  Could not remember the file you picked: {ex.Message}", LogColor.Yellow);
         }
     }
 

@@ -67,7 +67,7 @@ public static partial class VersionText
             {
                 have = have with { Text = n.Text, Dim = n.Dim };
             }
-            else if (status is Statuses.Update or Statuses.Skipped && have.Text == n.Text)
+            else if (status is Statuses.Update or Statuses.Skipped or Statuses.NoWindowsFile && have.Text == n.Text)
             {
                 // the difference is in the part that was left out
                 bool enough = have.Full != n.Full || name.Length == 0;

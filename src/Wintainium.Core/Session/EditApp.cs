@@ -85,7 +85,7 @@ public sealed record GraceChoice(string Label, int? Days);
 /// </summary>
 public sealed partial class EditApp
 {
-    public const string AskForFile = "Ask when there are several files";
+    public const string AskForFile = "Ask at the next update, then remember it";
 
     private const string PickProgramFirst = "Pick the program first";
 
@@ -257,28 +257,15 @@ public sealed partial class EditApp
         foreach (ReleaseAsset a in AssetRanking.Order([.. assets.Where(a => a.Url.Length > 0)], os))
         {
             // a file the current pattern already finds keeps that pattern
-            string pattern = rules.FirstOrDefault(r => only[r] == a) ?? PatternFor(a, release!);
+            string pattern = rules.FirstOrDefault(r => only[r] == a) ?? FileRules.For(a, release!.Tag, assets);
             list.Add(new FileChoice(a.Name, pattern));
         }
 
         return list;
     }
 
-    /// <summary>
-    /// The pattern saved for a file: Add app's, which allows any version number, with dates, build
-    /// numbers and commit ids allowed to change too. When that also finds another file of the release
-    /// (app-2.0.0.zip and app-2.0.0-arm64.zip), one that allows less in the version's place.
-    /// </summary>
-    private static string PatternFor(ReleaseAsset file, ReleaseInfo release)
-    {
-        string plain = AddApp.AssetPattern(file.Name, release.Tag);
-        string wide = BuildNumber().Replace(plain, "[0-9a-f-]+");
-        string[] tries = [wide, wide.Replace(".+", @"\d[\w.]*", StringComparison.Ordinal), wide.Replace(".+", @"[\d.]+", StringComparison.Ordinal), plain];
-        return tries.FirstOrDefault(p => Matching(p, release.Assets) is [ReleaseAsset one] && one == file) ?? plain;
-    }
-
     /// <summary>What to know about the chosen file, or "" when there is nothing to say.</summary>
-    public static string FileNote(EntryForm form, ReleaseInfo? release)
+    public string FileNote(EntryForm form, ReleaseInfo? release)
     {
         ArgumentNullException.ThrowIfNull(form);
         if (release is null)
@@ -286,12 +273,28 @@ public sealed partial class EditApp
             return "";
         }
 
-        IReadOnlyList<ReleaseAsset> found = Matching(form.Asset, release.Assets);
+        // the whole entry, as an update looks at more than the rule: a mod keeps files for any system
+        AppEntry trial = Trial();
+        WriteFollow(trial, form);
+        trial.Name = form.Name;
+        trial.Asset = form.Asset;
+        if (trial.DownloadUrl.Length > 0)
+        {
+            return "";
+        }
+
+        FileMatch match = FileMatch.Find(trial, release.Assets, RuntimeInformation.OSArchitecture);
+        IReadOnlyList<ReleaseAsset> found = match.Files;
         if (found.Count == 0)
         {
             return release.Assets.Count == 0
                 ? "The latest release has no files."
-                : "No file of the latest release matches, so updates would open the release page.";
+                : "The latest release has no file for this PC, so updates would open the release page.";
+        }
+
+        if (match.By == FoundBy.Guess)
+        {
+            return "The file has a new name in the latest release, so you will be asked which one it is.";
         }
 
         if (form.Methods.Contains("zip", StringComparer.OrdinalIgnoreCase) && !found.Any(a => EntryEdits.IsArchive(a.Name)))
@@ -560,8 +563,7 @@ public sealed partial class EditApp
 
     private string? CheckFolder(string dir, string exe) => EntryEdits.CheckZipFolder(dir, row.App, exe, row.Entry.HasInstalledTag ? null : PickProgramFirst, broad);
 
-    private static IReadOnlyList<ReleaseAsset> Matching(string pattern, IReadOnlyList<ReleaseAsset> assets) =>
-        [.. assets.Where(a => a.Url.Length > 0 && (pattern.Length == 0 || AssetPicker.Matches(a.Name, pattern)))];
+    private static IReadOnlyList<ReleaseAsset> Matching(string pattern, IReadOnlyList<ReleaseAsset> assets) => FileRules.Matching(pattern, assets);
 
     private AppEntry Trial() => new((JsonObject)row.Entry.Json.DeepClone());
 
@@ -569,8 +571,4 @@ public sealed partial class EditApp
     private static string Key(EntryForm form) => form.Follow == Follow.Tag ? "tag " + form.Tag.Trim() : form.Follow.ToString();
 
     private bool IsSource(string source) => row.Entry.Source.Equals(source, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>A date (2026-12-24), a commit id with a digit in it, or a number of four digits or more.</summary>
-    [GeneratedRegex(@"\d{4}-\d{2}-\d{2}|(?<![0-9a-z])(?=[a-f]*\d)[0-9a-f]{7,40}(?![0-9a-z])|\d{4,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex BuildNumber();
 }

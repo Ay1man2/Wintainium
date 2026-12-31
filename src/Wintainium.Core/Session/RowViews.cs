@@ -20,7 +20,7 @@ public static partial class RowViews
     public static bool IsVisible(AppRow row, string? search, bool onlyUpdates)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (onlyUpdates && row.Status is (Statuses.UpToDate or Statuses.Skipped or Statuses.Checking))
+        if (onlyUpdates && row.Status is (Statuses.UpToDate or Statuses.Skipped or Statuses.NoWindowsFile or Statuses.Checking))
         {
             return false;
         }
@@ -58,7 +58,7 @@ public static partial class RowViews
             LogColor color = r.Status switch
             {
                 Statuses.Update => LogColor.Yellow,
-                Statuses.UpToDate or Statuses.Skipped => LogColor.DarkGray,
+                Statuses.UpToDate or Statuses.Skipped or Statuses.NoWindowsFile => LogColor.DarkGray,
                 Statuses.CantTrack => LogColor.Gray,
                 _ => LogColor.Red,
             };
