@@ -49,11 +49,12 @@ public sealed class OwnUpdateTests : IDisposable
     [Fact(DisplayName = "X-60: only the exe started by UPDATE knows that the person agreed, and only once")]
     public void Agreed_reaches_only_the_started_exe()
     {
-        Assert.False(OwnUpdate.TakeAgreed());
-        Assert.True(OwnUpdate.StartAgreed(OwnUpdate.TakeAgreed));
-        Assert.False(OwnUpdate.StartAgreed(() => OwnUpdate.TakeAgreed() && OwnUpdate.TakeAgreed()));
+        string? me = Environment.ProcessPath;
+        Assert.False(OwnUpdate.TakeAgreed(me));
+        Assert.True(OwnUpdate.StartAgreed(() => OwnUpdate.TakeAgreed(me)));
+        Assert.False(OwnUpdate.StartAgreed(() => OwnUpdate.TakeAgreed(Exe) || OwnUpdate.TakeAgreed(me))); // another copy's UPDATE; gone after the first look
         Assert.Throws<InvalidOperationException>(() => OwnUpdate.StartAgreed(() => throw new InvalidOperationException()));
-        Assert.False(OwnUpdate.TakeAgreed());
+        Assert.False(OwnUpdate.TakeAgreed(me));
     }
 
     [Theory]

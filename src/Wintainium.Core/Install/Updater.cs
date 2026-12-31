@@ -295,7 +295,7 @@ public sealed class Updater
                     // X-60: the new exe closes this window, so there is nothing to wait for. After Update all it asks
                     // first, so the results stay readable
                     bool Start() => ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log);
-                    log.Write($"  {row.App} closes and opens again with the new version.", LogColor.Cyan);
+                    log.Write(row.Status == Statuses.Update ? $"  {row.App} closes and opens again with the new version." : $"  Starting {Path.GetFileName(file)}.", LogColor.Cyan);
                     if (!(yes ? Start() : OwnUpdate.StartAgreed(Start)))
                     {
                         return UpdateResult.NotDone;

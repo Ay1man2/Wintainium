@@ -47,12 +47,12 @@ public sealed record OwnUpdate(Version From, string File)
 
     /// <summary>
     /// X-60: runs <paramref name="start"/>, which starts the new Wintainium.exe, so that it knows that UPDATE was
-    /// clicked in the installed copy and doesn't ask again.
+    /// clicked in this copy and doesn't ask again. It is told which copy: a portable one can't agree for the installed one.
     /// </summary>
     public static bool StartAgreed(Func<bool> start)
     {
         ArgumentNullException.ThrowIfNull(start);
-        Environment.SetEnvironmentVariable(AgreedVariable, "1");
+        Environment.SetEnvironmentVariable(AgreedVariable, Environment.ProcessPath);
         try
         {
             return start();
@@ -63,10 +63,10 @@ public sealed record OwnUpdate(Version From, string File)
         }
     }
 
-    /// <summary>True when <see cref="StartAgreed"/> started this process. Cleared at once.</summary>
-    public static bool TakeAgreed()
+    /// <summary>True when <see cref="StartAgreed"/> in the copy at <paramref name="installedExe"/> started this process. Cleared at once.</summary>
+    public static bool TakeAgreed(string? installedExe)
     {
-        bool yes = Environment.GetEnvironmentVariable(AgreedVariable) == "1";
+        bool yes = Environment.GetEnvironmentVariable(AgreedVariable) is { Length: > 0 } by && string.Equals(by, installedExe, StringComparison.OrdinalIgnoreCase);
         Environment.SetEnvironmentVariable(AgreedVariable, null);
         return yes;
     }

@@ -52,6 +52,7 @@ internal static class SelfStart
         string here = AppContext.BaseDirectory;
         string dir = SelfInstaller.InstallDir();
         string? ownExe = Environment.ProcessPath;
+        bool agreed = OwnUpdate.TakeAgreed(Path.Combine(dir, SelfInstaller.ExeName)); // always, so the copy started next doesn't get it
         switch (SelfInstaller.Decide(here, dir, SingleFile, Own, WindowsIntegration.DropFolders(), ExeVersion))
         {
             case StartMode.RunHere:
@@ -60,7 +61,7 @@ internal static class SelfStart
             case StartMode.InstallAndStart:
                 bool first = !installOnly && SelfInstaller.IsFirstInstall(dir);
                 OwnUpdate? update = ownExe is null ? null : OwnUpdate.Before(dir, Own, ownExe, ExeVersion);
-                if (ownExe is null || !(first ? AskAndInstall(ownExe, dir) : Install(ownExe, dir, installOnly)))
+                if (ownExe is null || !(first ? AskAndInstall(ownExe, dir) : Install(ownExe, dir, installOnly, agreed)))
                 {
                     return 1;
                 }
@@ -151,11 +152,11 @@ internal static class SelfStart
     private const string JustInstalled = "WINTAINIUM_JUST_INSTALLED";
 
     /// <summary>I-01 to I-04: installs or updates the copy in the install folder. False when cancelled or failed.</summary>
-    private static bool Install(string ownExe, string dir, bool quiet)
+    private static bool Install(string ownExe, string dir, bool quiet, bool agreed = false)
     {
         string target = Path.Combine(dir, SelfInstaller.ExeName);
-        bool agreed = OwnUpdate.TakeAgreed();
-        if (SelfInstaller.InUse(target) && (quiet || !WaitUntilClosed(target, dir, agreed)))
+        bool wasOpen = SelfInstaller.InUse(target);
+        if (wasOpen && (quiet || !WaitUntilClosed(target, dir, agreed)))
         {
             return false;
         }
@@ -172,6 +173,12 @@ internal static class SelfStart
             if (!quiet)
             {
                 MessageBox.Show($"Wintainium could not be installed to\n{dir}\n\n{ex.Message}", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+
+            if (wasOpen && File.Exists(target))
+            {
+                // it was closed for this update, so it opens again as it was
+                StartInstalled(dir, [], justInstalled: false);
             }
 
             return false;

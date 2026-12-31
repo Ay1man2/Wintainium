@@ -112,7 +112,7 @@ public sealed class SetupUpdateTests : IDisposable
     public async Task Own_setup_runs_last()
     {
         rig.Shell.OnSetup = () => Assert.Empty(rig.Shell.Started);
-        rig.Shell.OnStart = () => Assert.False(OwnUpdate.TakeAgreed()); // so the new exe asks, and the results stay readable
+        rig.Shell.OnStart = () => Assert.False(OwnUpdate.TakeAgreed(Environment.ProcessPath)); // so the new exe asks, and the results stay readable
         rig.Prompts.Ticks.Enqueue([0, 1, 2, 3]);
         await new Updater(rig.Ctx, null).UpdateAllAsync([Row("Own", more: $", \"repo\": \"{AppInfo.Repo}\""), Row("Kite"), Row("Page", "page"), Row("Owl")]);
         Assert.Equal(["Kite", "Owl"], rig.Prompts.SetupsWaitedFor.Select(q => q.App));
@@ -132,7 +132,7 @@ public sealed class SetupUpdateTests : IDisposable
     public async Task Own_setup_is_not_waited_for()
     {
         bool agreed = false;
-        rig.Shell.OnStart = () => agreed = OwnUpdate.TakeAgreed();
+        rig.Shell.OnStart = () => agreed = OwnUpdate.TakeAgreed(Environment.ProcessPath);
         AppRow row = Row("Kite", more: $", \"repo\": \"{AppInfo.Repo}\"");
         await new Updater(rig.Ctx, null).UpdateNowAsync(row);
         Assert.True(agreed);
@@ -147,7 +147,7 @@ public sealed class SetupUpdateTests : IDisposable
         rig.Shell.StartFails = new Win32Exception(1223);
         AppRow row = Row("Kite", more: $", \"repo\": \"{AppInfo.Repo}\"");
         Assert.Equal(UpdateResult.NotDone, await new Updater(rig.Ctx, null).InvokeMethodAsync(row, "installer", yes: false));
-        Assert.False(OwnUpdate.TakeAgreed());
+        Assert.False(OwnUpdate.TakeAgreed(Environment.ProcessPath));
     }
 
     [Fact(DisplayName = "X-58: a program still being copied, or gone, doesn't count yet")]

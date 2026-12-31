@@ -219,7 +219,7 @@ internal static class InstallCheck
         {
             MainOf(open);
             File.WriteAllText(Path.Combine(install, "installed-version.txt"), "0.1.0.0");
-            Environment.SetEnvironmentVariable("WINTAINIUM_UPDATE_AGREED", "1");
+            Environment.SetEnvironmentVariable("WINTAINIUM_UPDATE_AGREED", installed);
             using Process p = Start(downloaded, install, links);
             Environment.SetEnvironmentVariable("WINTAINIUM_UPDATE_AGREED", null);
             Exit(open, 0);
