@@ -13,6 +13,9 @@ public static partial class ProgramName
     /// <summary>Longer ones are sentences, not names.</summary>
     private const int MaxLength = 40;
 
+    /// <summary>A downloaded program can hold any text, so a longer one isn't even cleaned up.</summary>
+    private const int MaxRawLength = 200;
+
     /// <summary>What engines, runtimes and templates leave behind, as <see cref="MainProgram.Plain"/> writes it.</summary>
     private static readonly HashSet<string> NotNames =
     [
@@ -36,7 +39,12 @@ public static partial class ProgramName
     /// <summary>Without trademark signs, line ends, and a version or "(64-bit)" at the end.</summary>
     private static string Clean(string? name)
     {
-        string s = new([.. (name ?? "").Where(c => c is not ('®' or '™' or '©')).Select(c => char.IsControl(c) ? ' ' : c)]);
+        if (name is null || name.Length > MaxRawLength)
+        {
+            return "";
+        }
+
+        string s = new([.. name.Where(c => c is not ('®' or '™' or '©')).Select(c => char.IsControl(c) ? ' ' : c)]);
         return Ending().Replace(Spaces().Replace(s, " ").Trim(), "").Trim();
     }
 
@@ -97,7 +105,8 @@ public static partial class ProgramName
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Spaces();
 
-    [GeneratedRegex(@"([\s,-]+(v(ersion)?\s?)?\d+(\.\d+)+\S*|\s*\(?\b(x64|x86|x86[_-]64|arm64|(32|64)[ -]?bit)\b\)?)+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>The version is atomic: trying it in every way takes forever on "-1.1-1.1-1.1...".</summary>
+    [GeneratedRegex(@"((?>[\s,-]+(v(ersion)?\s?)?\d+(\.\d+)+\S*)|\s*\(?\b(x64|x86|x86[_-]64|arm64|(32|64)[ -]?bit)\b\)?)+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Ending();
 
     /// <summary>The version in a file name, and what follows it: rufus-4.15p.</summary>

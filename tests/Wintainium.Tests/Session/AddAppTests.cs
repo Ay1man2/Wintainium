@@ -280,6 +280,19 @@ public sealed class AddAppTests : IDisposable
     public void Program_names_are_used_when_they_fit(string exe, string link, string product, string description, string name) =>
         Assert.Equal(name, ProgramName.From(exe, new Core.Status.ExeInfo(true, "", null) { ProductName = product, Description = description }, link));
 
+    [Theory]
+    [InlineData("-1.1", 48)]
+    [InlineData("-1.1", 20000)]
+    [InlineData(" (x64)", 30)]
+    [InlineData(" ", 30000)]
+    public void A_crafted_product_name_is_turned_down_quickly(string part, int times)
+    {
+        string name = "Tool" + string.Concat(Enumerable.Repeat(part, times)) + " x";
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        ProgramName.From("tool.exe", new Core.Status.ExeInfo(true, "", null) { ProductName = name, Description = name }, "other");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"took {watch.Elapsed}");
+    }
+
     [Fact]
     public void The_program_file_is_read_for_its_name()
     {
