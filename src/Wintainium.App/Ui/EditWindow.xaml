@@ -109,7 +109,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <RadioButton Style="{StaticResource BoxOption}" Margin="0,0,0,6" Padding="14,9" HorizontalContentAlignment="Stretch"
-                               GroupName="Method" IsChecked="{Binding First, Mode=OneTime}" AutomationProperties.Name="{Binding Label}" Checked="Method_Checked">
+                               GroupName="Method" IsChecked="{Binding First, Mode=OneTime}" AutomationProperties.Name="{Binding Label}" Checked="Method_Checked" Click="Method_Click">
                     <!-- the names share one width, so every description starts at the same place -->
                     <Grid>
                       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="Method"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -120,6 +120,15 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- for replace file -->
+            <CheckBox x:Name="RenameCheck" Style="{StaticResource BoxTick}" Margin="-2,0" Checked="Rename_Changed" Unchecked="Rename_Changed"
+                      AutomationProperties.Name="Rename the file with each new version">
+              <StackPanel>
+                <TextBlock Text="Rename the file with each new version" TextWrapping="Wrap"/>
+                <TextBlock Text="Shortcuts on your desktop, Start menu and taskbar are changed for you. Otherwise the file keeps its name."
+                           FontSize="12" Opacity="0.85" TextWrapping="Wrap" Margin="0,2,0,0"/>
+              </StackPanel>
+            </CheckBox>
           </StackPanel>
         </Grid>
 

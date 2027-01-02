@@ -49,6 +49,12 @@ public sealed record EntryForm
     /// <summary>Update methods in use, the first one first.</summary>
     public required IReadOnlyList<string> Methods { get; init; }
 
+    /// <summary>For "replace": the file gets each new version's name. Null until the person chose.</summary>
+    public bool? RenameFile { get; init; }
+
+    /// <summary>The first method puts a new .exe in place of the old one.</summary>
+    public bool Replaces => Methods.Count > 0 && Methods[0].Equals(ExeInstaller.Method, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The app's folder with %VARIABLES% expanded.</summary>
     public string Folder => InstallDir.Length > 0 ? AppEntry.Expand(InstallDir) : Path.GetDirectoryName(AppEntry.Expand(Exe)) ?? "";
 
@@ -65,7 +71,8 @@ public sealed record EntryForm
             Tag = e.Tag,
             Asset = e.Asset,
             GraceDays = e.GraceDays,
-            Methods = [.. e.Update.Distinct(StringComparer.OrdinalIgnoreCase)],
+            Methods = EditApp.Distinct(e.Update),
+            RenameFile = e.RenameFile,
         };
     }
 }
@@ -115,7 +122,8 @@ public sealed partial class EditApp
         this.session = session ?? throw new ArgumentNullException(nameof(session));
         this.row = row ?? throw new ArgumentNullException(nameof(row));
         this.broad = [.. broad ?? EntryEdits.BroadFolders()];
-        Start = EntryForm.From(row.Entry);
+        // what an update will do, so that picking "download" instead is a change that is saved (X-63)
+        Start = EntryForm.From(row.Entry) with { Methods = Distinct(InPlace.IsUnasked(row.Entry) ? row.Methods : row.Entry.Update) };
         if (row.Assets.Count > 0)
         {
             releases[Key(Start)] = new ReleaseInfo { Tag = row.LatestTag, Assets = row.Assets };
@@ -493,9 +501,19 @@ public sealed partial class EditApp
             }
         }
 
-        if (!form.Methods.SequenceEqual(Start.Methods))
+        if (!form.Methods.SequenceEqual(Start.Methods) || (form.Replaces && form.RenameFile != Start.RenameFile))
         {
             entry.Update = form.Methods;
+            if (form.Replaces || form.Methods[0].Equals("download", StringComparison.OrdinalIgnoreCase))
+            {
+                // picked here, so the next update doesn't ask or change it (X-63)
+                entry.RenameFile = form.RenameFile ?? false;
+            }
+        }
+
+        if (form.RenameFile != Start.RenameFile)
+        {
+            entry.RenameFile = form.RenameFile;
         }
 
         return WriteFollow(entry, form);
@@ -562,6 +580,15 @@ public sealed partial class EditApp
 
         session.Cache.Save();
     }
+
+    /// <summary>The form after a click on a method: "download" picked by hand is kept, and never asked about at an update.</summary>
+    public static EntryForm KeepDownload(EntryForm form, string clicked)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        return InPlace.IsDownload(clicked) ? form with { RenameFile = form.RenameFile ?? false } : form;
+    }
+
+    internal static IReadOnlyList<string> Distinct(IReadOnlyList<string> methods) => [.. methods.Distinct(StringComparer.OrdinalIgnoreCase)];
 
     private string? CheckFolder(string dir, string exe) => EntryEdits.CheckZipFolder(dir, row.App, exe, row.Entry.HasInstalledTag ? null : PickProgramFirst, broad);
 

@@ -112,7 +112,7 @@ public sealed class Updater
         var notStarted = new List<string>();
         // setups need clicking through, so they come one after another once everything else is done. Wintainium's own
         // goes last of all: it closes Wintainium, which would end the run
-        AppRow[] order = [.. ticked.Select(i => todo[i]).OrderBy(r => !UsesInstaller(r) ? 0 : r.Entry.IsSelf ? 2 : 1)];
+        AppRow[] order = [.. ticked.Select(i => todo[i]).OrderBy(r => r.Entry.IsSelf && UsesInstaller(r) ? 2 : UsesInstaller(r) || MayBeSetup(r) ? 1 : 0)];
         string[] setups = [.. order.Where(IsSetup).Select(r => r.App)];
         foreach (AppRow row in order)
         {
@@ -144,7 +144,7 @@ public sealed class Updater
                 ctx.Log.Write($"  Error: {ex.Message}", LogColor.Red);
             }
 
-            (result switch { UpdateResult.Done => method.Equals("download", StringComparison.OrdinalIgnoreCase) ? downloaded : done, UpdateResult.Running => running, _ => failed }).Add(row.App);
+            (result switch { UpdateResult.Done => InPlace.IsDownload(row.Entry.Update[0]) ? downloaded : done, UpdateResult.Running => running, _ => failed }).Add(row.App);
         }
 
         ctx.Log.Write("");
@@ -278,6 +278,11 @@ public sealed class Updater
         ArgumentNullException.ThrowIfNull(row);
         ILog log = ctx.Log;
         AppEntry app = row.Entry;
+        if (InPlace.CanSettle(app) && File.Exists(app.ExpandedExe) && row.Methods[0].Equals(method, StringComparison.OrdinalIgnoreCase))
+        {
+            return await SettleAsync(row, step, cancel).ConfigureAwait(false);
+        }
+
         switch (method?.ToLowerInvariant())
         {
             case "emudeck":
@@ -325,13 +330,7 @@ public sealed class Updater
                     return UpdateResult.Done;
                 }
 
-                UpdateResult ran = RunSetup(row, file, step);
-                if (ran == UpdateResult.Done)
-                {
-                    Remember(row, newRule);
-                }
-
-                return ran;
+                return RunSetup(row, file, newRule, step);
             }
 
             case "zip":
@@ -356,36 +355,14 @@ public sealed class Updater
 
             case ExeInstaller.Method:
             {
-                (string? file, string newRule) = await GetFileAsync(row, cancel, ExeInstaller.DownloadFolder(app, ctx.DownloadDir)).ConfigureAwait(false);
-                if (file is null)
-                {
-                    return UpdateResult.NotDone;
-                }
-
-                string old = row.Entry.ExpandedExe;
-                UpdateResult result = ExeInstaller.Install(app, file, ctx, new UpdateVersions(row.Installed, row.LatestTag), now => SaveProgram(app, old, now), cancel);
-                if (result == UpdateResult.Done)
-                {
-                    SaveInstalledRelease(row, replaced: true);
-
-                    Remember(row, newRule);
-                }
-
-                return result;
+                (string? file, string newRule) = await GetFileAsync(row, cancel, asset => FolderToReplace(row, asset)).ConfigureAwait(false);
+                return file is null ? UpdateResult.NotDone : Replace(row, file, newRule, cancel);
             }
 
             case "download":
             {
                 (string? file, string newRule) = await GetFileAsync(row, cancel).ConfigureAwait(false);
-                if (file is null)
-                {
-                    return UpdateResult.NotDone;
-                }
-
-                log.Write($"  Saved to {file}");
-                ctx.Shell.ShowInExplorer(file);
-                Remember(row, newRule);
-                return UpdateResult.Done;
+                return file is null ? UpdateResult.NotDone : ShowDownload(row, file, newRule);
             }
 
             default:
@@ -399,8 +376,83 @@ public sealed class Updater
         }
     }
 
+    /// <summary>
+    /// Updates an app that was only downloaded until now and that nobody chose a way for. A file that is called a setup runs,
+    /// one that is clearly the app itself takes the old one's place, and for any other .exe the person is asked once
+    /// which of the two it is (X-63, X-72).
+    /// </summary>
+    private async Task<UpdateResult> SettleAsync(AppRow row, string step, CancellationToken cancel)
+    {
+        AppEntry app = row.Entry;
+        bool? setup = null; // neither: a zip and the like are only downloaded
+        (string? file, string newRule) = await GetFileAsync(row, cancel, asset =>
+        {
+            if (SetupFiles.ByName(asset.Name) == true)
+            {
+                setup = true;
+            }
+            else if (InPlace.IsExe(asset.Name))
+            {
+                setup = row.Methods[0].Equals(ExeInstaller.Method, StringComparison.OrdinalIgnoreCase) && InPlace.Fits(app.ExpandedExe, asset.Name)
+                    ? false
+                    : ctx.Prompts.IsSetupFile(new SetupFileQuestion(row.App, asset.Name, Path.GetDirectoryName(app.ExpandedExe) ?? "") { From = row.InstalledCell.Text, To = NewVersion(row) });
+                if (setup is null)
+                {
+                    return null;
+                }
+            }
+
+            return setup == false ? FolderToReplace(row, asset) : ctx.DownloadDir;
+        }).ConfigureAwait(false);
+        if (file is null)
+        {
+            return UpdateResult.NotDone;
+        }
+
+        if (setup == true)
+        {
+            ctx.Log.Write($"  Saved to {file}");
+        }
+
+        return setup switch
+        {
+            true => RunSetup(row, file, newRule, step),
+            false => Replace(row, file, newRule, cancel),
+            null => ShowDownload(row, file, newRule),
+        };
+    }
+
+    /// <summary>Where the download goes that takes the program's place, or null when the question about its name was cancelled.</summary>
+    private string? FolderToReplace(AppRow row, ReleaseAsset asset) =>
+        AgreeOnName(row, asset.Name) ? ExeInstaller.DownloadFolder(row.Entry, ctx.DownloadDir) : null;
+
+    private UpdateResult ShowDownload(AppRow row, string file, string newRule)
+    {
+        ctx.Log.Write($"  Saved to {file}");
+        ctx.Shell.ShowInExplorer(file);
+        Remember(row, newRule);
+        return UpdateResult.Done;
+    }
+
+    private UpdateResult Replace(AppRow row, string file, string newRule, CancellationToken cancel)
+    {
+        AppEntry app = row.Entry;
+        string old = app.ExpandedExe;
+        UpdateResult result = ExeInstaller.Install(app, file, ctx, new UpdateVersions(row.Installed, row.LatestTag), now => SaveProgram(app, old, now), cancel);
+        if (result == UpdateResult.Done)
+        {
+            SaveInstalledRelease(row, replaced: true);
+            KeepMethod(row, ExeInstaller.Method, app.RenameFile);
+            Remember(row, newRule);
+        }
+
+        return result;
+    }
+
+    private static string NewVersion(AppRow row) => row.LatestCell.Text.Replace(VersionText.CachedMark, "", StringComparison.Ordinal);
+
     /// <summary>Runs the setup that updates an app and waits until the app changed. It can be opened again when it was closed too soon.</summary>
-    private UpdateResult RunSetup(AppRow row, string file, string step)
+    private UpdateResult RunSetup(AppRow row, string file, string newRule, string step)
     {
         ILog log = ctx.Log;
         var watch = new SetupWatch(row.Entry, ctx);
@@ -413,15 +465,21 @@ public sealed class Updater
                 return UpdateResult.NotDone;
             }
 
+            if (InPlace.CanSettle(row.Entry))
+            {
+                // it runs, so the next update doesn't ask again, also when this one is finished later
+                KeepMethod(row, InPlace.Installer, row.Entry.RenameFile);
+            }
+
             ctx.Progress?.Working(canCancel: false);
-            answer = ctx.Prompts.WaitForSetup(new SetupQuestion(row.App, row.InstalledCell.Text, row.LatestCell.Text.Replace(VersionText.CachedMark, "", StringComparison.Ordinal), ended, watch.Changed) { Step = step });
+            answer = ctx.Prompts.WaitForSetup(new SetupQuestion(row.App, row.InstalledCell.Text, NewVersion(row), ended, watch.Changed) { Step = step });
         }
         while (answer == SetupAnswer.OpenAgain);
 
         if (answer == SetupAnswer.Updated)
         {
             SaveInstalledRelease(row, watch.Differs());
-
+            Remember(row, newRule);
             log.Write($"  {row.App} is updated.", LogColor.Green);
             return UpdateResult.Done;
         }
@@ -434,6 +492,9 @@ public sealed class Updater
     internal static string SetupStep(IReadOnlyList<string> setups, int at) => at < 0 || setups.Count < 2 ? ""
         : $"Setup {at + 1} of {setups.Count}, " + (at + 1 < setups.Count ? $"next is {setups[at + 1]}" : "the last one");
 
+    /// <summary>The person may say that it is a setup (X-72).</summary>
+    private static bool MayBeSetup(AppRow row) => InPlace.CanSettle(row.Entry) && InPlace.IsDownload(row.Methods[0]);
+
     private static bool UsesInstaller(AppRow row) => row.Methods[0].Equals("installer", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A setup that is waited for.</summary>
@@ -443,7 +504,8 @@ public sealed class Updater
     public async Task<string?> GetAssetFileAsync(AppRow row, CancellationToken cancel = default) => (await GetFileAsync(row, cancel).ConfigureAwait(false)).File;
 
     /// <summary><see cref="GetAssetFileAsync"/>, with the rule to save when the person picked the file.</summary>
-    private async Task<(string? File, string NewRule)> GetFileAsync(AppRow row, CancellationToken cancel, string? folder = null)
+    /// <param name="folderFor">Where the chosen file goes, or null when the person cancelled; the download folder without it.</param>
+    private async Task<(string? File, string NewRule)> GetFileAsync(AppRow row, CancellationToken cancel, Func<ReleaseAsset, string?>? folderFor = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         ILog log = ctx.Log;
@@ -466,7 +528,13 @@ public sealed class Updater
             return (null, "");
         }
 
-        folder ??= ctx.DownloadDir;
+        string? folder = folderFor is null ? ctx.DownloadDir : folderFor(asset);
+        if (folder is null)
+        {
+            log.Write("  Cancelled.");
+            return (null, "");
+        }
+
         string? file = DownloadPaths.GetSafe(folder, asset.Name);
         if (file is null)
         {
@@ -556,6 +624,62 @@ public sealed class Updater
             // the update itself worked; the question just comes again next time
             entry.Asset = before;
             ctx.Log.Write($"  Could not remember the file you picked: {ex.Message}", LogColor.Yellow);
+        }
+    }
+
+    /// <summary>
+    /// Asks once what the program is called after an update (X-63), when its name has a version in it and the new file
+    /// has another name. The answer is saved before the download, so a failed update doesn't ask again. False when cancelled.
+    /// </summary>
+    private bool AgreeOnName(AppRow row, string newFile)
+    {
+        AppEntry app = row.Entry;
+        if (app.RenameFile is not null || !InPlace.IsProgram(newFile) || !File.Exists(app.ExpandedExe) || newFile.Equals(Path.GetFileName(app.ExpandedExe), StringComparison.OrdinalIgnoreCase)
+            || RenameQuestion.For(row.App, app.ExpandedExe, newFile) is not RenameQuestion question)
+        {
+            return true;
+        }
+
+        if (ctx.Prompts.RenameFile(question with { From = row.InstalledCell.Text, To = NewVersion(row) }) is not bool rename)
+        {
+            return false;
+        }
+
+        KeepMethod(row, ExeInstaller.Method, rename);
+        return true;
+    }
+
+    /// <summary>Saves how an app is updated from now on when nobody chose that yet, and what its file is called.</summary>
+    private void KeepMethod(AppRow row, string method, bool? rename)
+    {
+        bool changed = false;
+        foreach (AppEntry e in new[] { row.Entry, list?.Find(row.App) }.OfType<AppEntry>().Distinct())
+        {
+            if (InPlace.IsUnasked(e))
+            {
+                e.Update = InPlace.Instead(e.Update, method);
+                changed = true;
+            }
+
+            if (e.RenameFile != rename)
+            {
+                e.RenameFile = rename;
+                changed = true;
+            }
+        }
+
+        if (!changed || list is null)
+        {
+            return;
+        }
+
+        try
+        {
+            list.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ctx.Log.Write($"  Could not remember how {row.App} is updated: {ex.Message}", LogColor.Yellow);
         }
     }
 

@@ -12,7 +12,7 @@ public sealed class AppRows
     private readonly StatusEngine.SelfInfo? self;
     private readonly Lazy<IReadOnlyList<InstalledProgram>> windows;
 
-    /// <param name="installed">Asked for the version of a program that has none inside; read once, and only when there is one.</param>
+    /// <param name="installed">Asked for the version of a program that has none inside, and whether a setup put a program there; read once, and only when needed.</param>
     public AppRows(ReleaseLookup lookup, IExeProbe probe, StatusEngine.SelfInfo? self, IInstalledPrograms? installed = null)
     {
         windows = new(() => installed?.Apps() ?? []);
@@ -78,7 +78,7 @@ public sealed class AppRows
     }
 
     private AppRow Row(AppEntry app, LookupResult? answer, ExeInfo exe, Settings settings) =>
-        StatusEngine.BuildRow(app, answer, exe, settings.GraceDays, settings.GoldSelf, self);
+        StatusEngine.BuildRow(app, answer, exe, settings.GraceDays, settings.GoldSelf, self, () => windows.Value);
 
     /// <summary>What the saved lookup says about an app, marked as being checked when its source will be asked.</summary>
     private AppRow SavedRow(AppEntry app, bool force, ExeInfo exe, Settings settings)

@@ -86,6 +86,23 @@ public sealed class WindowsVersionTests : IDisposable
         Assert.Equal(shown ?? File.GetLastWriteTime(exe).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), row.Installed);
     }
 
+    [Theory]
+    [InlineData(false, "replace file")]
+    [InlineData(true, "download")]
+    public async Task Update_via_says_what_an_update_will_do_to_a_single_exe(bool installed, string via)
+    {
+        string exe = dir.Write("lantern/lantern.exe", "x");
+        var http = new FakeHttp().OnJson(
+            "https://api.github.com/repos/example/lantern/releases/latest",
+            """{ "tag_name": "v5.1", "published_at": "2026-01-01T00:00:00Z", "html_url": "https://github.com/example/lantern", "assets": [{ "name": "lantern-5.1.exe", "browser_download_url": "https://github.com/example/lantern/releases/download/v5.1/lantern-5.1.exe" }] }""");
+        using HttpClient client = http.Client();
+        var app = new JsonObject { ["name"] = "Copper Lantern", ["exe"] = exe, ["source"] = "github", ["repo"] = "example/lantern", ["update"] = new JsonArray("download", "page") };
+        var lookup = new ReleaseLookup(new ReleaseSources(client), ReleaseCache.Load(dir.File(DataFolder.CacheFileName)), 60);
+        AppRow row = Assert.Single(await new AppRows(lookup, new FileExeProbe(), null, new Windows(installed ? [Listed("5.0", exe)] : []))
+            .BuildAsync([new AppEntry(app)], Settings.Load(dir.File(DataFolder.SettingsFileName)), force: false));
+        Assert.Equal(via, row.Via);
+    }
+
     private sealed class Windows(params InstalledProgram[] apps) : IInstalledPrograms
     {
         public IReadOnlyList<InstalledProgram> List() => apps;

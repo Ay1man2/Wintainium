@@ -27,6 +27,8 @@ internal static class Steps
         ("font choice", FontChoice),
         ("virustotal", VirusTotal),
         ("edit app", EditApp),
+        ("single exe", SingleExe),
+        ("setup or app", SetupOrApp),
         ("tags", Tags),
         ("menus and log", MenusAndLog),
         ("export and import", ExportAndImport),
@@ -409,6 +411,74 @@ internal static class Steps
         app.Answer(edit, "Save");
         app.WaitForApps(SampleData.InListOrder);
         app.WaitUntilReady();
+        data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>A release's .exe that is called differently from the program could be its setup: that is asked, and Cancel changes nothing.</summary>
+    private static void SetupOrApp(AppWindow app, SampleData data)
+    {
+        data.AddSingleExe("whistle.exe");
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps([SampleData.Updatable, SampleData.Single, .. SampleData.InListOrder.Skip(1)]);
+        string before = data.Saved(SampleData.Single)!.ToJsonString();
+        app.PickFromMenu(SampleData.Single, "Update");
+        AutomationElement how = app.Dialog($"How do you want to update {SampleData.Single}?");
+        True(AppWindow.Selected(how) == "download", $"the first way should be download, not \"{AppWindow.Selected(how)}\"");
+        app.Press(how, "Confirm");
+        AutomationElement setup = app.Dialog("Is this file a setup?");
+        True(app.IsPicked(setup, "Yes, it's a setup"), "Yes should be selected at first");
+        app.Shot("asked");
+        app.Pick(setup, "No, it's the app itself");
+        app.WaitFor("No to be selected", () => app.IsPicked(setup, "No, it's the app itself"));
+        app.Answer(setup, "Cancel");
+        app.WaitUntilReady();
+        True(data.Saved(SampleData.Single)!.ToJsonString() == before, "cancelling the question changed the app");
+        data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>The first update of a single .exe asks for its name; Cancel changes nothing. Edit has the same choice.</summary>
+    private static void SingleExe(AppWindow app, SampleData data)
+    {
+        data.AddSingleExe();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps([SampleData.Updatable, SampleData.Single, .. SampleData.InListOrder.Skip(1)]);
+        string before = data.Saved(SampleData.Single)!.ToJsonString();
+        app.PickFromMenu(SampleData.Single, "Update");
+        AutomationElement how = app.Dialog($"How do you want to update {SampleData.Single}?");
+        True(AppWindow.Selected(how) == "replace file", $"the first way should be replace file, not \"{AppWindow.Selected(how)}\"");
+        app.Press(how, "Confirm");
+        AutomationElement name = app.Dialog("What should the file be called after an update?");
+        app.WaitForText(name, $"It stays {SampleData.SingleFile}.");
+        app.WaitForText(name, "For example tin-whistle-1.3.exe.");
+        app.Shot("first-update");
+        app.Pick(name, "Use the new version's name");
+        app.Shot("new-name");
+        app.Answer(name, "Cancel");
+        app.WaitUntilReady();
+        True(data.Saved(SampleData.Single)!.ToJsonString() == before, "cancelling the first update changed the app");
+
+        const string Rename = "Rename the file with each new version";
+        AutomationElement edit = OpenEdit(app, SampleData.Single);
+        True(app.IsPicked(edit, "replace file"), "Edit should show what an update will do");
+        app.Pick(edit, "download");
+        app.WaitFor("the rename tick to go", () => !AppWindow.HasTick(edit, Rename));
+        app.Pick(edit, "replace file");
+        app.WaitFor("the rename tick", () => AppWindow.HasTick(edit, Rename));
+        AppWindow.Tick(edit, Rename);
+        app.WaitFor("the rename tick to be on", () => AppWindow.Ticks(edit).Any(t => t.Name == Rename && t.Ticked));
+        app.Shot("edit");
+        app.Answer(edit, "Save");
+        app.WaitUntilReady();
+        System.Text.Json.Nodes.JsonObject saved = data.Saved(SampleData.Single)!;
+        True(saved["renameFile"]?.GetValue<bool>() == true && saved["update"]!.ToJsonString() == """["replace","page"]""", $"Edit saved {saved.ToJsonString()}");
         data.RestoreList();
         app.Click("BtnRefresh");
         app.WaitUntilReady();

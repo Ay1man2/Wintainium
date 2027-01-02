@@ -27,7 +27,7 @@ internal sealed class AppShortcuts : IShortcuts
                 bool opensIt = false;
                 try
                 {
-                    opensIt = string.Equals(ShellLink.Read(lnk).Target, oldExe, StringComparison.OrdinalIgnoreCase);
+                    opensIt = string.Equals(Environment.ExpandEnvironmentVariables(ShellLink.Target(lnk) ?? ""), oldExe, StringComparison.OrdinalIgnoreCase);
                     if (opensIt)
                     {
                         ShellLink.Retarget(lnk, oldExe, newExe);

@@ -42,7 +42,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **One-click updates:** click **UPDATE** on a row, or **Update all** and deselect what you want to leave out. A progress bar shows the download, with **Cancel** until the backup starts.
 - **Skip and undo:** **Skip this version** hides an update until a newer one is out. **Undo last update...** goes back to the version before a zip update or a replaced `.exe` and keeps saves and settings changed since.
 - **Get apps:** select apps in a searchable list of known emulators and tools and press **Install**. See [Get apps](#get-apps).
-- **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have. A setup file (`.msi`, or a setup `.exe`) is run, and the installed app is tracked.
+- **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have. A setup file (`.msi`, or a setup `.exe`) is run, and the installed app is tracked. For an app that is one `.exe`, such as `app-1.2.exe`, it asks whether the file keeps its name or gets the new version's name after an update.
 - **Edit window:** an app's name, folders, releases, file and update method in one place, almost all by clicking.
 - **Tags:** each app shows where its updates come from (GitHub, GitLab, itch.io and so on), and you can add tags of your own. Click a tag to filter the list, or right-click it to change its color. **Tags** next to the search lists them all, and **Manage tags** there adds new ones, changes colors and deletes the ones you no longer want.
 - **Clean window:** search, an "Only show updates" filter, a short toolbar, a menu on each row (right-click, or the **...** at its end) with What's new, Launch, Open folder and more, and a log that stays folded until you open it or something goes wrong. The list appears at once from the last check, then refreshes in place. The font is Montserrat, or Segoe UI if you choose it in Setup.
@@ -205,7 +205,7 @@ Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder
 | `downloadUrl` | Download URL template with `{version}`, for projects that host files elsewhere |
 | `emudeckFn` | EmuDeck install function, such as `PCSX2QT_install` |
 | `launch` | Program or script to start for `inapp` updates, if not the exe |
-| `renameFile` | For `replace`: `true` gives the program each new version's file name and changes its shortcuts to it. Without it, the name stays the same |
+| `renameFile` | For `replace`: `true` gives the program each new version's file name and changes its shortcuts to it, `false` keeps the name. Without it, the next update asks when the name has a version in it. For `download`: `false` only downloads; without it, the next update finds out or asks whether the file is a setup or the app itself |
 | `hint` | Shown when using `inapp` or after a `zip` update, for example "Help > Check for Updates" |
 | `installedTag` | For mods and data packs: the release tag that is installed. Status compares it with the latest tag instead of reading the exe, and `zip` updates record the new one |
 | `installedRelease` | Written by Wintainium after it installs or updates an app: the release's tag and date, and the program's date. It finds a quick follow-up release of an app without a version number. Don't edit it |
