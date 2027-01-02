@@ -42,6 +42,9 @@ public interface IUserPrompts
     /// </summary>
     bool? RenameFile(RenameQuestion question);
 
+    /// <summary>Asks whether a release's .exe is a setup: true for a setup, false for the app itself, null when cancelled or closed.</summary>
+    bool? IsSetupFile(SetupFileQuestion question);
+
     /// <summary>A typed answer ("" for Enter on an empty box). Null when the question is cancelled or closed.</summary>
     string? Ask(string question);
 }

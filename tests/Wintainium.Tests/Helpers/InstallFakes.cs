@@ -81,6 +81,17 @@ public sealed class FakePrompts : IUserPrompts
         return Renames.Count > 0 ? Renames.Dequeue() : null;
     }
 
+    /// <summary>Answers about whether a file is a setup; null is Cancel.</summary>
+    public Queue<bool?> SetupFiles { get; } = new();
+
+    public List<SetupFileQuestion> SetupFilesAsked { get; } = [];
+
+    public bool? IsSetupFile(SetupFileQuestion question)
+    {
+        SetupFilesAsked.Add(question);
+        return SetupFiles.Count > 0 ? SetupFiles.Dequeue() : null;
+    }
+
     /// <summary>Typed answers; null is Cancel.</summary>
     public Queue<string?> Answers { get; } = new();
 

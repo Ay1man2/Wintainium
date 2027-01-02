@@ -581,6 +581,13 @@ public sealed partial class EditApp
         session.Cache.Save();
     }
 
+    /// <summary>The form after a click on a method: "download" picked by hand is kept, and never asked about at an update.</summary>
+    public static EntryForm KeepDownload(EntryForm form, string clicked)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        return InPlace.IsDownload(clicked) ? form with { RenameFile = form.RenameFile ?? false } : form;
+    }
+
     internal static IReadOnlyList<string> Distinct(IReadOnlyList<string> methods) => [.. methods.Distinct(StringComparer.OrdinalIgnoreCase)];
 
     private string? CheckFolder(string dir, string exe) => EntryEdits.CheckZipFolder(dir, row.App, exe, row.Entry.HasInstalledTag ? null : PickProgramFirst, broad);

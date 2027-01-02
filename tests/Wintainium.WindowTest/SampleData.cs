@@ -46,7 +46,6 @@ internal sealed class SampleData : IDisposable
         single = apps[^1]!.AsObject();
         apps.Remove(single);
         single.Remove("installedTag");
-        single["exe"] = Path.Combine(Folder, "apps", Single, SingleFile);
         apps.Add(new JsonObject { ["name"] = Manual, ["exe"] = Program(Manual, create: true), ["source"] = "manual" });
 
         File.WriteAllText(ListFile, apps.ToJsonString());
@@ -99,10 +98,11 @@ internal sealed class SampleData : IDisposable
     /// <summary>Puts the list back as the test wrote it.</summary>
     public void RestoreList() => File.WriteAllBytes(ListFile, listAtStart);
 
-    /// <summary>Adds <see cref="Single"/> to the list, older than its release.</summary>
-    public void AddSingleExe()
+    /// <summary>Adds <see cref="Single"/> to the list, older than its release. Called <paramref name="file"/>.</summary>
+    public void AddSingleExe(string file = SingleFile)
     {
-        string exe = single["exe"]!.GetValue<string>();
+        string exe = Path.Combine(Folder, "apps", Single, file);
+        single["exe"] = exe;
         Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
         File.WriteAllText(exe, "MZ made-up program, never started");
         File.SetLastWriteTimeUtc(exe, new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc));

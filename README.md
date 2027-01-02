@@ -205,7 +205,7 @@ Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder
 | `downloadUrl` | Download URL template with `{version}`, for projects that host files elsewhere |
 | `emudeckFn` | EmuDeck install function, such as `PCSX2QT_install` |
 | `launch` | Program or script to start for `inapp` updates, if not the exe |
-| `renameFile` | For `replace`: `true` gives the program each new version's file name and changes its shortcuts to it, `false` keeps the name. Without it, the next update asks when the name has a version in it |
+| `renameFile` | For `replace`: `true` gives the program each new version's file name and changes its shortcuts to it, `false` keeps the name. Without it, the next update asks when the name has a version in it. For `download`: `false` only downloads; without it, the next update finds out or asks whether the file is a setup or the app itself |
 | `hint` | Shown when using `inapp` or after a `zip` update, for example "Help > Check for Updates" |
 | `installedTag` | For mods and data packs: the release tag that is installed. Status compares it with the latest tag instead of reading the exe, and `zip` updates record the new one |
 | `installedRelease` | Written by Wintainium after it installs or updates an app: the release's tag and date, and the program's date. It finds a quick follow-up release of an app without a version number. Don't edit it |

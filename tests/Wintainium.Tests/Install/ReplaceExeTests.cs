@@ -347,7 +347,6 @@ public sealed class ReplaceExeTests : IDisposable
 
     [Theory]
     [InlineData("tool.zip", null)]
-    [InlineData("tool-setup-1.3.exe", null)]
     [InlineData("tool-1.3.exe", false)] // picked in Edit
     public async Task Download_stays_for_other_files_and_when_it_was_chosen(string file, bool? chosen)
     {
@@ -370,9 +369,9 @@ public sealed class ReplaceExeTests : IDisposable
         AppRow row = Row(list, file, windows: listed ? windows : null);
         Assert.Equal("download", row.Via);
         await new Updater(rig.Ctx, list).UpdateNowAsync(row);
+        Assert.Equal(file, Assert.Single(rig.Prompts.SetupFilesAsked).File); // cancelled
         Assert.Empty(rig.Prompts.RenamesAsked);
         Assert.Equal("MZ old", File.ReadAllText(At(exe)));
-        Assert.Equal([Path.Combine(rig.Ctx.DownloadDir, file)], rig.Shell.Shown);
         Assert.Equal(["download", "page"], list.Find("Tool")!.Update);
     }
 

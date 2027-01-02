@@ -55,5 +55,17 @@ public sealed class WindowPrompts : IUserPrompts
         return rename;
     }
 
+    /// <summary>The box for a file that could be a setup or the app itself. The answer goes to the log like any other.</summary>
+    public bool? IsSetupFile(SetupFileQuestion question)
+    {
+        bool? setup = OnUi(() => SetupFileDialog.Ask(owner, question));
+        if (setup is bool s)
+        {
+            log.Write($"  {SetupFileQuestion.Title} {(s ? SetupFileQuestion.SetupLabel : SetupFileQuestion.AppLabel)}");
+        }
+
+        return setup;
+    }
+
     private T OnUi<T>(Func<T> ask) => owner.Dispatcher.CheckAccess() ? ask() : owner.Dispatcher.Invoke(ask);
 }

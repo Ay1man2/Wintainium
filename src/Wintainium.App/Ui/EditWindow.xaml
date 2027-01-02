@@ -109,7 +109,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <RadioButton Style="{StaticResource BoxOption}" Margin="0,0,0,6" Padding="14,9" HorizontalContentAlignment="Stretch"
-                               GroupName="Method" IsChecked="{Binding First, Mode=OneTime}" AutomationProperties.Name="{Binding Label}" Checked="Method_Checked">
+                               GroupName="Method" IsChecked="{Binding First, Mode=OneTime}" AutomationProperties.Name="{Binding Label}" Checked="Method_Checked" Click="Method_Click">
                     <!-- the names share one width, so every description starts at the same place -->
                     <Grid>
                       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="Method"/><ColumnDefinition/></Grid.ColumnDefinitions>

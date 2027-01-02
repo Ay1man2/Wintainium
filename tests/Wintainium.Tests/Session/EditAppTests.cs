@@ -358,6 +358,18 @@ public sealed class EditAppTests : IDisposable
         Assert.Equal(rename, e.RenameFile);
     }
 
+    [Theory]
+    [InlineData("download", false)]
+    [InlineData("page", null)]
+    public void Clicking_download_keeps_it_also_when_it_was_selected(string clicked, bool? saved)
+    {
+        EditApp edit = OpenA(""", "update": ["download", "page"]""", [new ReleaseAsset("other13.exe", "https://x/other13.exe")], broad: []);
+        Assert.Equal("download", edit.Start.Methods[0]); // the next update would ask
+        Assert.Equal(saved is not null, edit.Save(EditApp.KeepDownload(edit.Start, clicked)));
+        Assert.Equal(["download", "page"], session!.List.Entries[0].Update);
+        Assert.Equal(saved, session.List.Entries[0].RenameFile);
+    }
+
     [Fact]
     public void Another_change_leaves_the_question_about_the_name_open()
     {

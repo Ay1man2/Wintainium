@@ -246,6 +246,10 @@ public partial class EditWindow : BoxWindow
         ShowForm();
     }
 
+    /// <summary>Clicking "download" keeps it, also when it is selected already: then the next update doesn't ask what the file is (X-72).</summary>
+    private void Method_Click(object sender, RoutedEventArgs e) =>
+        form = EditApp.KeepDownload(form, ((MethodChoice)((RadioButton)sender).DataContext).Method);
+
     private void Rename_Changed(object sender, RoutedEventArgs e)
     {
         bool rename = RenameCheck.IsChecked == true;

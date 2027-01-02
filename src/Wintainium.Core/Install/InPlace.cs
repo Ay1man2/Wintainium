@@ -6,34 +6,46 @@ using Wintainium.Core.Session;
 namespace Wintainium.Core.Install;
 
 /// <summary>
-/// When an app that is one .exe may be updated in place without the person picking that (X-63). It has to be clear
-/// that the release's file is the app itself: a setup in the place of an installed program would break it.
+/// How an app that was only downloaded until now is updated, as long as the person didn't pick that (X-63, X-72). Its .exe
+/// is replaced only when the release's file clearly is the app itself: a setup in the place of an installed program
+/// would break it.
 /// </summary>
 internal static class InPlace
 {
+    public const string Installer = "installer";
+
     /// <summary>
-    /// The ways to update for a row: "download" comes first as "replace" when the release has the app's new .exe and
-    /// nobody chose yet. <paramref name="windows"/> is only read when everything else fits.
+    /// The ways to update for a row. When nobody chose yet, "installer" takes the place of "download" for a file that is
+    /// called a setup, and "replace" for one that is clearly the app's new .exe. "download" that is left asks at the
+    /// update. <paramref name="windows"/> is only read when everything else fits.
     /// </summary>
     public static IReadOnlyList<string> Methods(AppEntry app, IReadOnlyList<ReleaseAsset> assets, Func<IReadOnlyList<InstalledProgram>> windows) =>
-        IsUnasked(app) && !app.IsSelf && !app.HasInstalledTag && EntryEdits.HasDownloads(app) && NewFile(app, assets) is not null && !IsInstalled(app.ExpandedExe, windows())
-            ? Replacing(app.Update) : app.Update;
+        !CanSettle(app) || Newest(app, assets) is not ReleaseAsset file ? app.Update
+            : SetupFiles.ByName(file.Name) == true ? Instead(app.Update, Installer)
+            : Fits(app.ExpandedExe, file.Name) && !IsInstalled(app.ExpandedExe, windows()) ? Instead(app.Update, ExeInstaller.Method)
+            : app.Update;
+
+    /// <summary>True when an update may still find out how the app is updated: it is an .exe with release files, and nobody chose.</summary>
+    public static bool CanSettle(AppEntry app) =>
+        IsUnasked(app) && !app.IsSelf && !app.HasInstalledTag && EntryEdits.HasDownloads(app) && IsExe(app.ExpandedExe);
 
     /// <summary>An entry on "download" that nobody picked since "replace" exists: added before, or by Scan.</summary>
     public static bool IsUnasked(AppEntry app) => app.RenameFile is null && app.Update is [string first, ..] && IsDownload(first);
 
     public static bool IsDownload(string method) => method.Equals("download", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The same ways with "replace" first instead of "download".</summary>
-    public static IReadOnlyList<string> Replacing(IReadOnlyList<string> methods) =>
-        [ExeInstaller.Method, .. methods.Skip(1).Where(m => !m.Equals(ExeInstaller.Method, StringComparison.OrdinalIgnoreCase))];
+    /// <summary>The same ways with another one first instead of "download".</summary>
+    public static IReadOnlyList<string> Instead(IReadOnlyList<string> methods, string first) =>
+        [first, .. methods.Skip(1).Where(m => !m.Equals(first, StringComparison.OrdinalIgnoreCase))];
 
     /// <summary>The release's file that is clearly the next version of the app's program, or null.</summary>
-    public static ReleaseAsset? NewFile(AppEntry app, IReadOnlyList<ReleaseAsset> assets)
+    public static ReleaseAsset? NewFile(AppEntry app, IReadOnlyList<ReleaseAsset> assets) =>
+        Newest(app, assets) is ReleaseAsset file && Fits(app.ExpandedExe, file.Name) ? file : null;
+
+    private static ReleaseAsset? Newest(AppEntry app, IReadOnlyList<ReleaseAsset> assets)
     {
         FileMatch match = FileMatch.Find(app, assets, RuntimeInformation.OSArchitecture);
-        ReleaseAsset? file = match.Files.Count == 1 ? match.Files[0] : match.Suggested;
-        return file is not null && Fits(app.ExpandedExe, file.Name) ? file : null;
+        return match.Files.Count == 1 ? match.Files[0] : match.Suggested;
     }
 
     /// <summary>True when a file is called like the program, apart from the version and the kind of PC it is for.</summary>
@@ -67,5 +79,5 @@ internal static class InPlace
             });
     }
 
-    private static bool IsExe(string file) => file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+    public static bool IsExe(string file) => file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
 }
