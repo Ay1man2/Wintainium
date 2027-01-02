@@ -125,6 +125,7 @@ public static partial class RowActions
         ArgumentNullException.ThrowIfNull(prompts);
         string question = row.Status == Statuses.ExeNotFound ? $"{row.App} wasn't found on this PC. Get its latest version?"
             : row.Status == Statuses.NoWindowsFile ? $"The latest release of {row.App} has no Windows file. Run its update anyway?"
+            : row.Status == Statuses.Paused ? $"Updates of {row.App} are paused. Update it this once? It stays paused afterwards."
             : $"{row.App} is {row.Status}. Run its update anyway?";
         return row.Status == Statuses.Update || prompts.Confirm(question);
     }
@@ -169,6 +170,32 @@ public static partial class RowActions
         session.Log.Write($"  {row.App} {entry.SkipTag} is no longer skipped.", LogColor.Green);
         entry.SkipTag = "";
         session.List.Save();
+        return true;
+    }
+
+    /// <summary>X-70: nothing can be paused for an app without releases to look up, unless it already is.</summary>
+    public static bool CanPause(AppRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Entry.Paused || row.Status != Statuses.CantTrack;
+    }
+
+    /// <summary>X-70: pauses the app's updates, or resumes them when they are paused. True when saved.</summary>
+    public static bool PauseOrResume(AppRow row, AppSession session)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(session);
+        bool pause = !row.Entry.Paused;
+        if (!CanPause(row) || EntryEdits.Find(session, row) is not AppEntry entry)
+        {
+            return false;
+        }
+
+        entry.Paused = pause;
+        session.List.Save();
+        session.Log.Write(pause
+            ? $"  Updates of {row.App} are paused. To get them again, right-click it and choose Resume updates."
+            : $"  Updates of {row.App} are no longer paused.", LogColor.Green);
         return true;
     }
 

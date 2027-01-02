@@ -23,7 +23,7 @@ public static class ListExport
 
     /// <summary>What an entry can bring along. Not: the version installed here, a skipped version and unknown fields.</summary>
     private static readonly string[] Fields =
-        ["name", "exe", "source", "repo", "tag", "prerelease", "api", "url", "asset", "downloadUrl", "update", "emudeckFn", "hint", "launch", "graceDays", "installDir", "renameFile", "tags", "note"];
+        ["name", "exe", "source", "repo", "tag", "prerelease", "api", "url", "asset", "downloadUrl", "update", "emudeckFn", "hint", "launch", "graceDays", "installDir", "renameFile", "tags", "paused", "note"];
 
     /// <summary>Folders with the user's name in them, the deepest first.</summary>
     private static readonly string[] UserFolders = ["%LOCALAPPDATA%", "%APPDATA%", "%USERPROFILE%"];

@@ -34,6 +34,7 @@ public static class StatusEngine
         [Statuses.CantTrack] = 3,
         [Statuses.UpToDate] = 4,
         [Statuses.Skipped] = 4,
+        [Statuses.Paused] = 4,
         [Statuses.NoWindowsFile] = 4,
         [Statuses.Checking] = 4,
     };
@@ -148,10 +149,20 @@ public static class StatusEngine
             new VersionText.InstalledSide(installedVer, app.HasInstalledTag ? app.InstalledTag : "", exe.Exists ? exe.LastWriteUtc?.ToLocalTime() : null),
             latest is null ? null : new VersionText.LatestSide(latest.Tag, latest.Date?.ToLocalTime(), stale is not null),
             status);
+        // after the cells: they show what is new as if nothing was paused. A problem still shows as one.
+        bool newer = status is Statuses.Update or Statuses.Skipped;
+        if (app.Paused && status is (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.NoWindowsFile))
+        {
+            status = Statuses.Paused;
+        }
+
         return new AppRow
         {
             Entry = app,
             Status = status,
+            PausedTip = status != Statuses.Paused ? ""
+                : (newer ? $"{latest!.Tag} is out, but updates of this app are paused." : "Updates of this app are paused.")
+                    + " To get them again, right-click it and choose Resume updates.",
             Installed = installed,
             Latest = latest is null ? "" : latest.Tag + (stale is not null ? " (cached)" : ""),
             LatestTag = latest?.Tag ?? "",

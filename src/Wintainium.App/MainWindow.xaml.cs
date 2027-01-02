@@ -1089,6 +1089,7 @@ public partial class MainWindow : Window
         menuTag = null;
         PageItem.Header = r?.Status == Statuses.CantTrack ? "Open page" : "Open release page";
         ShowSkipItem(r);
+        ShowPauseItem(r);
         await ShowUndoItemAsync(r);
     }
 
@@ -1106,6 +1107,15 @@ public partial class MainWindow : Window
         SkipItem.Header = skipped ? "Stop skipping" : "Skip this version";
         SkipItem.IsEnabled = why is null;
         SkipItem.ToolTip = why ?? (skipped ? $"Offer {r.LatestTag} as an update again" : $"Don't offer {r.LatestTag}. The next version shows as UPDATE again.");
+    }
+
+    /// <summary>One item: pauses the app's updates, or resumes them.</summary>
+    private void ShowPauseItem(AppRow? r)
+    {
+        PauseItem.Visibility = r is not null && RowActions.CanPause(r) ? Visibility.Visible : Visibility.Collapsed;
+        bool paused = r?.Entry.Paused == true;
+        PauseItem.Header = paused ? "Resume updates" : "Pause updates";
+        PauseItem.ToolTip = paused ? "Offer new versions of this app again" : "Stay on the version you have. No new version is offered until you resume updates.";
     }
 
     /// <summary>Off until the backups were looked at, which happens away from the window's thread.</summary>
@@ -1137,6 +1147,23 @@ public partial class MainWindow : Window
         await RunBusyAsync("Saving...", async () =>
         {
             if (r.Status == Statuses.Skipped ? RowActions.StopSkipping(r, s) : RowActions.Skip(r, s))
+            {
+                await RefreshGridAsync(force: false);
+            }
+        });
+    }
+
+    private async void MenuPause_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || session is null || RequireSelected() is not AppRow r)
+        {
+            return;
+        }
+
+        AppSession s = session;
+        await RunBusyAsync("Saving...", async () =>
+        {
+            if (RowActions.PauseOrResume(r, s))
             {
                 await RefreshGridAsync(force: false);
             }

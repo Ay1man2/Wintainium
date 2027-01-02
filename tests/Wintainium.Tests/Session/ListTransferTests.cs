@@ -40,7 +40,7 @@ public sealed class ListTransferTests : IDisposable
     {
         AppList old = List("""
             [
-              { "name": "Kite", "exe": "C:\\Users\\old\\Apps\\Kite\\bin\\kite.exe", "source": "github", "repo": "example/kite", "asset": "^kite\\.zip$", "update": ["zip", "page"], "tags": ["Work"], "skipTag": "v2", "future": 1 },
+              { "name": "Kite", "exe": "C:\\Users\\old\\Apps\\Kite\\bin\\kite.exe", "source": "github", "repo": "example/kite", "asset": "^kite\\.zip$", "update": ["zip", "page"], "tags": ["Work"], "paused": true, "skipTag": "v2", "future": 1 },
               { "name": "Emu", "exe": "C:\\Users\\old\\AppData\\Roaming\\Emu\\emu.exe", "source": "gitea", "api": "https://me:secret@codeberg.org/api/v1/repos/example/emu/releases/latest" },
               { "name": "Pack", "exe": "E:\\Mods\\Pack\\a\\x.ips", "installDir": "E:\\Mods\\Pack", "source": "github", "repo": "example/pack", "installedTag": "v3", "update": ["zip"] },
               { "name": "Wintainium", "exe": "C:\\W\\Wintainium.exe", "source": "github", "repo": "Ay1man2/Wintainium" }
@@ -64,6 +64,8 @@ public sealed class ListTransferTests : IDisposable
         Assert.Equal(@"^kite\.zip$", kite.Asset);
         Assert.Equal(["zip", "page"], kite.Update);
         Assert.Equal(["Work"], kite.Tags);
+        Assert.True(kite.Paused);
+        Assert.False(found.Items[0].Entry.Json.ContainsKey("paused"));
 
         // this PC has no drive E, and the release installed there says nothing about this PC
         AppEntry pack = found.Items[2].Entry;
