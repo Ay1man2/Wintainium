@@ -24,6 +24,7 @@ public sealed class AppRow : INotifyPropertyChanged
     private StaleInfo? stale;
     private string problem = "";
     private string released = "";
+    private DateTime? latestDate;
     private string page = "";
     private IReadOnlyList<ReleaseAsset> assets = [];
     private string notes = "";
@@ -73,6 +74,9 @@ public sealed class AppRow : INotifyPropertyChanged
 
     /// <summary>Why the lookup failed, for the log, when there is no saved answer to show.</summary>
     public string Problem { get => problem; init => problem = value; }
+
+    /// <summary>When the latest release came out, in UTC, when known.</summary>
+    public DateTime? LatestDate { get => latestDate; init => latestDate = value; }
 
     /// <summary>Release date, local yyyy-MM-dd.</summary>
     public required string Released { get => released; init => released = value; }
@@ -129,6 +133,7 @@ public sealed class AppRow : INotifyPropertyChanged
         stale = fresh.stale;
         problem = fresh.problem;
         released = fresh.released;
+        latestDate = fresh.latestDate;
         page = fresh.page;
         assets = fresh.assets;
         notes = fresh.notes;

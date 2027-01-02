@@ -210,6 +210,7 @@ Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder
 | `renameFile` | For `replace`: `true` gives the program each new version's file name and changes its shortcuts to it. Without it, the name stays the same |
 | `hint` | Shown when using `inapp` or after a `zip` update, for example "Help > Check for Updates" |
 | `installedTag` | For mods and data packs: the release tag that is installed. Status compares it with the latest tag instead of reading the exe, and `zip` updates record the new one |
+| `installedRelease` | Written by Wintainium after it installs or updates an app: the release's tag and date, and the program's date. It finds a quick follow-up release of an app without a version number. Don't edit it |
 | `installDir` | For mods and data packs: the folder `zip` updates unpack into, and that Launch and Open folder use |
 
 `wintainium-settings.json`, next to it, holds what Setup saves. A few keys can also be added by hand: `graceDays` (default 3) and `cacheMinutes` (how long lookups are reused, default 60), and `emuDeckExe` if EmuDeck isn't in `%LOCALAPPDATA%\Programs\EmuDeck`.
