@@ -588,6 +588,11 @@ public sealed partial class AddApp
     {
         ILog log = ctx.Log;
         IReadOnlyList<InstalledProgram> before = ctx.Installed?.List() ?? [];
+        Dictionary<string, ExeInfo> programsBefore = plan.Places.SelectMany(p => new[] { p.Program, p.Exe })
+            .Concat(before.Select(p => InstalledFinder.ProgramIn(p.Program)))
+            .Where(p => p.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(p => p, ctx.Probe.Probe, StringComparer.OrdinalIgnoreCase);
         log.Write($"  Starting {Path.GetFileName(file)}. Finish its setup.", LogColor.Cyan);
         Task? ended = ctx.Shell.TryStartSetup(file, Path.GetDirectoryName(file) ?? "", log);
         if (ended is null)
@@ -631,10 +636,24 @@ public sealed partial class AddApp
 
         def.Asset = plan.Asset.Length > 0 ? plan.Asset : AssetPattern(Path.GetFileName(file), plan.Release.Latest!.Tag);
         def.Update = ["installer", "page"];
-        InstalledRelease.Write(def, plan.Release.Latest!.Tag, plan.Release.Latest.Date, ctx.Probe.Probe(def.ExpandedExe));
+        ExeInfo now = ctx.Probe.Probe(def.Exe);
+        if (programsBefore.TryGetValue(def.Exe, out ExeInfo? old) ? now != old : SetupWroteEntry(def.Exe, before))
+        {
+            InstalledRelease.Write(def, plan.Release.Latest!.Tag, plan.Release.Latest.Date, now);
+        }
+
         log.Write($"  Main program: {def.Exe}");
         return true;
     }
+
+    /// <summary>
+    /// Whether Windows lists this program since the setup ran, or lists it anew. A setup that was cancelled leaves an
+    /// older program in place, and that one isn't the release just downloaded (X-71).
+    /// </summary>
+    private bool SetupWroteEntry(string exe, IReadOnlyList<InstalledProgram> before) =>
+        (ctx.Installed?.List() ?? []).Except(before).Any(p =>
+            EntryEdits.SamePath(InstalledFinder.ProgramIn(p.Program), exe)
+            || (p.Folder.Length > 0 && EntryEdits.SamePath(AppEntry.Expand(p.Folder.Trim().Trim('"')), Path.GetDirectoryName(exe) ?? "")));
 
     /// <summary>What an install decides. Everything else about an entry stays: its name, page, tags and so on.</summary>
     private static readonly string[] InstallFields = ["exe", "asset", "update", "installDir", "installedTag", InstalledRelease.Field, "launch"];

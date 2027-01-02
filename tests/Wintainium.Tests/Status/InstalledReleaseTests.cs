@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
 using Wintainium.Core.Data;
@@ -16,7 +17,10 @@ public sealed class InstalledReleaseTests : IDisposable
     private const string Site = "https://github.com/o/tool/releases/download/";
     private static readonly DateTime Out = new(2027, 1, 1, 12, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime Built = Out.AddHours(-2);
-    private readonly InstallRig rig = new(new FakeHttp().On(Site + "tool.exe", _ => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes("MZ new")) }));
+    private readonly FakeHttp http = new FakeHttp().On(Site + "tool.exe", _ => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes("MZ new")) });
+    private readonly InstallRig rig;
+
+    public InstalledReleaseTests() => rig = new InstallRig(http);
 
     public void Dispose() => rig.Dispose();
 
@@ -110,7 +114,7 @@ public sealed class InstalledReleaseTests : IDisposable
         Assert.DoesNotContain(InstalledRelease.Field, ListExport.Build([e], "/apps", Out).ToJsonString(), StringComparison.Ordinal);
     }
 
-    private (AppList List, AppRow Row) Listed(string method, string tag, string more = "")
+    private (AppList List, AppRow Row) Listed(string method, string tag, string more = "", string file = "tool.exe")
     {
         string exe = rig.Dir.Write("Tools/tool.exe", "MZ old");
         File.SetLastWriteTimeUtc(exe, Built);
@@ -126,7 +130,7 @@ public sealed class InstalledReleaseTests : IDisposable
         return (list, new AppRow
         {
             Entry = e, Status = Statuses.Update, Installed = "", Latest = tag, LatestTag = tag, LatestDate = Out, Released = "",
-            Methods = e.Update, Page = "", Exe = exe, Assets = [new ReleaseAsset("tool.exe", Site + "tool.exe")],
+            Methods = e.Update, Page = "", Exe = exe, Assets = [new ReleaseAsset(file, Site + file)],
         });
     }
 
@@ -164,5 +168,69 @@ public sealed class InstalledReleaseTests : IDisposable
         rig.Shell.OnSetup = () => rig.Probe.Programs[row.Exe] = new ExeInfo(true, "", Out.AddHours(1));
         Assert.Equal(UpdateResult.Done, await new Updater(rig.Ctx, list).InvokeMethodAsync(row, "installer", yes: true));
         Assert.Equal(new InstalledRelease("v1", Out, Out.AddHours(1)), Saved(row));
+    }
+
+    [Theory]
+    [InlineData("tool.exe", "v1")]
+    [InlineData("tool-2.exe", "v0")]
+    public async Task A_zip_notes_it_only_when_the_program_was_in_it(string inZip, string noted)
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using Stream s = zip.CreateEntry(inZip).Open();
+            s.Write("MZ new"u8);
+        }
+
+        http.On(Site + "tool.zip", _ => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(ms.ToArray()) });
+        (AppList list, AppRow row) = Listed("zip", "v1", Noted("v0").Json[InstalledRelease.Field]!.ToJsonString(), "tool.zip");
+        Assert.Equal(UpdateResult.Done, await new Updater(rig.Ctx, list).InvokeMethodAsync(row, "zip", yes: true));
+        Assert.Equal(noted, Saved(row)!.Tag);
+    }
+
+    [Fact]
+    public async Task A_setup_that_changed_nothing_keeps_the_old_note()
+    {
+        (AppList list, AppRow row) = Listed("installer", "v1", Noted("v0").Json[InstalledRelease.Field]!.ToJsonString());
+        rig.Prompts.Setup = _ => SetupAnswer.Updated; // "Setup is done" can be clicked any time
+        await new Updater(rig.Ctx, list).InvokeMethodAsync(row, "installer", yes: true);
+        Assert.Equal("v0", Saved(row)!.Tag);
+    }
+
+    /// <param name="listed">Windows listed the old program before the setup ran.</param>
+    /// <param name="setup">What the setup does: nothing (cancelled), replace the program, or only tell Windows about it.</param>
+    [Theory]
+    [InlineData(false, "nothing", false)]
+    [InlineData(true, "nothing", false)]
+    [InlineData(true, "replaces", true)]
+    [InlineData(false, "lists", true)]
+    public async Task Add_app_notes_it_only_when_the_setup_installed_the_program(bool listed, string setup, bool noted)
+    {
+        string exe = rig.Dir.Write("Programs/Tool/tool.exe", "MZ");
+        rig.Probe.Programs[exe] = new ExeInfo(true, "", Built.AddDays(-60));
+        var entry = new InstalledProgram("tool", "Tool", exe, "", "1");
+        if (listed)
+        {
+            rig.Installed.Entries.Add(entry);
+        }
+
+        rig.Shell.OnSetup = () =>
+        {
+            if (setup == "replaces")
+            {
+                rig.Probe.Programs[exe] = new ExeInfo(true, "", Built);
+            }
+            else if (setup == "lists")
+            {
+                rig.Installed.Entries.Add(entry);
+            }
+        };
+        rig.Prompts.Installed = _ => exe;
+        http.On(Site + "Tool-Setup.exe", _ => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.ASCII.GetBytes("MZ... Nullsoft.NSIS.exehead")) });
+        AppList list = AppList.Load(rig.Dir.Write("apps.json", "[]"), NullLog.Instance);
+        var latest = new ReleaseInfo { Tag = "v2", Date = Out, Page = "https://github.com/o/tool", Assets = [new ReleaseAsset("Tool-Setup.exe", Site + "Tool-Setup.exe")] };
+        var add = new AddApp(rig.Ctx, new Updater(rig.Ctx, list), list, rig.Dir.File("Apps"), (_, _) => Task.FromResult<ReleaseInfo?>(latest));
+        AppEntry? e = await add.CarryOutAsync(await add.PlanAsync(AddApp.ParseSource("o/tool")!));
+        Assert.Equal(noted, e!.Json.ContainsKey(InstalledRelease.Field));
     }
 }

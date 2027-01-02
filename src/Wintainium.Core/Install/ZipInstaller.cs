@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Wintainium.Core.Data;
 using Wintainium.Core.Json;
 using Wintainium.Core.Logging;
+using Wintainium.Core.Session;
 using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Install;
@@ -25,7 +26,7 @@ public static partial class ZipInstaller
     /// always made. With <paramref name="offerFolder"/> false, leftover files are only listed in the log. Cancelling works until the backup starts and throws; the app folder is untouched then.
     /// <paramref name="versions"/> is remembered with the backup, for "Undo last update".
     /// </summary>
-    public static async Task<UpdateResult> InstallAsync(AppEntry app, string file, InstallContext ctx, bool yes = false, bool offerFolder = true, UpdateVersions? versions = null, CancellationToken cancel = default)
+    public static async Task<UpdateResult> InstallAsync(AppEntry app, string file, InstallContext ctx, bool yes = false, bool offerFolder = true, UpdateVersions? versions = null, Action? programWritten = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(ctx);
@@ -190,6 +191,11 @@ public static partial class ZipInstaller
         else
         {
             log.Write("  Done.", LogColor.Green);
+        }
+
+        if (done is not null && done.Written.Any(w => EntryEdits.SamePath(w.Path, exe)))
+        {
+            programWritten?.Invoke();
         }
 
         if (app.Hint.Length > 0)

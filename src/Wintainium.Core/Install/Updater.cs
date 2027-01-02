@@ -342,10 +342,11 @@ public sealed class Updater
                     return UpdateResult.NotDone;
                 }
 
-                UpdateResult result = await ZipInstaller.InstallAsync(app, file, ctx, yes, offerFolder, new UpdateVersions(row.Installed, row.LatestTag), cancel).ConfigureAwait(false);
+                bool replaced = false;
+                UpdateResult result = await ZipInstaller.InstallAsync(app, file, ctx, yes, offerFolder, new UpdateVersions(row.Installed, row.LatestTag), () => replaced = true, cancel).ConfigureAwait(false);
                 if (result == UpdateResult.Done)
                 {
-                    SaveInstalledRelease(row);
+                    SaveInstalledRelease(row, replaced);
 
                     Remember(row, newRule);
                 }
@@ -365,7 +366,7 @@ public sealed class Updater
                 UpdateResult result = ExeInstaller.Install(app, file, ctx, new UpdateVersions(row.Installed, row.LatestTag), now => SaveProgram(app, old, now), cancel);
                 if (result == UpdateResult.Done)
                 {
-                    SaveInstalledRelease(row);
+                    SaveInstalledRelease(row, replaced: true);
 
                     Remember(row, newRule);
                 }
@@ -419,7 +420,7 @@ public sealed class Updater
 
         if (answer == SetupAnswer.Updated)
         {
-            SaveInstalledRelease(row);
+            SaveInstalledRelease(row, watch.Differs());
 
             log.Write($"  {row.App} is updated.", LogColor.Green);
             return UpdateResult.Done;
@@ -607,9 +608,9 @@ public sealed class Updater
 
     /// <summary>
     /// Records the release now installed: as the tag for apps tracked by release (mods, data packs), and next to
-    /// the program's date for the others (X-71).
+    /// the program's date for the others (X-71). Those keep the earlier note when the update didn't touch their program.
     /// </summary>
-    private void SaveInstalledRelease(AppRow row)
+    private void SaveInstalledRelease(AppRow row, bool replaced)
     {
         AppEntry? app = list?.Find(row.App);
         if (app is null || row.LatestTag.Length == 0)
@@ -622,6 +623,11 @@ public sealed class Updater
             // the tag itself: v0.3.0 saved the shown text, which could end in " (cached)"
             app.InstalledTag = row.LatestTag;
             list!.Save();
+            return;
+        }
+
+        if (!replaced)
+        {
             return;
         }
 
