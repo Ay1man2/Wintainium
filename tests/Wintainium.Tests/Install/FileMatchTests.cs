@@ -26,6 +26,19 @@ public sealed class FileMatchTests
 
     // ---- X-55: renamed files ----
 
+    [Theory(DisplayName = "X-65: without a rule, the file called like the app's program is suggested")]
+    [InlineData(@"C:\MyTools\Rufus\rufus-4.15.exe", "rufus-4.16.exe")]
+    [InlineData(@"C:\MyTools\Rufus\rufus-4.15p.exe", "rufus-4.16p.exe")]
+    [InlineData(@"C:\MyTools\Rufus\something.exe", null)]
+    public void The_file_named_like_the_program_is_suggested(string exe, string? suggested)
+    {
+        string[] release = ["rufus-4.16.exe", "rufus-4.16.exe.sig", "rufus-4.16_arm64.exe", "rufus-4.16_arm64.exe.sig", "rufus-4.16p.exe", "rufus-4.16p.exe.sig"];
+        var app = new AppEntry { Name = "Rufus", Exe = exe };
+        FileMatch m = FileMatch.Find(app, [.. release.Select(n => new ReleaseAsset(n, "https://dl.example/" + n))], Architecture.X64);
+        Assert.Equal(suggested, m.Suggested?.Name);
+        Assert.Equal(["rufus-4.16.exe", "rufus-4.16_arm64.exe", "rufus-4.16p.exe"], m.Files.Select(a => a.Name));
+    }
+
     [Theory(DisplayName = "X-55: a name that differs only in numbers and signs is the same file: '<now>'")]
     [InlineData("7z2605-x64.exe", "26.05", "7z2606-x64.exe", "7z2606.exe", "7z2606-arm64.exe", "7z2606-x64.msi")]
     [InlineData("Colorpicker-Setup-2.2.2.exe", "2.2.2", "Colorpicker.Setup.2.3.0.exe")]
