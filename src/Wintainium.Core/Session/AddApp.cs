@@ -510,7 +510,10 @@ public sealed partial class AddApp
             string copy = Path.Combine(dir, Path.GetFileName(file));
             Writing(copy);
             File.Copy(file, copy, overwrite: true);
-            method = "download";
+            // an entry of the list that replaces its .exe goes on doing that (X-62)
+            bool replaces = copy.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                && plan.Replaces?.Update.Contains(ExeInstaller.Method, StringComparer.OrdinalIgnoreCase) == true;
+            method = replaces ? ExeInstaller.Method : "download";
         }
 
         log.Write($"  Installed into {dir}", LogColor.Green);

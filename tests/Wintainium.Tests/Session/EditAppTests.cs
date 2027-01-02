@@ -314,10 +314,19 @@ public sealed class EditAppTests : IDisposable
     {
         EditApp edit = OpenA(""", "update": ["page", "mystery", "download"]""");
         IReadOnlyList<MethodChoice> all = edit.Methods();
-        Assert.Equal(["page", "mystery", "download", "zip", "installer", "inapp"], all.Select(m => m.Method));
-        Assert.Equal([true, false, false, false, false, false], all.Select(m => m.First));
+        Assert.Equal(["page", "mystery", "download", "zip", "installer", "replace", "inapp"], all.Select(m => m.Method));
+        Assert.Equal([true, false, false, false, false, false, false], all.Select(m => m.First));
         Assert.Equal("mystery", all[1].Label);
         Assert.Equal("Pick a way to update.", edit.Check(edit.Start with { Methods = [] }));
+    }
+
+    [Fact]
+    public void Replace_is_offered_for_an_exe_with_release_files()
+    {
+        Assert.Contains(OpenA().Methods(), m => m is { Method: "replace", Label: "replace file" });
+        Assert.DoesNotContain(OpenA(""", "installedTag": "v1" """).Methods(), m => m.Method == "replace");
+        Assert.DoesNotContain(Open("""{ "name": "J", "exe": "j.jar", "source": "github", "repo": "o/j" }""").Methods(), m => m.Method == "replace");
+        Assert.DoesNotContain(Open("""{ "name": "I", "exe": "i.exe", "source": "itch", "url": "https://x.itch.io/i" }""").Methods(), m => m.Method == "replace");
     }
 
     [Theory]

@@ -332,7 +332,7 @@ public sealed class UndoTests : IDisposable
         rig.Prompts.Choices.Enqueue(1);
         Assert.Equal(undone, u.Undo(row));
         Assert.Equal("vsync=0", Text(changed));
-        Assert.Contains(undone ? "1 file(s) had changed after the update" : "was changed after its last zip update", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Contains(undone ? "1 file(s) had changed after the update" : "was changed after its last update", rig.Log.AllText, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "X-28: an undo that was cut short is finished by the next one")]
@@ -381,7 +381,7 @@ public sealed class UndoTests : IDisposable
         AppList list = List();
         AppRow row = Row(list);
         Assert.Null(UndoUpdate.Find(row.Entry, out string why));
-        Assert.Contains("There is no zip update of Tool to undo", why, StringComparison.Ordinal);
+        Assert.Contains("There is no update of Tool to undo", why, StringComparison.Ordinal);
 
         Updater u = await UpdateAsync(list, row, ("Tool.exe", "new"));
         Assert.NotNull(UndoUpdate.Find(row.Entry, out why));
@@ -398,7 +398,7 @@ public sealed class UndoTests : IDisposable
         // the app updated itself
         Later("Tool.exe", "newer");
         Assert.Null(UndoUpdate.Find(row.Entry, out why));
-        Assert.Contains("was changed after its last zip update", why, StringComparison.Ordinal);
+        Assert.Contains("was changed after its last update", why, StringComparison.Ordinal);
         Assert.False(u.Undo(row));
         Assert.Empty(rig.Prompts.Asked);
     }

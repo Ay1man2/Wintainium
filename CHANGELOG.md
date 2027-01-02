@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+### Added
+- Apps that are one `.exe` can be updated in place. In **Edit**, pick **replace file**: **UPDATE** then puts the new `.exe` where the old one is, so your shortcuts open the new version. The old file is backed up and **Undo last update** brings it back. Nothing else in the folder is touched, and a download that looks like a setup is never put in place.
+
 ### Changed
 - **Add app** uses the program's own name when it has a fitting one, such as "Rufus" instead of "rufus" from the link. A name you type is kept, and the apps already in your list keep their names.
+- **Which file?** starts with the file that has the same name as your app, apart from the version, and no longer lists signature and checksum files.
+
+### Fixed
+- **Update all** no longer lists an app as finished when its new file was only downloaded.
 
 ## v0.8.1 - 2026-12-31
 

@@ -31,8 +31,9 @@ public sealed partial record FileMatch(FoundBy By, IReadOnlyList<ReleaseAsset> F
         IReadOnlyList<ReleaseAsset> found = FileRules.Matching(rule, assets);
         if (rule.Length == 0)
         {
+            found = WithoutProofs(found);
             // the person can still pick any file, unless there is nothing at all for this PC
-            return FileSystems.NothingForThisPc(app, found, os) ? new(FoundBy.Rule, [], null) : new(FoundBy.Rule, found, AssetRanking.Suggested(found, os));
+            return FileSystems.NothingForThisPc(app, found, os) ? new(FoundBy.Rule, [], null) : new(FoundBy.Rule, found, Likely(app, found, os));
         }
 
         int matching = found.Count;
@@ -42,7 +43,7 @@ public sealed partial record FileMatch(FoundBy By, IReadOnlyList<ReleaseAsset> F
         bool onlySpare = found.Count < matching && found.All(a => FileSystems.IsSpare(app, a.Name));
         if (found.Count > 0 && !onlySpare)
         {
-            return new(FoundBy.Rule, found, AssetRanking.Suggested(found, os));
+            return new(FoundBy.Rule, found, Likely(app, found, os));
         }
 
         IReadOnlyList<ReleaseAsset> usable = [.. FileSystems.ForThisPc(app, FileRules.Matching("", assets), os)
@@ -64,6 +65,29 @@ public sealed partial record FileMatch(FoundBy By, IReadOnlyList<ReleaseAsset> F
         IReadOnlyList<ReleaseAsset> ordered = [.. AssetRanking.Order(alike, os), .. AssetRanking.Order([.. usable.Except(alike)], os)];
         return new(FoundBy.Guess, ordered, AssetRanking.Suggested(alike, os));
     }
+
+    /// <summary>
+    /// The file to start with (X-65): the one called like the app's own program apart from the version, so
+    /// rufus-4.15.exe gets rufus-4.16.exe and not rufus-4.16p.exe; else the best one for this PC.
+    /// </summary>
+    private static ReleaseAsset? Likely(AppEntry app, IReadOnlyList<ReleaseAsset> found, Architecture os)
+    {
+        string program = app.Exe[(app.Exe.LastIndexOfAny(['\\', '/']) + 1)..];
+        bool takesExe = app.Update[0].ToLowerInvariant() is ExeInstaller.Method or "download"; // the others unpack or run a file
+        return takesExe && program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            && found.Where(a => AssetRanking.RunsHere(a.Name, os) && FileRules.SameApartFromNumbers(a.Name, program)).ToArray() is [ReleaseAsset same]
+            ? same : AssetRanking.Suggested(found, os);
+    }
+
+    /// <summary>Without signature and checksum files, which are never an app, unless there is nothing else.</summary>
+    private static IReadOnlyList<ReleaseAsset> WithoutProofs(IReadOnlyList<ReleaseAsset> files)
+    {
+        ReleaseAsset[] rest = [.. files.Where(a => !Proof().IsMatch(a.Name))];
+        return rest.Length > 0 ? rest : files;
+    }
+
+    [GeneratedRegex(@"\.(sig|asc|minisig|sha\d*|sha\d*sums?|md5)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Proof();
 
     [GeneratedRegex(@"\.(zip|7z)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Archive();

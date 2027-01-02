@@ -55,6 +55,11 @@ public static class AssetPicker
 
         // Best match for this PC first, so it can start selected when it clearly beats the rest; every file stays on the list.
         IReadOnlyList<ReleaseAsset> ordered = match.By == FoundBy.Guess ? match.Files : AssetRanking.Order(match.Files, os);
+        if (match.Suggested is ReleaseAsset first)
+        {
+            ordered = [first, .. ordered.Where(a => a != first)];
+        }
+
         string[] items = [.. ordered.Select(a => a.Name)];
         bool suggested = match.Suggested is not null;
         if (suggested)

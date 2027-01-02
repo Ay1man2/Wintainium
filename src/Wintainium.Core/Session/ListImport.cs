@@ -40,7 +40,7 @@ public sealed partial class ListImport
     private const int MaxApps = 2000;
     private const int MaxTags = 20;
 
-    private static readonly string[] Methods = ["emudeck", "inapp", "installer", "zip", "download", "page"];
+    private static readonly string[] Methods = ["emudeck", "inapp", "installer", "zip", "replace", "download", "page"];
 
     private ListImport(string problem) => Problem = problem;
 
@@ -357,6 +357,7 @@ public sealed partial class ListImport
             to.Json.SetField("graceDays", days);
         }
 
+        to.RenameFile = from.RenameFile;
         to.Tags = [.. from.Tags.Select(t => AppTags.Limit(Plain(t, 100).Replace(',', ' ')).Trim()).Take(MaxTags)];
         if (Plain(from.Note, 500) is { Length: > 0 } note)
         {
