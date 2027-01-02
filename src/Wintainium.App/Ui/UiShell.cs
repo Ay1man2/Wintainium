@@ -30,7 +30,11 @@ public sealed class UiShell : IShell
 
     public void OpenFolder(string folder) => OnUi(() => inner.OpenFolder(folder));
 
-    public bool IsRunning(string processName) => inner.IsRunning(processName);
+    public bool IsRunning(string exe) => inner.IsRunning(exe);
+
+    public bool RunsAsAdministrator(string exe) => inner.RunsAsAdministrator(exe);
+
+    public void AskToClose(string exe) => inner.AskToClose(exe);
 
     private void OnUi(Action action)
     {

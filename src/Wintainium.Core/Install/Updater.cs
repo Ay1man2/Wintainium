@@ -61,7 +61,7 @@ public sealed class Updater
             method = row.Methods[i];
         }
 
-        await TryMethodAsync(row, method, yes: false, cancel).ConfigureAwait(false);
+        await CloseAndRunAsync(row, method, yes: false, cancel).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -74,18 +74,96 @@ public sealed class Updater
         ctx.Log.Write("");
         ctx.Log.Write($"{row.App}: installed {row.Installed}, latest {row.Latest} ({row.Released})", LogColor.Cyan);
         string method = row.Methods[0];
+        await CloseAndRunAsync(row, method, yes: method.Equals("zip", StringComparison.OrdinalIgnoreCase), cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// X-64: offers to close the app when it is open, before anything is downloaded, runs the method and opens the
+    /// app again, also when the update failed.
+    /// </summary>
+    private async Task CloseAndRunAsync(AppRow row, string method, bool yes, CancellationToken cancel)
+    {
+        bool reopen = false;
         if (ChangesFiles(method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell))
         {
-            ctx.Log.Write($"  {row.App} is running. Close it and try again.", LogColor.Red);
+            OpenApp? open = CanClose(row, method) ? Open(row) : null;
+            if (open is null || !ctx.Prompts.CloseApps(new CloseQuestion([open], ctx.Shell, several: false)))
+            {
+                ctx.Log.Write($"  {row.App} is running. Close it and try again.", LogColor.Red);
+                return;
+            }
+
+            reopen = !open.AsAdministrator;
+        }
+
+        try
+        {
+            await TryMethodAsync(row, method, yes, cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (reopen)
+            {
+                Reopen(row);
+            }
+        }
+    }
+
+    private OpenApp Open(AppRow row) => new(row.App, row.Entry.ExpandedExe, ctx.Shell.RunsAsAdministrator(row.Entry.ExpandedExe));
+
+    /// <summary>Not Wintainium itself, and not an app that only opens EmuDeck: that one has to stay closed until EmuDeck is done.</summary>
+    private bool CanClose(AppRow row, string method) =>
+        !row.Entry.IsSelf && (!method.Equals("emudeck", StringComparison.OrdinalIgnoreCase) || EmuDeckBridge.UpdatesHere(row.Entry, ctx));
+
+    /// <summary>Opens an app that was closed for its update. The list has its path, which the update may have changed.</summary>
+    private void Reopen(AppRow row)
+    {
+        AppEntry app = list?.Find(row.App) ?? row.Entry;
+        string exe = app.ExpandedExe;
+        if (!File.Exists(exe) || ctx.Shell.IsRunning(exe))
+        {
             return;
         }
 
-        await TryMethodAsync(row, method, yes: method.Equals("zip", StringComparison.OrdinalIgnoreCase), cancel).ConfigureAwait(false);
+        try
+        {
+            if (ctx.Shell.TryStart(exe, Path.GetDirectoryName(exe) ?? "", ctx.Log))
+            {
+                ctx.Log.Write($"  Opened {row.App} again.");
+            }
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        {
+            ctx.Log.Write($"  Could not open {row.App} again: {ex.Message}", LogColor.Yellow);
+        }
+    }
+
+    /// <summary>One box for all the open apps of Update all, before the first download. The apps to open again at the end, and the programs to leave alone.</summary>
+    private (List<AppRow> Reopen, List<string> Skip) CloseForUpdateAll(IEnumerable<AppRow> rows)
+    {
+        var open = new List<(AppRow Row, OpenApp App)>();
+        foreach (AppRow row in rows)
+        {
+            if (ChangesFiles(row.Methods[0]) && CanClose(row, row.Methods[0]) && ZipInstaller.IsRunning(row.Entry, ctx.Shell)
+                && !open.Any(o => EntryEdits.SamePath(o.App.Exe, row.Entry.ExpandedExe)))
+            {
+                open.Add((row, Open(row)));
+            }
+        }
+
+        if (open.Count > 0)
+        {
+            ctx.Prompts.CloseApps(new CloseQuestion([.. open.Select(o => o.App)], ctx.Shell, several: true));
+        }
+
+        // what is still open now was skipped. It stays out of the run, also when it closes before its turn
+        var skip = open.Where(o => ctx.Shell.IsRunning(o.App.Exe)).Select(o => o.App.Exe).ToList();
+        return ([.. open.Where(o => !o.App.AsAdministrator && !skip.Contains(o.App.Exe)).Select(o => o.Row)], skip);
     }
 
     /// <summary>
     /// One tick list of every outdated app, then each ticked one in turn by its first method, without the
-    /// confirmations inside; leftover files are only logged. Running apps are skipped; one that fails doesn't stop the others. Cancel ends the run.
+    /// confirmations inside; leftover files are only logged. Apps that stay open are skipped; one that fails doesn't stop the others. Cancel ends the run.
     /// </summary>
     public async Task UpdateAllAsync(IReadOnlyList<AppRow> rows, CancellationToken cancel = default)
     {
@@ -114,6 +192,7 @@ public sealed class Updater
         // goes last of all: it closes Wintainium, which would end the run
         AppRow[] order = [.. ticked.Select(i => todo[i]).OrderBy(r => !UsesInstaller(r) ? 0 : r.Entry.IsSelf ? 2 : 1)];
         string[] setups = [.. order.Where(IsSetup).Select(r => r.App)];
+        (List<AppRow> reopen, List<string> skip) = CloseForUpdateAll(order);
         foreach (AppRow row in order)
         {
             if (cancel.IsCancellationRequested)
@@ -125,7 +204,7 @@ public sealed class Updater
             string method = row.Methods[0];
             ctx.Log.Write("");
             ctx.Log.Write($"{row.App}: {row.Installed} to {row.Latest}, {StatusEngine.MethodLabel(method)}", LogColor.Cyan);
-            if (ChangesFiles(method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell))
+            if (ChangesFiles(method) && (skip.Any(s => EntryEdits.SamePath(s, row.Entry.ExpandedExe)) || ZipInstaller.IsRunning(row.Entry, ctx.Shell)))
             {
                 ctx.Log.Write($"  {row.App} is running. Skipped.", LogColor.Yellow);
                 running.Add(row.App);
@@ -144,7 +223,14 @@ public sealed class Updater
                 ctx.Log.Write($"  Error: {ex.Message}", LogColor.Red);
             }
 
-            (result switch { UpdateResult.Done => method.Equals("download", StringComparison.OrdinalIgnoreCase) ? downloaded : done, UpdateResult.Running => running, _ => failed }).Add(row.App);
+            (result switch { UpdateResult.Done => InPlace.IsDownload(row.Entry.Update[0]) ? downloaded : done, UpdateResult.Running => running, _ => failed }).Add(row.App);
+        }
+
+        // at the end, so Windows' own question about a new program doesn't hold up the other updates
+        if (reopen.Count > 0)
+        {
+            ctx.Log.Write("");
+            reopen.ForEach(Reopen);
         }
 
         ctx.Log.Write("");
@@ -186,7 +272,8 @@ public sealed class Updater
         string question = $"Undo the update of {row.App} from {from} to {to}?";
         bool latest = row.LatestTag.Length == 0 || string.Equals(row.LatestTag, to, StringComparison.OrdinalIgnoreCase);
         bool? skip = null;
-        if (latest && SkippedVersion.CannotSkip(app, to) is null)
+        // a paused app is offered nothing, so there is nothing to skip (X-70)
+        if (latest && !app.Paused && SkippedVersion.CannotSkip(app, to) is null)
         {
             int? pick = ctx.Prompts.Choose(question, [$"Undo, and skip {to} until a newer version is out", $"Undo, and keep offering {to}"], enterPicks: 0);
             if (pick is null)
@@ -315,7 +402,7 @@ public sealed class Updater
                     // X-60: the new exe closes this window, so there is nothing to wait for. After Update all it asks
                     // first, so the results stay readable
                     bool Start() => ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log);
-                    log.Write(row.Status == Statuses.Update ? $"  {row.App} closes and opens again with the new version." : $"  Starting {Path.GetFileName(file)}.", LogColor.Cyan);
+                    log.Write(row.StatusBeforePause == Statuses.Update ? $"  {row.App} closes and opens again with the new version." : $"  Starting {Path.GetFileName(file)}.", LogColor.Cyan);
                     if (!(yes ? Start() : OwnUpdate.StartAgreed(Start)))
                     {
                         return UpdateResult.NotDone;
@@ -355,11 +442,26 @@ public sealed class Updater
             }
 
             case ExeInstaller.Method:
+            case "download":
             {
-                (string? file, string newRule) = await GetFileAsync(row, cancel, ExeInstaller.DownloadFolder(app, ctx.DownloadDir)).ConfigureAwait(false);
+                bool replace = !InPlace.IsDownload(method);
+                (string? file, string newRule) = await GetFileAsync(row, cancel, asset =>
+                {
+                    // nobody picked "replace" yet (X-63): a file that isn't clearly the app itself is only downloaded
+                    replace = replace && (!InPlace.IsUnasked(app) || InPlace.Fits(app.ExpandedExe, asset.Name));
+                    return !replace ? ctx.DownloadDir : AgreeOnName(row, asset.Name) ? ExeInstaller.DownloadFolder(app, ctx.DownloadDir) : null;
+                }).ConfigureAwait(false);
                 if (file is null)
                 {
                     return UpdateResult.NotDone;
+                }
+
+                if (!replace)
+                {
+                    log.Write($"  Saved to {file}");
+                    ctx.Shell.ShowInExplorer(file);
+                    Remember(row, newRule);
+                    return UpdateResult.Done;
                 }
 
                 string old = row.Entry.ExpandedExe;
@@ -368,24 +470,11 @@ public sealed class Updater
                 {
                     SaveInstalledRelease(row, replaced: true);
 
+                    KeepReplacing(row, app.RenameFile);
                     Remember(row, newRule);
                 }
 
                 return result;
-            }
-
-            case "download":
-            {
-                (string? file, string newRule) = await GetFileAsync(row, cancel).ConfigureAwait(false);
-                if (file is null)
-                {
-                    return UpdateResult.NotDone;
-                }
-
-                log.Write($"  Saved to {file}");
-                ctx.Shell.ShowInExplorer(file);
-                Remember(row, newRule);
-                return UpdateResult.Done;
             }
 
             default:
@@ -443,7 +532,8 @@ public sealed class Updater
     public async Task<string?> GetAssetFileAsync(AppRow row, CancellationToken cancel = default) => (await GetFileAsync(row, cancel).ConfigureAwait(false)).File;
 
     /// <summary><see cref="GetAssetFileAsync"/>, with the rule to save when the person picked the file.</summary>
-    private async Task<(string? File, string NewRule)> GetFileAsync(AppRow row, CancellationToken cancel, string? folder = null)
+    /// <param name="folderFor">Where the chosen file goes, or null when the person cancelled; the download folder without it.</param>
+    private async Task<(string? File, string NewRule)> GetFileAsync(AppRow row, CancellationToken cancel, Func<ReleaseAsset, string?>? folderFor = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         ILog log = ctx.Log;
@@ -466,7 +556,13 @@ public sealed class Updater
             return (null, "");
         }
 
-        folder ??= ctx.DownloadDir;
+        string? folder = folderFor is null ? ctx.DownloadDir : folderFor(asset);
+        if (folder is null)
+        {
+            log.Write("  Cancelled.");
+            return (null, "");
+        }
+
         string? file = DownloadPaths.GetSafe(folder, asset.Name);
         if (file is null)
         {
@@ -556,6 +652,62 @@ public sealed class Updater
             // the update itself worked; the question just comes again next time
             entry.Asset = before;
             ctx.Log.Write($"  Could not remember the file you picked: {ex.Message}", LogColor.Yellow);
+        }
+    }
+
+    /// <summary>
+    /// Asks once what the program is called after an update (X-63), when its name has a version in it and the new file
+    /// has another name. The answer is saved before the download, so a failed update doesn't ask again. False when cancelled.
+    /// </summary>
+    private bool AgreeOnName(AppRow row, string newFile)
+    {
+        AppEntry app = row.Entry;
+        if (app.RenameFile is not null || !InPlace.IsProgram(newFile) || !File.Exists(app.ExpandedExe) || newFile.Equals(Path.GetFileName(app.ExpandedExe), StringComparison.OrdinalIgnoreCase)
+            || RenameQuestion.For(row.App, app.ExpandedExe, newFile) is not RenameQuestion question)
+        {
+            return true;
+        }
+
+        if (ctx.Prompts.RenameFile(question with { From = row.InstalledCell.Text, To = row.LatestCell.Text.Replace(VersionText.CachedMark, "", StringComparison.Ordinal) }) is not bool rename)
+        {
+            return false;
+        }
+
+        KeepReplacing(row, rename);
+        return true;
+    }
+
+    /// <summary>Saves that an app is updated in place, and what its file is called.</summary>
+    private void KeepReplacing(AppRow row, bool? rename)
+    {
+        bool changed = false;
+        foreach (AppEntry e in new[] { row.Entry, list?.Find(row.App) }.OfType<AppEntry>().Distinct())
+        {
+            if (InPlace.IsUnasked(e))
+            {
+                e.Update = InPlace.Replacing(e.Update);
+                changed = true;
+            }
+
+            if (e.RenameFile != rename)
+            {
+                e.RenameFile = rename;
+                changed = true;
+            }
+        }
+
+        if (!changed || list is null)
+        {
+            return;
+        }
+
+        try
+        {
+            list.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ctx.Log.Write($"  Could not remember how {row.App} is updated: {ex.Message}", LogColor.Yellow);
         }
     }
 

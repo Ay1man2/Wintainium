@@ -274,6 +274,7 @@ public partial class AddWindow : BoxWindow
         if (p is null)
         {
             GoButton.IsEnabled = false;
+            NamePanel.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -297,7 +298,7 @@ public partial class AddWindow : BoxWindow
 
             EVersion.Text = r is null ? "" : $"Latest version: {version}";
             EVersion.Visibility = When(r is not null);
-            NameBox.Text = p.Name.Length > 0 ? p.Name : p.Source.ShortName;
+            NameBox.Text = p.Name.Length > 0 ? p.Name : p.AppName;
             PreCheck.IsChecked = p.Prerelease;
             PreCheck.Visibility = When(p.Source.Source == "github");
             HavePanel.Visibility = When(!p.InstalledOnly);
@@ -310,7 +311,8 @@ public partial class AddWindow : BoxWindow
             EPickFile.IsEnabled = p.Release.Files.Count > 1;
             SetupCheck.IsChecked = p.IsSetup;
             SetupCheck.Visibility = When(p.CanBeEither);
-            FolderFields.Visibility = AskMain.Visibility = PackCheck.Visibility = When(!p.IsSetup);
+            FolderFields.Visibility = When(!p.IsSetup);
+            AskMain.Visibility = PackCheck.Visibility = When(!p.IsSetup && !p.CanBeEither); // an .exe isn't unpacked
             AskMain.IsChecked = p.AskMainProgram;
             PackCheck.IsChecked = p.PackWithoutProgram;
             HaveHead.Text = p.InstalledOnly ? "The game's .exe on this PC" : "The app's .exe, or a mod's folder";
@@ -339,14 +341,29 @@ public partial class AddWindow : BoxWindow
         }
 
         int mine = ++checks;
-        (string? missing, bool folder, bool inUse, string? listed) = await Task.Run(() =>
-            (p.Missing(), p.AlreadyInstalled && p.IsFolder, !p.AlreadyInstalled && !p.IsSetup && p.FolderInUse, add.AlreadyListed(p)));
+        (string? missing, bool folder, bool inUse, RenameQuestion? name, string own) = await Task.Run(() =>
+            (p.Missing(), p.AlreadyInstalled && p.IsFolder, !p.AlreadyInstalled && !p.IsSetup && p.FolderInUse, p.NameQuestion(), add.ProgramNameOf(p)));
         if (mine != checks || work is not null)
         {
             return;
         }
 
+        if (own != p.ProgramName)
+        {
+            p.ProgramName = own;
+            if (p.Name.Length == 0)
+            {
+                // the picked program's own name, until the person types one
+                filling = true;
+                NameBox.Text = p.AppName;
+                filling = false;
+            }
+        }
+
+        string? listed = add.AlreadyListed(p);
+
         GoButton.IsEnabled = missing is null;
+        AskName(p, missing is null ? name : null);
         IsLatest.Visibility = When(folder && p.Release.Latest is not null);
         Say(string.Join("\n", new[]
         {
@@ -354,6 +371,30 @@ public partial class AddWindow : BoxWindow
             listed is null ? null : $"{listed} is already in your list. This adds another entry.",
             missing is null && inUse ? "The install folder already has files in it. You will be asked before anything is replaced." : null,
         }.Where(t => t is not null)), Palette.Amber);
+    }
+
+    /// <summary>"What should the file be called after an update?", in the summary and among the fields (X-63).</summary>
+    private void AskName(AddPlan p, RenameQuestion? question)
+    {
+        NamePanel.Visibility = When(question is not null);
+        if (question is null)
+        {
+            return;
+        }
+
+        FileNames.Show(question);
+        p.RenameFile ??= false;
+        FileNames.RenameFile = p.RenameFile.Value;
+        SameFolder.Text = $"Updates go into this same folder: {question.Folder}";
+        SameFolder.Visibility = When(p.AlreadyInstalled);
+    }
+
+    private void FileNames_Changed(object? sender, EventArgs e)
+    {
+        if (plan is { RenameFile: not null } p)
+        {
+            p.RenameFile = FileNames.RenameFile;
+        }
     }
 
     /// <summary>Shows a message: under the link while there is no summary yet, else under the summary.</summary>

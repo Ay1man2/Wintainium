@@ -266,7 +266,7 @@ public static partial class ZipInstaller
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(shell);
         string exe = app.ExpandedExe;
-        return Path.GetExtension(exe).Equals(".exe", StringComparison.OrdinalIgnoreCase) && shell.IsRunning(Path.GetFileNameWithoutExtension(exe));
+        return Path.GetExtension(exe).Equals(".exe", StringComparison.OrdinalIgnoreCase) && shell.IsRunning(exe);
     }
 
     /// <summary>Most leftover files listed by name; the rest are counted.</summary>

@@ -70,6 +70,28 @@ public sealed class FakePrompts : IUserPrompts
         return Setup(question);
     }
 
+    /// <summary>Answers about the file's name after an update; null is Cancel.</summary>
+    public Queue<bool?> Renames { get; } = new();
+
+    public List<RenameQuestion> RenamesAsked { get; } = [];
+
+    public bool? RenameFile(RenameQuestion question)
+    {
+        RenamesAsked.Add(question);
+        return Renames.Count > 0 ? Renames.Dequeue() : null;
+    }
+
+    /// <summary>What the person does in the box that closes open apps. By default they press Cancel.</summary>
+    public Func<CloseQuestion, bool> Close { get; set; } = _ => false;
+
+    public List<CloseText> ClosesAsked { get; } = [];
+
+    public bool CloseApps(CloseQuestion question)
+    {
+        ClosesAsked.Add(question.Start);
+        return Close(question);
+    }
+
     /// <summary>Typed answers; null is Cancel.</summary>
     public Queue<string?> Answers { get; } = new();
 
@@ -134,7 +156,26 @@ public sealed class FakeShell : IShell
     /// <summary>When set, every program counts as running after this many more checks.</summary>
     public int? StartsAfterChecks { get; set; }
 
-    public bool IsRunning(string processName)
+    /// <summary>Programs that stay open when they are asked to close.</summary>
+    public HashSet<string> StaysOpen { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public HashSet<string> Administrator { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<string> AskedToClose { get; } = [];
+
+    public bool RunsAsAdministrator(string exe) => Administrator.Contains(Path.GetFileNameWithoutExtension(exe));
+
+    public void AskToClose(string exe)
+    {
+        string name = Path.GetFileNameWithoutExtension(exe);
+        AskedToClose.Add(name);
+        if (!StaysOpen.Contains(name))
+        {
+            Running.Remove(name);
+        }
+    }
+
+    public bool IsRunning(string exe)
     {
         if (StartsAfterChecks is int left)
         {
@@ -142,7 +183,7 @@ public sealed class FakeShell : IShell
             return left == 0;
         }
 
-        return Running.Contains(processName);
+        return Running.Contains(Path.GetFileNameWithoutExtension(exe));
     }
 }
 

@@ -63,7 +63,7 @@
     <TextBlock x:Name="LinkNote" Grid.Row="2" Style="{StaticResource Message}" VerticalAlignment="Top"/>
     <Border x:Name="Card" Grid.Row="2" Background="#181825" CornerRadius="8" Margin="0,0,0,4" Visibility="Collapsed">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Margin="16,14">
+        <StackPanel Margin="16,14">
           <!-- what will happen, in short -->
           <DockPanel x:Name="SummaryPanel" LastChildFill="True" VerticalAlignment="Top">
             <Button x:Name="EditButton" DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource BoxButton}" Content="Edit" Margin="12,0,0,0"
@@ -134,7 +134,13 @@
               <CheckBox x:Name="IsLatest" Style="{StaticResource Tick}" Margin="-2,4,-2,0" Checked="Answer_Changed" Unchecked="Answer_Changed"/>
             </StackPanel>
           </StackPanel>
-        </Grid>
+
+          <!-- for one .exe with a version in its name -->
+          <StackPanel x:Name="NamePanel" Margin="0,12,0,0" Visibility="Collapsed">
+            <TextBlock x:Name="SameFolder" Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,0,0,12"/>
+            <ui:FileNameChoice x:Name="FileNames" Changed="FileNames_Changed"/>
+          </StackPanel>
+        </StackPanel>
       </ScrollViewer>
     </Border>
 

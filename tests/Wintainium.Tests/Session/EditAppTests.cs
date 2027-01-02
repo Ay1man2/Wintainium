@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Wintainium.Core;
 using Wintainium.Core.Data;
+using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
 using Wintainium.Core.Session;
@@ -53,7 +54,7 @@ public sealed class EditAppTests : IDisposable
             Latest = tag,
             LatestTag = tag,
             Released = "",
-            Methods = e.Update,
+            Methods = InPlace.Methods(e, assets ?? [], () => []),
             Page = "",
             Exe = e.ExpandedExe,
             Assets = assets ?? [],
@@ -327,6 +328,52 @@ public sealed class EditAppTests : IDisposable
         Assert.DoesNotContain(OpenA(""", "installedTag": "v1" """).Methods(), m => m.Method == "replace");
         Assert.DoesNotContain(Open("""{ "name": "J", "exe": "j.jar", "source": "github", "repo": "o/j" }""").Methods(), m => m.Method == "replace");
         Assert.DoesNotContain(Open("""{ "name": "I", "exe": "i.exe", "source": "itch", "url": "https://x.itch.io/i" }""").Methods(), m => m.Method == "replace");
+    }
+
+    [Theory]
+    [InlineData("download", "replace", null, false)]
+    [InlineData("download", "replace", true, true)]
+    [InlineData("zip", "download", null, false)] // chosen here, so the next update leaves it
+    [InlineData("download", "zip", null, null)]
+    public void Choosing_how_a_single_exe_updates_settles_its_name(string from, string to, bool? tick, bool? saved)
+    {
+        EditApp edit = OpenA($$""", "update": ["{{from}}"]""", broad: []);
+        Assert.Null(edit.Start.RenameFile);
+        Assert.True(edit.Save(edit.Start with { Methods = [to], RenameFile = tick }));
+        AppEntry e = session!.List.Entries[0];
+        Assert.Equal([to], e.Update);
+        Assert.Equal(saved, e.RenameFile);
+    }
+
+    [Theory]
+    [InlineData(null, "download", false)] // download can be kept before the first update
+    [InlineData(true, "replace", true)]
+    public void An_app_that_will_be_replaced_shows_it_and_can_stay_on_download(bool? tick, string method, bool rename)
+    {
+        EditApp edit = OpenA(""", "update": ["download", "page"]""", [new ReleaseAsset("a-1.3.exe", "https://x/a-1.3.exe")], broad: []);
+        Assert.Equal(["replace", "page"], edit.Start.Methods);
+        Assert.True(edit.Save(edit.Start with { Methods = [method, "page"], RenameFile = tick }));
+        AppEntry e = session!.List.Entries[0];
+        Assert.Equal([method, "page"], e.Update);
+        Assert.Equal(rename, e.RenameFile);
+    }
+
+    [Fact]
+    public void Another_change_leaves_the_question_about_the_name_open()
+    {
+        EditApp edit = OpenA(""", "update": ["download", "page"]""", [new ReleaseAsset("a-1.3.exe", "https://x/a-1.3.exe")], broad: []);
+        Assert.True(edit.Save(edit.Start with { GraceDays = 9 }));
+        Assert.Equal(["download", "page"], session!.List.Entries[0].Update);
+        Assert.Null(session.List.Entries[0].RenameFile);
+    }
+
+    [Fact]
+    public void The_rename_tick_alone_is_saved()
+    {
+        EditApp edit = OpenA(""", "update": ["replace"], "renameFile": true""");
+        Assert.True(edit.Start is { Replaces: true, RenameFile: true });
+        Assert.True(edit.Save(edit.Start with { RenameFile = false }));
+        Assert.False(session!.List.Entries[0].RenameFile);
     }
 
     [Theory]

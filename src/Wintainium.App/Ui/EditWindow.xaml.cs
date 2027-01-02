@@ -93,6 +93,8 @@ public partial class EditWindow : BoxWindow
         string[] also = [.. form.Methods.Skip(1).Select(m => methods.First(c => c.Method == m).Label)];
         AlsoBox.Text = also.Length > 0 ? string.Join(", ", also) : "Nothing else";
         AlsoButton.IsEnabled = form.Methods.Count > 0;
+        RenameCheck.Visibility = Show(form.Replaces);
+        RenameCheck.IsChecked = form.RenameFile == true;
         GraceBox.Text = edit.GraceDays(form).First(g => g.Days == form.GraceDays).Label;
         Problem.Text = "";
 
@@ -242,6 +244,15 @@ public partial class EditWindow : BoxWindow
         var picked = (MethodChoice)((RadioButton)sender).DataContext;
         form = form with { Methods = EditApp.PutFirst(offered, picked.Method) };
         ShowForm();
+    }
+
+    private void Rename_Changed(object sender, RoutedEventArgs e)
+    {
+        bool rename = RenameCheck.IsChecked == true;
+        if (ready && rename != (form.RenameFile == true))
+        {
+            form = form with { RenameFile = rename };
+        }
     }
 
     /// <summary>Shows or hides the settings most apps never need.</summary>
