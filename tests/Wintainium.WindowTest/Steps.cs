@@ -425,6 +425,9 @@ internal static class Steps
         app.WaitForApps([SampleData.Updatable, SampleData.Single, .. SampleData.InListOrder.Skip(1)]);
         string before = data.Saved(SampleData.Single)!.ToJsonString();
         app.PickFromMenu(SampleData.Single, "Update");
+        AutomationElement how = app.Dialog($"How do you want to update {SampleData.Single}?");
+        True(AppWindow.Selected(how) == "replace file", $"the first way should be replace file, not \"{AppWindow.Selected(how)}\"");
+        app.Press(how, "Confirm");
         AutomationElement name = app.Dialog("What should the file be called after an update?");
         app.WaitForText(name, $"It stays {SampleData.SingleFile}.");
         app.WaitForText(name, "For example tin-whistle-1.3.exe.");
