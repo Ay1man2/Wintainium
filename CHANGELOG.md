@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Add app** uses the program's own name when it has a fitting one, such as "Rufus" instead of "rufus" from the link. A name you type is kept, and the apps already in your list keep their names.
+
 ## v0.8.1 - 2026-12-31
 
 ### Added

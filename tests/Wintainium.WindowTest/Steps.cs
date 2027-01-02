@@ -212,7 +212,15 @@ internal static class Steps
         True(!AppWindow.IsOn(add, "Add"), "Add is on before the program is picked");
         app.Type(add, "HaveBox", data.AnyProgram);
         app.WaitFor("Add to be on", () => AppWindow.IsOn(add, "Add"));
+        True(app.ValueOf(add, "NameBox") == "tin-whistle", $"a program without a name of its own changed the name to \"{app.ValueOf(add, "NameBox")}\"");
         app.Shot("have-it");
+        // Windows' own Notepad: its product name is Windows, its description fits its file name
+        app.Type(add, "HaveBox", Path.Combine(Environment.SystemDirectory, "notepad.exe"));
+        app.WaitFor("the program's own name", () => app.ValueOf(add, "NameBox") == "Notepad");
+        app.Type(add, "NameBox", "My whistle");
+        app.Type(add, "HaveBox", data.AnyProgram);
+        app.WaitFor("Add to be on again", () => AppWindow.IsOn(add, "Add"));
+        True(app.ValueOf(add, "NameBox") == "My whistle", $"a typed name was replaced by \"{app.ValueOf(add, "NameBox")}\"");
         app.Answer(add, "Cancel");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
