@@ -5,7 +5,7 @@ using Wintainium.Core.Json;
 namespace Wintainium.Core.Status;
 
 /// <summary>
-/// X-70: the release Wintainium itself installed, saved in the entry's "installedRelease". It tells two releases
+/// X-71: the release Wintainium itself installed, saved in the entry's "installedRelease". It tells two releases
 /// apart that came out within the grace days of each other, for a program without a usable version number. It only
 /// counts while the program is still the file that was installed: one updated elsewhere has another date.
 /// Not "installedTag", which is for mods and wins over a program's own version.

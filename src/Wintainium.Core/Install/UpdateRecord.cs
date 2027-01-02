@@ -31,7 +31,7 @@ internal sealed record UpdateRecord
     /// <summary>"installedTag" before the update; "" for apps that have none.</summary>
     public string OldTag { get; init; } = "";
 
-    /// <summary>"installedRelease" before the update (X-70); null when the entry had none.</summary>
+    /// <summary>"installedRelease" before the update (X-71); null when the entry had none.</summary>
     public JsonNode? OldRelease { get; init; }
 
     /// <summary>The file the app is tracked by, also when the release didn't write it.</summary>

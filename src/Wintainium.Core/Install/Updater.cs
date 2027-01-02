@@ -607,7 +607,7 @@ public sealed class Updater
 
     /// <summary>
     /// Records the release now installed: as the tag for apps tracked by release (mods, data packs), and next to
-    /// the program's date for the others (X-70).
+    /// the program's date for the others (X-71).
     /// </summary>
     private void SaveInstalledRelease(AppRow row)
     {

@@ -10,7 +10,7 @@ using Wintainium.Tests.Helpers;
 
 namespace Wintainium.Tests.Status;
 
-/// <summary>X-70: the release Wintainium installed is noted, so one that follows within the grace days isn't missed.</summary>
+/// <summary>X-71: the release Wintainium installed is noted, so one that follows within the grace days isn't missed.</summary>
 public sealed class InstalledReleaseTests : IDisposable
 {
     private const string Site = "https://github.com/o/tool/releases/download/";

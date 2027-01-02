@@ -121,7 +121,7 @@ public static class StatusEngine
             }
             else if (InstalledRelease.Of(app, exe)?.IsOlderThan(latest.Tag, latest.Date, graceChosen: app.GraceDays is not null || defaultGraceDays != Settings.DefaultGraceDays) is bool behind)
             {
-                // Wintainium installed this program itself and knows from which release (X-70)
+                // Wintainium installed this program itself and knows from which release (X-71)
                 status = behind ? Statuses.Update : Statuses.UpToDate;
             }
             else if (latest.Date is DateTime d && exe.LastWriteUtc is DateTime w && d > w.AddDays(grace))

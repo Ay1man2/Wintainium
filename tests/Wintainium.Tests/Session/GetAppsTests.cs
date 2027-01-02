@@ -149,7 +149,7 @@ public sealed class GetAppsTests : IDisposable
         Assert.Equal(other.Json.ToJsonString(), saved[0].Json.ToJsonString());
         Assert.True(File.Exists(saved[1].Exe), saved[1].Exe);
         Assert.Equal("Kite-QT.exe", Path.GetFileName(saved[1].Exe));
-        Assert.Equal("v1", (string?)saved[1].Json["installedRelease"]!["tag"]); // X-70
+        Assert.Equal("v1", (string?)saved[1].Json["installedRelease"]!["tag"]); // X-71
         Assert.Equal(["zip", "page", "Fun"], [.. saved[1].Update, .. saved[1].Tags]);
         Assert.Equal(("O/Kite", 1), (saved[1].Repo, (int)saved[1].Json["future"]!));
     }
@@ -323,7 +323,7 @@ public sealed class GetAppsTests : IDisposable
         Assert.Equal(@"^kite-\w+-win64\.zip$", e.Asset); // the checked pattern, so the next build is found too
         Assert.Equal("latest", e.Tag);
         Assert.Equal(30, e.GraceDays);
-        Assert.Equal("build-717274790b", (string?)e.Json["installedRelease"]!["tag"]); // X-70
+        Assert.Equal("build-717274790b", (string?)e.Json["installedRelease"]!["tag"]); // X-71
         Assert.False(e.Json.ContainsKey("get") || e.Json.ContainsKey("emudeckFn"));
         Assert.Equal("latest", Assert.Single(lookups).Tag);
         Assert.Empty(rig.Prompts.Asked);

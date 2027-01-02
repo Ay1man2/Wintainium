@@ -34,7 +34,7 @@ public sealed class UndoUpdate
     /// <summary>"installedTag" before the update.</summary>
     public string OldTag => record.OldTag;
 
-    /// <summary>"installedRelease" before the update, or null (X-70).</summary>
+    /// <summary>"installedRelease" before the update, or null (X-71).</summary>
     public JsonNode? OldRelease => record.OldRelease;
 
     /// <summary>The program's full path before the update, when the update renamed it (X-63); null otherwise.</summary>
