@@ -221,6 +221,19 @@ public sealed partial class AddApp
             || (s.Api.Length > 0 && s.Api.Equals(e.Api, StringComparison.OrdinalIgnoreCase))))?.Name;
     }
 
+    /// <summary>The name of the program picked as already installed, or "" (X-61). Reads the file, so not for the window's thread.</summary>
+    public string ProgramNameOf(AddPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return plan.AlreadyInstalled && plan.InstalledAt.Length > 0 && !plan.IsFolder ? NameIn(plan.InstalledAt, plan) : "";
+    }
+
+    private string NameIn(string exe, AddPlan plan)
+    {
+        string path = AppEntry.Expand(exe);
+        return ProgramName.From(path, ctx.Probe.Probe(path), plan.Source.ShortName);
+    }
+
     /// <summary>
     /// Does what the plan says, then saves the new entry. Returns the entry, or null when nothing was
     /// added; whatever it had installed is then taken away again (X-16).
@@ -237,6 +250,7 @@ public sealed partial class AddApp
         }
 
         installed = null;
+        plan.ProgramName = ProgramNameOf(plan);
         AppEntry def = NewEntry(plan.Source, plan.AppName, plan.Prerelease);
         def.Tags = plan.Tags;
         bool itch = plan.Source.Source == "itch";
@@ -269,6 +283,13 @@ public sealed partial class AddApp
             }
 
             cancel.ThrowIfCancellationRequested();
+            if (!plan.AlreadyInstalled && plan.Name.Trim().Length == 0 && def.InstalledTag.Length == 0
+                && NameIn(def.Launch.Length > 0 ? def.Launch : def.Exe, plan) is { Length: > 0 } own && !list.Contains(own))
+            {
+                // only known now that the program is here; a name another app in the list has isn't taken
+                def.Name = own;
+            }
+
             if (plan.Replaces is AppEntry entry)
             {
                 SaveInstalled(entry, def);

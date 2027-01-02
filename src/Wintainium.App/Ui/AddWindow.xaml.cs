@@ -297,7 +297,7 @@ public partial class AddWindow : BoxWindow
 
             EVersion.Text = r is null ? "" : $"Latest version: {version}";
             EVersion.Visibility = When(r is not null);
-            NameBox.Text = p.Name.Length > 0 ? p.Name : p.Source.ShortName;
+            NameBox.Text = p.Name.Length > 0 ? p.Name : p.AppName;
             PreCheck.IsChecked = p.Prerelease;
             PreCheck.Visibility = When(p.Source.Source == "github");
             HavePanel.Visibility = When(!p.InstalledOnly);
@@ -339,12 +339,26 @@ public partial class AddWindow : BoxWindow
         }
 
         int mine = ++checks;
-        (string? missing, bool folder, bool inUse, string? listed) = await Task.Run(() =>
-            (p.Missing(), p.AlreadyInstalled && p.IsFolder, !p.AlreadyInstalled && !p.IsSetup && p.FolderInUse, add.AlreadyListed(p)));
+        (string? missing, bool folder, bool inUse, string own) = await Task.Run(() =>
+            (p.Missing(), p.AlreadyInstalled && p.IsFolder, !p.AlreadyInstalled && !p.IsSetup && p.FolderInUse, add.ProgramNameOf(p)));
         if (mine != checks || work is not null)
         {
             return;
         }
+
+        if (own != p.ProgramName)
+        {
+            p.ProgramName = own;
+            if (p.Name.Length == 0)
+            {
+                // the picked program's own name, until the person types one
+                filling = true;
+                NameBox.Text = p.AppName;
+                filling = false;
+            }
+        }
+
+        string? listed = add.AlreadyListed(p);
 
         GoButton.IsEnabled = missing is null;
         IsLatest.Visibility = When(folder && p.Release.Latest is not null);

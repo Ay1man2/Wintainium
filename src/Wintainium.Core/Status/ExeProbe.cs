@@ -6,6 +6,12 @@ namespace Wintainium.Core.Status;
 public sealed record ExeInfo(bool Exists, string ProductVersion, DateTime? LastWriteUtc)
 {
     public static readonly ExeInfo Missing = new(false, "", null);
+
+    /// <summary>The name of the product the program says it is, as written in it; often empty or an engine's.</summary>
+    public string ProductName { get; init; } = "";
+
+    /// <summary>What Windows shows for the program, for example in Task Manager.</summary>
+    public string Description { get; init; } = "";
 }
 
 /// <summary>Reads a program's version and date (Get-Item ... .VersionInfo.ProductVersion, LastWriteTimeUtc).</summary>
@@ -27,17 +33,21 @@ public sealed class FileExeProbe : IExeProbe
         {
             if (File.Exists(path))
             {
-                string version = "";
+                FileVersionInfo? v = null;
                 try
                 {
-                    version = FileVersionInfo.GetVersionInfo(path).ProductVersion ?? "";
+                    v = FileVersionInfo.GetVersionInfo(path);
                 }
                 catch (FileNotFoundException)
                 {
-                    version = "";
+                    // gone meanwhile: no version
                 }
 
-                return new ExeInfo(true, version, File.GetLastWriteTimeUtc(path));
+                return new ExeInfo(true, v?.ProductVersion ?? "", File.GetLastWriteTimeUtc(path))
+                {
+                    ProductName = v?.ProductName ?? "",
+                    Description = v?.FileDescription ?? "",
+                };
             }
 
             // Test-Path is also true for a folder

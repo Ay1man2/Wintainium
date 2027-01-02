@@ -51,13 +51,16 @@ public sealed class AddPlan
 
     public bool Prerelease => Release.Prerelease;
 
-    /// <summary>The name as typed; empty means the project's own name.</summary>
+    /// <summary>The name as typed; empty means the picked program's own name, else the one in the link.</summary>
     public string Name { get; set; } = "";
+
+    /// <summary>The name the picked program gives itself (<see cref="AddApp.ProgramNameOf"/>); "" when it has none to use (X-61).</summary>
+    public string ProgramName { get; set; } = "";
 
     /// <summary>The user's own tags for the new entry.</summary>
     public IReadOnlyList<string> Tags { get; set; } = [];
 
-    public string AppName => Name.Trim() is { Length: > 0 } n ? n : Source.ShortName;
+    public string AppName => Name.Trim() is { Length: > 0 } n ? n : AlreadyInstalled && ProgramName.Length > 0 ? ProgramName : Source.ShortName;
 
     /// <summary>itch.io downloads go through its website, so only an installed copy can be tracked (A-03).</summary>
     public bool InstalledOnly => Source.Source == "itch";
