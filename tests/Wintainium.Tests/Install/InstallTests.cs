@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
 using Wintainium.Core.Data;
+using Wintainium.Core;
 using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
@@ -553,7 +554,7 @@ public sealed class InstallTests : IDisposable
     public async Task Update_all_shows_one_tick_list_and_runs_the_ticked_apps()
     {
         var u = new Updater(rig.Ctx, null);
-        await u.UpdateAllAsync([PlainRow(Entry("""{ "name": "A" }"""), Statuses.UpToDate), PlainRow(Entry("""{ "name": "S" }"""), Statuses.Skipped)]);
+        await u.UpdateAllAsync([PlainRow(Entry("""{ "name": "A" }"""), Statuses.UpToDate), PlainRow(Entry("""{ "name": "S" }"""), Statuses.Skipped), PlainRow(Entry("""{ "name": "P" }"""), Statuses.Paused)]);
         Assert.Contains("Nothing to update.", rig.Log.AllText, StringComparison.Ordinal);
         Assert.Empty(rig.Prompts.Asked);
 
@@ -622,6 +623,139 @@ public sealed class InstallTests : IDisposable
         await new Updater(rig.Ctx, null).UpdateNowAsync(row);
         Assert.Empty(rig.Http.Requests);
         Assert.Contains("Tool is running. Close it and try again.", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>Presses "Close it for me", then answers like the box: true once nothing is open.</summary>
+    private static bool PressClose(CloseQuestion q)
+    {
+        q.AskToClose();
+        return q.StillOpen().Count == 0;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_open_app_is_closed_before_the_download_and_opened_again(bool button)
+    {
+        AppRow row = ZipRow("Tool", "\"zip\"");
+        zipBytes = MakeZip(("Tool.exe", "new"));
+        rig.Shell.Running.Add("Tool");
+        rig.Prompts.Confirms.Enqueue(true);
+        rig.Prompts.Close = q =>
+        {
+            Assert.Empty(rig.Http.Requests);
+            return PressClose(q);
+        };
+        rig.Shell.OnStart = () => Assert.Equal("new", File.ReadAllText(row.Exe));
+        var updater = new Updater(rig.Ctx, null);
+        await (button ? updater.UpdateNowAsync(row) : updater.UpdateAppAsync(row));
+        Assert.Equal("Close Tool to update it?", Assert.Single(rig.Prompts.ClosesAsked).Question);
+        Assert.Equal("new", File.ReadAllText(row.Exe));
+        Assert.Equal([row.Exe], rig.Shell.Started);
+    }
+
+    [Fact]
+    public async Task An_app_that_stays_open_is_not_updated()
+    {
+        AppRow row = ZipRow("Tool");
+        rig.Shell.Running.Add("Tool");
+        rig.Shell.StaysOpen.Add("Tool");
+        rig.Prompts.Close = PressClose;
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.Equal(["Tool"], rig.Shell.AskedToClose);
+        Assert.Empty(rig.Http.Requests);
+        Assert.Empty(rig.Shell.Started);
+        Assert.Equal("old", File.ReadAllText(row.Exe));
+    }
+
+    [Fact]
+    public async Task A_closed_app_opens_again_when_its_update_fails()
+    {
+        AppRow row = ZipRow("Tool");
+        zipBytes = [1, 2, 3];
+        rig.Shell.Running.Add("Tool");
+        rig.Prompts.Close = PressClose;
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        Assert.Equal("old", File.ReadAllText(row.Exe));
+        Assert.Equal([row.Exe], rig.Shell.Started);
+    }
+
+    [Fact]
+    public async Task An_administrator_app_is_closed_and_opened_by_the_person()
+    {
+        AppRow row = ZipRow("Tool");
+        zipBytes = MakeZip(("Tool.exe", "new"));
+        rig.Shell.Running.Add("Tool");
+        rig.Shell.Administrator.Add("Tool");
+        rig.Prompts.Close = q =>
+        {
+            q.AskToClose();
+            Assert.Single(q.StillOpen());
+            rig.Shell.Running.Clear(); // closed by hand
+            return true;
+        };
+        await new Updater(rig.Ctx, null).UpdateNowAsync(row);
+        CloseText box = Assert.Single(rig.Prompts.ClosesAsked);
+        Assert.Equal("Close Tool yourself to update it", box.Question);
+        Assert.Equal("", box.MainButton);
+        Assert.Empty(rig.Shell.AskedToClose);
+        Assert.Equal("new", File.ReadAllText(row.Exe));
+        Assert.Empty(rig.Shell.Started);
+    }
+
+    [Fact]
+    public async Task Update_all_closes_the_open_apps_with_one_box()
+    {
+        AppRow stuck = ZipRow("Stuck"), open = ZipRow("Open"), good = ZipRow("Good");
+        rig.Shell.Running.UnionWith(["Stuck", "Open"]);
+        rig.Shell.StaysOpen.Add("Stuck");
+        rig.Prompts.Close = q =>
+        {
+            bool closed = PressClose(q);
+            Assert.Equal("Stuck is still open", q.Waiting(q.StillOpen()).Question);
+            Assert.Equal("Skip it", q.Waiting(q.StillOpen()).StopButton);
+            return closed;
+        };
+        zipBytes = MakeZip(("new.dll", "new"));
+        rig.Prompts.Ticks.Enqueue([0, 1, 2]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([stuck, open, good]);
+        CloseText box = Assert.Single(rig.Prompts.ClosesAsked);
+        Assert.Equal("Close 2 open apps to update them?", box.Question);
+        Assert.Equal(["Stuck", "Open"], box.Apps);
+        Assert.Equal([open.Exe], rig.Shell.Started);
+        Assert.Equal(
+            ["Finished: Open, Good", "Skipped because they are running (close them, then update again): Stuck"],
+            rig.Log.Lines.TakeLast(2).Select(l => l.Text));
+    }
+
+    [Fact]
+    public async Task An_app_skipped_in_Update_all_stays_out_when_it_closes_before_its_turn()
+    {
+        AppRow first = ZipRow("First"), skipped = ZipRow("Skipped");
+        rig.Shell.Running.Add("Skipped");
+        zipBytes = MakeZip(("new.dll", "new"));
+        rig.Progress.OnSeen = _ => rig.Shell.Running.Clear(); // closed while the first app updates
+        rig.Prompts.Ticks.Enqueue([0, 1]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([first, skipped]);
+        Assert.Empty(rig.Shell.Running);
+        Assert.False(File.Exists(rig.Dir.File("apps/Skipped/new.dll")));
+        Assert.Empty(rig.Shell.Started);
+        Assert.Equal(
+            ["Finished: First", "Skipped because they are running (close them, then update again): Skipped"],
+            rig.Log.Lines.TakeLast(2).Select(l => l.Text));
+    }
+
+    [Fact]
+    public async Task Wintainium_and_apps_EmuDeck_updates_itself_are_not_offered_to_close()
+    {
+        AppRow own = PlainRow(Entry($$"""{ "name": "Own", "exe": "C:/W/Wintainium.exe", "repo": "{{AppInfo.Repo}}", "update": ["zip"] }"""));
+        AppRow emu = PlainRow(EmuApp("emu_install"));
+        rig.Shell.Running.UnionWith(["Wintainium", "emu"]);
+        rig.Prompts.Close = PressClose;
+        await new Updater(rig.Ctx, null).UpdateNowAsync(own);
+        await new Updater(rig.Ctx, null).UpdateNowAsync(emu);
+        Assert.Empty(rig.Prompts.ClosesAsked);
+        Assert.Empty(rig.Shell.AskedToClose);
     }
 
     [Fact]

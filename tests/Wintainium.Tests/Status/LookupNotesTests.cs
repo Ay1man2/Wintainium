@@ -138,4 +138,12 @@ public class LookupNotesTests
         Assert.Equal("1 skipped  -  2 apps  -  checked 09:05", text);
         Assert.Equal(StatusSummary.Tone.Good, tone);
     }
+
+    [Fact(DisplayName = "X-70: paused apps are counted apart in the summary")]
+    public void Summary_counts_paused_apps_apart()
+    {
+        (string text, StatusSummary.Tone tone) = StatusSummary.For([Row("""{ "name": "P" }""", Statuses.Paused), GhOk], new DateTime(2026, 11, 27, 9, 5, 0));
+        Assert.Equal("1 paused  -  2 apps  -  checked 09:05", text);
+        Assert.Equal(StatusSummary.Tone.Good, tone);
+    }
 }

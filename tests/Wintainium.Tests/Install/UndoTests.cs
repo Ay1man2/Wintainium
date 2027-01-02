@@ -180,6 +180,22 @@ public sealed class UndoTests : IDisposable
         Assert.Equal([Path.Combine(saves, "1.sav")], Directory.GetFiles(saves));
     }
 
+    [Fact(DisplayName = "X-70: undo of a paused app doesn't offer to skip, since nothing is offered")]
+    public async Task Undo_of_a_paused_app()
+    {
+        Old("Tool.exe");
+        AppList list = List();
+        AppRow row = Row(list);
+        Updater u = await UpdateAsync(list, row, ("Tool.exe", "new"));
+        row.Entry.Paused = true;
+        rig.Prompts.Confirms.Enqueue(true);
+        Assert.True(u.Undo(row));
+        Assert.Equal("Undo the update of Tool from 1.0 to v2?", Assert.Single(rig.Prompts.Asked));
+        AppEntry saved = AppList.Load(list.FilePath, NullLog.Instance).Find("Tool")!;
+        Assert.Equal("", saved.SkipTag);
+        Assert.Equal(Statuses.Paused, Check(saved).Status);
+    }
+
     [Fact(DisplayName = "X-28: undo and skip in one step; the row says skipped, not up to date")]
     public async Task Undo_and_skip()
     {

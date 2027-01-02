@@ -43,5 +43,32 @@ public sealed class WindowPrompts : IUserPrompts
     /// <summary>The box that waits while an app's setup updates it.</summary>
     public SetupAnswer WaitForSetup(SetupQuestion question) => OnUi(() => SetupDialog.Ask(owner, question));
 
+    /// <summary>The box before the first update of a single .exe. The answer goes to the log like any other.</summary>
+    public bool? RenameFile(RenameQuestion question)
+    {
+        bool? rename = OnUi(() => RenameDialog.Ask(owner, question));
+        if (rename is bool r)
+        {
+            log.Write($"  {RenameQuestion.Title} {(r ? RenameQuestion.RenameLabel : RenameQuestion.KeepLabel)}");
+        }
+
+        return rename;
+    }
+
+    /// <summary>The box that closes open apps before their update.</summary>
+    public bool CloseApps(CloseQuestion question) => OnUi(() => CloseAppsDialog.Ask(owner, question));
+
+    /// <summary>The box for a file that could be a setup or the app itself. The answer goes to the log like any other.</summary>
+    public bool? IsSetupFile(SetupFileQuestion question)
+    {
+        bool? setup = OnUi(() => SetupFileDialog.Ask(owner, question));
+        if (setup is bool s)
+        {
+            log.Write($"  {SetupFileQuestion.Title} {(s ? SetupFileQuestion.SetupLabel : SetupFileQuestion.AppLabel)}");
+        }
+
+        return setup;
+    }
+
     private T OnUi<T>(Func<T> ask) => owner.Dispatcher.CheckAccess() ? ask() : owner.Dispatcher.Invoke(ask);
 }

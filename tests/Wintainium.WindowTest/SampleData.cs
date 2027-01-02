@@ -16,6 +16,11 @@ internal sealed class SampleData : IDisposable
     public const string Manual = "Quiet Harbor";
     public const string AlsoUpToDate = "Amber Notebook";
 
+    /// <summary>One .exe with its version in its name; only in the list after <see cref="AddSingleExe"/>.</summary>
+    public const string Single = "Tin Whistle";
+
+    public const string SingleFile = "tin-whistle-1.2.exe";
+
     public const string WindowsFile = "app-win-x64.zip";
     public const string OtherFile = "app-linux-x64.tar.gz";
 
@@ -27,6 +32,7 @@ internal sealed class SampleData : IDisposable
 
     private readonly JsonArray apps = [];
     private readonly JsonObject cache = [];
+    private readonly JsonObject single;
     private readonly byte[] listAtStart;
 
     public SampleData()
@@ -36,6 +42,10 @@ internal sealed class SampleData : IDisposable
         Add(UpToDate, installed: "v3.1.0", latest: "v3.1.0", update: ["zip"], files: AlikeFiles);
         Add(AlsoUpToDate, installed: "v2.0.0", latest: "v2.0.0", update: ["page"]);
         Add(Missing, installed: "v0.9.0", latest: "v0.9.0", update: ["page"], programExists: false);
+        Add(Single, installed: "", latest: "v1.3", update: ["download", "page"], programExists: false, files: ["tin-whistle-1.3.exe"]);
+        single = apps[^1]!.AsObject();
+        apps.Remove(single);
+        single.Remove("installedTag");
         apps.Add(new JsonObject { ["name"] = Manual, ["exe"] = Program(Manual, create: true), ["source"] = "manual" });
 
         File.WriteAllText(ListFile, apps.ToJsonString());
@@ -87,6 +97,19 @@ internal sealed class SampleData : IDisposable
 
     /// <summary>Puts the list back as the test wrote it.</summary>
     public void RestoreList() => File.WriteAllBytes(ListFile, listAtStart);
+
+    /// <summary>Adds <see cref="Single"/> to the list, older than its release. Called <paramref name="file"/>.</summary>
+    public void AddSingleExe(string file = SingleFile)
+    {
+        string exe = Path.Combine(Folder, "apps", Single, file);
+        single["exe"] = exe;
+        Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+        File.WriteAllText(exe, "MZ made-up program, never started");
+        File.SetLastWriteTimeUtc(exe, new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc));
+        JsonArray list = JsonNode.Parse(File.ReadAllText(ListFile))!.AsArray();
+        list.Add(single.DeepClone());
+        File.WriteAllText(ListFile, list.ToJsonString());
+    }
 
     /// <summary>Adds an app that isn't on this PC to an exported list, as if it came from another one.</summary>
     public static void AddToExport(string file, string name)

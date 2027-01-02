@@ -36,6 +36,18 @@ public interface IUserPrompts
     /// <summary>Waits for a setup that updates an app, until the app changed or the person stops waiting.</summary>
     SetupAnswer WaitForSetup(SetupQuestion question);
 
+    /// <summary>
+    /// Asks what a single .exe is called after its update, before the first one: true for the new version's name,
+    /// false to keep the name, null when cancelled or closed.
+    /// </summary>
+    bool? RenameFile(RenameQuestion question);
+
+    /// <summary>Asks to close the apps that are open. True once all of them are closed, false when cancelled or skipped.</summary>
+    bool CloseApps(CloseQuestion question);
+
+    /// <summary>Asks whether a release's .exe is a setup: true for a setup, false for the app itself, null when cancelled or closed.</summary>
+    bool? IsSetupFile(SetupFileQuestion question);
+
     /// <summary>A typed answer ("" for Enter on an empty box). Null when the question is cancelled or closed.</summary>
     string? Ask(string question);
 }
@@ -69,7 +81,14 @@ public interface IShell
 
     void OpenFolder(string folder);
 
-    bool IsRunning(string processName);
+    /// <summary>True while that program (a full path) runs.</summary>
+    bool IsRunning(string exe);
+
+    /// <summary>True when the program runs with administrator rights that Wintainium doesn't have, so it can't ask it to close.</summary>
+    bool RunsAsAdministrator(string exe);
+
+    /// <summary>Asks the program's windows to close, as their X button does. Never ends a process.</summary>
+    void AskToClose(string exe);
 }
 
 public static class ShellStart
@@ -190,16 +209,11 @@ public sealed class WindowsShell : IShell
         using Process? p = Process.Start(psi);
     }
 
-    public bool IsRunning(string processName)
-    {
-        Process[] found = Process.GetProcessesByName(processName);
-        foreach (Process p in found)
-        {
-            p.Dispose();
-        }
+    public bool IsRunning(string exe) => RunningPrograms.Any(exe);
 
-        return found.Length > 0;
-    }
+    public bool RunsAsAdministrator(string exe) => RunningPrograms.AsAdministrator(exe);
+
+    public void AskToClose(string exe) => RunningPrograms.AskToClose(exe);
 }
 
 /// <summary>The mark as an NTFS stream, the way browsers and v0.3.0 write it.</summary>

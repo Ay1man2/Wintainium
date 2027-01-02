@@ -24,9 +24,12 @@ internal static class Steps
         ("scan", Scan),
         ("right-click menu", RightClickMenu),
         ("skip a version", SkipVersion),
+        ("pause updates", PauseUpdates),
         ("font choice", FontChoice),
         ("virustotal", VirusTotal),
         ("edit app", EditApp),
+        ("single exe", SingleExe),
+        ("setup or app", SetupOrApp),
         ("tags", Tags),
         ("menus and log", MenusAndLog),
         ("export and import", ExportAndImport),
@@ -212,7 +215,15 @@ internal static class Steps
         True(!AppWindow.IsOn(add, "Add"), "Add is on before the program is picked");
         app.Type(add, "HaveBox", data.AnyProgram);
         app.WaitFor("Add to be on", () => AppWindow.IsOn(add, "Add"));
+        True(app.ValueOf(add, "NameBox") == "tin-whistle", $"a program without a name of its own changed the name to \"{app.ValueOf(add, "NameBox")}\"");
         app.Shot("have-it");
+        // Windows' own Notepad: its product name is Windows, its description fits its file name
+        app.Type(add, "HaveBox", Path.Combine(Environment.SystemDirectory, "notepad.exe"));
+        app.WaitFor("the program's own name", () => app.ValueOf(add, "NameBox") == "Notepad");
+        app.Type(add, "NameBox", "My whistle");
+        app.Type(add, "HaveBox", data.AnyProgram);
+        app.WaitFor("Add to be on again", () => AppWindow.IsOn(add, "Add"));
+        True(app.ValueOf(add, "NameBox") == "My whistle", $"a typed name was replaced by \"{app.ValueOf(add, "NameBox")}\"");
         app.Answer(add, "Cancel");
         app.WaitUntilReady();
         app.WaitForApps(SampleData.InListOrder);
@@ -280,7 +291,7 @@ internal static class Steps
         IReadOnlyDictionary<string, AutomationElement> menu = app.RightClick(SampleData.UpToDate);
         app.Shot();
         True(app.IsSelected(SampleData.UpToDate), "right-click did not select the app under the mouse");
-        foreach (string item in new[] { "Update", "Undo last update...", "What's new", "Launch", "Open release page", "Open folder", "Edit...", "Remove from list..." })
+        foreach (string item in new[] { "Update", "Pause updates", "Undo last update...", "What's new", "Launch", "Open release page", "Open folder", "Edit...", "Remove from list..." })
         {
             True(menu.ContainsKey(item), $"the menu has no \"{item}\"; it has: {string.Join(", ", menu.Keys)}");
         }
@@ -314,6 +325,26 @@ internal static class Steps
         app.WaitFor("the row to say UPDATE again", () => app.RowTexts(SampleData.Updatable).Contains("UPDATE"));
         app.WaitUntilReady();
         True(!data.Saved(SampleData.Updatable)!.ContainsKey("skipTag"), "the skipped version is still saved");
+        data.RestoreList();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>A paused app is no update any more; Resume updates brings it back.</summary>
+    private static void PauseUpdates(AppWindow app, SampleData data)
+    {
+        AppWindow.Press(app.RightClick(SampleData.Updatable)["Pause updates"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the row to say paused", () => app.RowTexts(SampleData.Updatable).Contains("paused"));
+        app.WaitUntilReady();
+        app.Shot("paused");
+        True((bool?)data.Saved(SampleData.Updatable)!["paused"] == true, "the pause is not saved");
+        Contains(app.TextOf("Summary"), "1 paused");
+
+        AppWindow.Press(app.RightClick(SampleData.Updatable)["Resume updates"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the row to say UPDATE again", () => app.RowTexts(SampleData.Updatable).Contains("UPDATE"));
+        app.WaitUntilReady();
+        True(!data.Saved(SampleData.Updatable)!.ContainsKey("paused"), "the pause is still saved");
         data.RestoreList();
         app.WaitForApps(SampleData.InListOrder);
     }
@@ -409,6 +440,74 @@ internal static class Steps
         app.Answer(edit, "Save");
         app.WaitForApps(SampleData.InListOrder);
         app.WaitUntilReady();
+        data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>A release's .exe that is called differently from the program could be its setup: that is asked, and Cancel changes nothing.</summary>
+    private static void SetupOrApp(AppWindow app, SampleData data)
+    {
+        data.AddSingleExe("whistle.exe");
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps([SampleData.Updatable, SampleData.Single, .. SampleData.InListOrder.Skip(1)]);
+        string before = data.Saved(SampleData.Single)!.ToJsonString();
+        app.PickFromMenu(SampleData.Single, "Update");
+        AutomationElement how = app.Dialog($"How do you want to update {SampleData.Single}?");
+        True(AppWindow.Selected(how) == "download", $"the first way should be download, not \"{AppWindow.Selected(how)}\"");
+        app.Press(how, "Confirm");
+        AutomationElement setup = app.Dialog("Is this file a setup?");
+        True(app.IsPicked(setup, "Yes, it's a setup"), "Yes should be selected at first");
+        app.Shot("asked");
+        app.Pick(setup, "No, it's the app itself");
+        app.WaitFor("No to be selected", () => app.IsPicked(setup, "No, it's the app itself"));
+        app.Answer(setup, "Cancel");
+        app.WaitUntilReady();
+        True(data.Saved(SampleData.Single)!.ToJsonString() == before, "cancelling the question changed the app");
+        data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>The first update of a single .exe asks for its name; Cancel changes nothing. Edit has the same choice.</summary>
+    private static void SingleExe(AppWindow app, SampleData data)
+    {
+        data.AddSingleExe();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps([SampleData.Updatable, SampleData.Single, .. SampleData.InListOrder.Skip(1)]);
+        string before = data.Saved(SampleData.Single)!.ToJsonString();
+        app.PickFromMenu(SampleData.Single, "Update");
+        AutomationElement how = app.Dialog($"How do you want to update {SampleData.Single}?");
+        True(AppWindow.Selected(how) == "replace file", $"the first way should be replace file, not \"{AppWindow.Selected(how)}\"");
+        app.Press(how, "Confirm");
+        AutomationElement name = app.Dialog("What should the file be called after an update?");
+        app.WaitForText(name, $"It stays {SampleData.SingleFile}.");
+        app.WaitForText(name, "For example tin-whistle-1.3.exe.");
+        app.Shot("first-update");
+        app.Pick(name, "Use the new version's name");
+        app.Shot("new-name");
+        app.Answer(name, "Cancel");
+        app.WaitUntilReady();
+        True(data.Saved(SampleData.Single)!.ToJsonString() == before, "cancelling the first update changed the app");
+
+        const string Rename = "Rename the file with each new version";
+        AutomationElement edit = OpenEdit(app, SampleData.Single);
+        True(app.IsPicked(edit, "replace file"), "Edit should show what an update will do");
+        app.Pick(edit, "download");
+        app.WaitFor("the rename tick to go", () => !AppWindow.HasTick(edit, Rename));
+        app.Pick(edit, "replace file");
+        app.WaitFor("the rename tick", () => AppWindow.HasTick(edit, Rename));
+        AppWindow.Tick(edit, Rename);
+        app.WaitFor("the rename tick to be on", () => AppWindow.Ticks(edit).Any(t => t.Name == Rename && t.Ticked));
+        app.Shot("edit");
+        app.Answer(edit, "Save");
+        app.WaitUntilReady();
+        System.Text.Json.Nodes.JsonObject saved = data.Saved(SampleData.Single)!;
+        True(saved["renameFile"]?.GetValue<bool>() == true && saved["update"]!.ToJsonString() == """["replace","page"]""", $"Edit saved {saved.ToJsonString()}");
         data.RestoreList();
         app.Click("BtnRefresh");
         app.WaitUntilReady();

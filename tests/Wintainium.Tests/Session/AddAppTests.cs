@@ -178,6 +178,130 @@ public sealed class AddAppTests : IDisposable
         Assert.Equal(0, lookups);
     }
 
+    // ---- X-61: the program's own name ----
+
+    private void Named(string exe, string product, string description = "") =>
+        rig.Probe.Programs[exe] = new Core.Status.ExeInfo(true, "4.15", DateTime.UtcNow) { ProductName = product, Description = description };
+
+    [Fact]
+    public async Task A_picked_program_gives_its_own_name()
+    {
+        string exe = rig.Dir.Write("MyTools/Rufus/rufus-4.15.exe", "x");
+        Named(exe, "Rufus");
+        AddPlan plan = await Flow().PlanAsync(AddApp.ParseSource("https://github.com/pbatard/rufus")!);
+        Assert.Equal("rufus", plan.AppName);
+        Have(exe)(plan);
+        plan.ProgramName = Flow().ProgramNameOf(plan);
+        Assert.Equal("Rufus", plan.AppName);
+        plan.AlreadyInstalled = false;
+        Assert.Equal(("rufus", ""), (plan.AppName, Flow().ProgramNameOf(plan)));
+        plan.AlreadyInstalled = true;
+        await Flow().CarryOutAsync(plan);
+        Assert.Equal("Rufus", Saved().Name);
+    }
+
+    [Fact]
+    public async Task A_typed_name_is_never_replaced()
+    {
+        string exe = rig.Dir.Write("rufus-4.15.exe", "x");
+        Named(exe, "Rufus");
+        await AddAsync("pbatard/rufus", Have(exe) + (p => p.Name = "rufus"));
+        Assert.Equal("rufus", Saved().Name);
+    }
+
+    [Fact]
+    public async Task An_installed_program_gives_its_own_name()
+    {
+        latest = Release("v1.4.2", "Tool-1.4.2-windows-x64.zip");
+        Named(rig.Dir.File("Apps/tool/tool.exe"), "Tool");
+        await AddAsync("o/tool");
+        AppEntry saved = Saved();
+        Assert.Equal("Tool", saved.Name);
+        Assert.StartsWith(rig.Dir.File("Apps/tool"), saved.Exe, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_name_typed_before_installing_stays()
+    {
+        latest = Release("v1.4.2", "Tool-1.4.2-windows-x64.zip");
+        Named(rig.Dir.File("Apps/tool/tool.exe"), "Tool");
+        await AddAsync("o/tool", p => p.Name = "tool");
+        Assert.Equal("tool", Saved().Name);
+    }
+
+    [Fact]
+    public async Task An_installed_programs_name_that_another_app_has_is_not_used()
+    {
+        list.Add(new AppEntry { Name = "GitHub Tool" });
+        latest = Release("v1.4.2", "Tool-1.4.2-windows-x64.zip");
+        Named(rig.Dir.File("Apps/tool/tool.exe"), "GitHub Tool");
+        Assert.Equal("tool", (await AddAsync("o/tool"))!.Name);
+    }
+
+    [Fact]
+    public async Task Itch_games_get_their_own_name_too()
+    {
+        string exe = rig.Dir.Write("Cool/cool.exe", "x");
+        Named(exe, "Cool Game");
+        await AddAsync("https://maker.itch.io/cool-game", p => p.InstalledPath = exe);
+        Assert.Equal("Cool Game", Saved().Name);
+    }
+
+    [Theory]
+    // fits the link
+    [InlineData("rufus-4.15.exe", "rufus", "Rufus", "", "Rufus")]
+    [InlineData("notepad++.exe", "notepad-plus-plus", "Notepad++", "Notepad++", "Notepad++")]
+    [InlineData("prismlauncher.exe", "PrismLauncher", "Prism Launcher", "", "Prism Launcher")]
+    [InlineData("GitHubDesktop.exe", "desktop", "GitHub Desktop", "", "GitHub Desktop")]
+    [InlineData("stremio.exe", "stremio-shell-ng", "Stremio", "", "Stremio")]
+    [InlineData("obs64.exe", "obs-studio", "", "OBS Studio", "OBS Studio")]
+    [InlineData("x.exe", "rufus", " Rufus® \0", "", "Rufus")]
+    [InlineData("x.exe", "rufus", "Rufus 4.15.2389", "", "Rufus")]
+    [InlineData("x.exe", "rufus", "Rufus v4.15 (64-bit)", "", "Rufus")]
+    [InlineData("x.exe", "electron", "Electron", "", "Electron")]
+    // fits the program's file name
+    [InlineData("Bitwarden.exe", "clients", "Bitwarden", "", "Bitwarden")]
+    [InlineData("notepad.exe", "clients", "Microsoft® Windows® Operating System", "Notepad", "Notepad")]
+    // no name, an engine's, a template's, a helper's or another program's: the link's name stays
+    [InlineData("rufus.exe", "rufus", "", "", "")]
+    [InlineData("rufus.exe", "rufus", " ", "4.15", "")]
+    [InlineData("electron.exe", "cool-app", "Electron", "Electron", "")]
+    [InlineData("cool.exe", "cool-game", "Godot Engine", "Godot Engine", "")]
+    [InlineData("WindowsFormsApp1.exe", "cool-game", "WindowsFormsApp1", "", "")]
+    [InlineData("app.exe", "cool-game", "App", "", "")]
+    [InlineData("game.exe", "cool-game", "Game", "", "")]
+    [InlineData("setup.exe", "cool-game", "Cool Game Setup", "", "")]
+    [InlineData("Cool.App.Wpf.exe", "cool", "Cool.App.Wpf", "", "")]
+    [InlineData("x.exe", "packages", "Pack", "", "")]
+    [InlineData("x.exe", "cool-game", "Something Else", "", "")]
+    [InlineData("x.exe", "cool", "Cool makes your computer a lot cooler than before", "", "")]
+    // only the link has the capitals
+    [InlineData("pcsx2.exe", "PCSX2", "pcsx2", "", "")]
+    public void Program_names_are_used_when_they_fit(string exe, string link, string product, string description, string name) =>
+        Assert.Equal(name, ProgramName.From(exe, new Core.Status.ExeInfo(true, "", null) { ProductName = product, Description = description }, link));
+
+    [Theory]
+    [InlineData("-1.1", 48)]
+    [InlineData("-1.1", 20000)]
+    [InlineData(" (x64)", 30)]
+    [InlineData(" ", 30000)]
+    public void A_crafted_product_name_is_turned_down_quickly(string part, int times)
+    {
+        string name = "Tool" + string.Concat(Enumerable.Repeat(part, times)) + " x";
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        ProgramName.From("tool.exe", new Core.Status.ExeInfo(true, "", null) { ProductName = name, Description = name }, "other");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"took {watch.Elapsed}");
+    }
+
+    [Fact]
+    public void The_program_file_is_read_for_its_name()
+    {
+        // .NET reads its own assemblies on any OS
+        Core.Status.ExeInfo info = new Core.Status.FileExeProbe().Probe(typeof(AddApp).Assembly.Location);
+        Assert.NotEmpty(info.ProductName);
+        Assert.NotEmpty(info.Description);
+    }
+
     [Fact]
     public async Task Itch_without_an_exe_is_cancelled()
     {
@@ -296,8 +420,69 @@ public sealed class AddAppTests : IDisposable
         await AddAsync("o/tool", p => p.InstallDir = rig.Dir.File("Here"));
         AppEntry saved = Saved();
         Assert.Equal(rig.Dir.File("Here/Single-1.4.2.exe"), saved.Exe);
-        Assert.Equal(["download", "page"], saved.Update);
+        Assert.Equal(["replace", "page"], saved.Update);
+        Assert.Null(saved.RenameFile); // not asked here, so the first update asks
         Assert.Equal(@"^Single-.+\.exe$", saved.Asset);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_answer_about_the_file_name_is_saved(bool rename)
+    {
+        latest = Release("v1.4.2", "Single-1.4.2.exe");
+        RenameQuestion? asked = null;
+        await AddAsync("o/tool", p =>
+        {
+            asked = p.NameQuestion();
+            p.RenameFile = rename;
+        });
+        Assert.Equal((rig.Dir.File("Apps/tool"), "Single-1.4.2.exe", "Single-1.4.3.exe"), (asked!.Folder, asked.Now, asked.Next));
+        Assert.Equal(rename, Saved().RenameFile);
+    }
+
+    [Theory]
+    [InlineData("tool-1.3.exe", "tool-1.4.exe", "replace", "tool-1.4.exe")]
+    [InlineData("tool-1.4.exe", "tool-1.4.exe", "replace", "tool-1.5.exe")] // the latest already: an example of the next one
+    [InlineData("tool.exe", "tool-1.4.exe", "replace", null)]
+    [InlineData("tool-1.3.exe", "tool-1.4-setup.exe", "download", null)]
+    [InlineData("tool-1.3.exe", "tool-1.4.zip", "download", null)]
+    public async Task An_installed_single_exe_is_updated_where_it_is(string exe, string release, string method, string? next)
+    {
+        string path = rig.Dir.Write("Tools/" + exe, "x");
+        latest = Release("v1.4", release);
+        RenameQuestion? asked = null;
+        await AddAsync("o/tool", Have(path) + (p =>
+        {
+            asked = p.NameQuestion();
+            p.RenameFile = true;
+        }));
+        Assert.Equal(next, asked?.Next);
+        AppEntry saved = Saved();
+        Assert.Equal((path, next is null ? null : true), (saved.Exe, saved.RenameFile));
+        Assert.Equal([method, "page"], saved.Update);
+    }
+
+    [Fact]
+    public async Task A_program_that_a_setup_installed_is_only_downloaded()
+    {
+        string path = rig.Dir.Write("Tools/tool.exe", "x");
+        rig.Installed.Entries.Add(new InstalledProgram("k", "Tool", $"\"{path}\",0", "", "") { IsApp = true });
+        latest = Release("v1.4", "tool-1.4.exe");
+        await AddAsync("o/tool", Have(path));
+        Assert.Equal(["download", "page"], Saved().Update);
+    }
+
+    [Fact]
+    public async Task Nothing_is_asked_about_the_name_of_an_archive_or_a_setup()
+    {
+        latest = Release("v1.4.2", "Tool-1.4.2-windows-x64.zip");
+        Assert.Null((await Flow().PlanAsync(AddApp.ParseSource("o/tool")!)).NameQuestion());
+        latest = Release("v1.4.2", "Tool-1.4.2.exe");
+        AddPlan plan = await Flow().PlanAsync(AddApp.ParseSource("o/tool")!);
+        Assert.NotNull(plan.NameQuestion());
+        plan.RunSetup = true;
+        Assert.Null(plan.NameQuestion());
     }
 
     [Fact]

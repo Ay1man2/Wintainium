@@ -3,9 +3,14 @@
 ## Unreleased
 
 ### Added
-- Apps that are one `.exe` can be updated in place. In **Edit**, pick **replace file**: **UPDATE** then puts the new `.exe` where the old one is, so your shortcuts open the new version. The old file is backed up and **Undo last update** brings it back. Nothing else in the folder is touched, and a download that looks like a setup is never put in place.
+- Apps that are one `.exe` are updated in place: **UPDATE** puts the new `.exe` where the old one is, so your shortcuts open the new version. Until now it was only downloaded. The old file is backed up and **Undo last update** brings it back. Nothing else in the folder is touched, and a download that looks like a setup is never put in place.
+- When the version is part of the file's name, such as `app-1.2.exe`, **Add app** asks what the file should be called after an update: keep the name, or use the new version's name. With the new name, the shortcuts on your desktop, Start menu and taskbar are changed for you. Apps already in your list are asked once, at their next update. **Edit** changes it, and has **download** if you only want the file.
+- When Wintainium can't tell whether an app's new `.exe` is a setup or the app itself, **UPDATE** asks **Is this file a setup?** once and remembers the answer. With yes, it opens the setup and waits for you to finish it, and with no, it replaces the file. Until now such a file was only downloaded. A file that is called a setup opens without asking. Click **download** in **Edit** and it never asks.
+- **UPDATE** on an app that is open offers to close it, before anything is downloaded, and opens it again after the update. Before, it only wrote in the log that the app is running. The app is asked to close like with its X button and never forced, so save your game or work first: some apps close without asking. **Update all** asks once for all open apps, and you can skip them. An app that runs as administrator you close and open again yourself. Apps with their own setup don't get this question.
+- **Pause updates** in the right-click menu keeps an app on the version you have until you choose **Resume updates**. It shows **paused**, and **Update all**, the number of updates and **Only show updates** leave it out. Exporting your list keeps the pause.
 
 ### Changed
+- **Add app** uses the program's own name when it has a fitting one, such as "Rufus" instead of "rufus" from the link. A name you type is kept, and the apps already in your list keep their names.
 - **Which file?** starts with the file that has the same name as your app, apart from the version, and no longer lists signature and checksum files.
 
 ### Fixed

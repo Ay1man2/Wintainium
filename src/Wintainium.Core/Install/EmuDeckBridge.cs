@@ -35,6 +35,14 @@ public static partial class EmuDeckBridge
         return false;
     }
 
+    /// <summary>True when Wintainium runs the app's EmuDeck function; false when it only opens EmuDeck for the user to do it.</summary>
+    public static bool UpdatesHere(AppEntry app, InstallContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(ctx);
+        return app.EmudeckFn.Length > 0 && File.Exists(AllScript(ctx));
+    }
+
     /// <summary>
     /// Done when the program changed, or when EmuDeck was opened for the user to do it. Cancelling works until EmuDeck starts: it copies over the app
     /// folder itself, without a backup, so it is never stopped part-way.
@@ -58,7 +66,7 @@ public static partial class EmuDeckBridge
         }
 
         string exe = app.ExpandedExe;
-        if (ctx.Shell.IsRunning(Path.GetFileNameWithoutExtension(exe)))
+        if (ctx.Shell.IsRunning(exe))
         {
             log.Write($"  {app.Name} is running. Close it and try again.", LogColor.Red);
             return UpdateResult.Running;
