@@ -59,7 +59,7 @@ public sealed class Updater
             method = row.Methods[i];
         }
 
-        await TryMethodAsync(row, method, yes: false, cancel).ConfigureAwait(false);
+        await CloseAndRunAsync(row, method, yes: false, cancel).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -72,18 +72,95 @@ public sealed class Updater
         ctx.Log.Write("");
         ctx.Log.Write($"{row.App}: installed {row.Installed}, latest {row.Latest} ({row.Released})", LogColor.Cyan);
         string method = row.Methods[0];
+        await CloseAndRunAsync(row, method, yes: method.Equals("zip", StringComparison.OrdinalIgnoreCase), cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// X-64: offers to close the app when it is open, before anything is downloaded, runs the method and opens the
+    /// app again, also when the update failed.
+    /// </summary>
+    private async Task CloseAndRunAsync(AppRow row, string method, bool yes, CancellationToken cancel)
+    {
+        bool reopen = false;
         if (ChangesFiles(method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell))
         {
-            ctx.Log.Write($"  {row.App} is running. Close it and try again.", LogColor.Red);
+            OpenApp? open = CanClose(row, method) ? Open(row) : null;
+            if (open is null || !ctx.Prompts.CloseApps(new CloseQuestion([open], ctx.Shell, several: false)))
+            {
+                ctx.Log.Write($"  {row.App} is running. Close it and try again.", LogColor.Red);
+                return;
+            }
+
+            reopen = !open.AsAdministrator;
+        }
+
+        try
+        {
+            await TryMethodAsync(row, method, yes, cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (reopen)
+            {
+                Reopen(row);
+            }
+        }
+    }
+
+    private OpenApp Open(AppRow row) => new(row.App, row.Entry.ExpandedExe, ctx.Shell.RunsAsAdministrator(row.Entry.ExpandedExe));
+
+    /// <summary>Not Wintainium itself, and not an app that only opens EmuDeck: that one has to stay closed until EmuDeck is done.</summary>
+    private bool CanClose(AppRow row, string method) =>
+        !row.Entry.IsSelf && (!method.Equals("emudeck", StringComparison.OrdinalIgnoreCase) || EmuDeckBridge.UpdatesHere(row.Entry, ctx));
+
+    /// <summary>Opens an app that was closed for its update. The list has its path, which the update may have changed.</summary>
+    private void Reopen(AppRow row)
+    {
+        AppEntry app = list?.Find(row.App) ?? row.Entry;
+        string exe = app.ExpandedExe;
+        if (!File.Exists(exe) || ctx.Shell.IsRunning(exe))
+        {
             return;
         }
 
-        await TryMethodAsync(row, method, yes: method.Equals("zip", StringComparison.OrdinalIgnoreCase), cancel).ConfigureAwait(false);
+        try
+        {
+            if (ctx.Shell.TryStart(exe, Path.GetDirectoryName(exe) ?? "", ctx.Log))
+            {
+                ctx.Log.Write($"  Opened {row.App} again.");
+            }
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        {
+            ctx.Log.Write($"  Could not open {row.App} again: {ex.Message}", LogColor.Yellow);
+        }
+    }
+
+    /// <summary>One box for all the open apps of Update all, before the first download. The apps to open again at the end.</summary>
+    private List<AppRow> CloseForUpdateAll(IEnumerable<AppRow> rows)
+    {
+        var open = new List<(AppRow Row, OpenApp App)>();
+        foreach (AppRow row in rows)
+        {
+            if (ChangesFiles(row.Methods[0]) && CanClose(row, row.Methods[0]) && ZipInstaller.IsRunning(row.Entry, ctx.Shell)
+                && !open.Any(o => EntryEdits.SamePath(o.App.Exe, row.Entry.ExpandedExe)))
+            {
+                open.Add((row, Open(row)));
+            }
+        }
+
+        if (open.Count > 0)
+        {
+            // the answer doesn't matter here: an app that is still open is skipped when its turn comes
+            ctx.Prompts.CloseApps(new CloseQuestion([.. open.Select(o => o.App)], ctx.Shell, several: true));
+        }
+
+        return [.. open.Where(o => !o.App.AsAdministrator && !ctx.Shell.IsRunning(o.App.Exe)).Select(o => o.Row)];
     }
 
     /// <summary>
     /// One tick list of every outdated app, then each ticked one in turn by its first method, without the
-    /// confirmations inside; leftover files are only logged. Running apps are skipped; one that fails doesn't stop the others. Cancel ends the run.
+    /// confirmations inside; leftover files are only logged. Apps that stay open are skipped; one that fails doesn't stop the others. Cancel ends the run.
     /// </summary>
     public async Task UpdateAllAsync(IReadOnlyList<AppRow> rows, CancellationToken cancel = default)
     {
@@ -112,6 +189,7 @@ public sealed class Updater
         // goes last of all: it closes Wintainium, which would end the run
         AppRow[] order = [.. ticked.Select(i => todo[i]).OrderBy(r => !UsesInstaller(r) ? 0 : r.Entry.IsSelf ? 2 : 1)];
         string[] setups = [.. order.Where(IsSetup).Select(r => r.App)];
+        List<AppRow> reopen = CloseForUpdateAll(order);
         foreach (AppRow row in order)
         {
             if (cancel.IsCancellationRequested)
@@ -143,6 +221,13 @@ public sealed class Updater
             }
 
             (result switch { UpdateResult.Done => method.Equals("download", StringComparison.OrdinalIgnoreCase) ? downloaded : done, UpdateResult.Running => running, _ => failed }).Add(row.App);
+        }
+
+        // at the end, so Windows' own question about a new program doesn't hold up the other updates
+        if (reopen.Count > 0)
+        {
+            ctx.Log.Write("");
+            reopen.ForEach(Reopen);
         }
 
         ctx.Log.Write("");

@@ -4,6 +4,7 @@
 
 ### Added
 - Apps that are one `.exe` can be updated in place. In **Edit**, pick **replace file**: **UPDATE** then puts the new `.exe` where the old one is, so your shortcuts open the new version. The old file is backed up and **Undo last update** brings it back. Nothing else in the folder is touched, and a download that looks like a setup is never put in place.
+- **UPDATE** on an app that is open offers to close it, before anything is downloaded, and opens it again after the update. Before, it only wrote in the log that the app is running. The app is asked to close like with its X button and never forced, so save your game or work first: some apps close without asking. **Update all** asks once for all open apps, and you can skip them. An app that runs as administrator you close and open again yourself. Apps with their own setup don't get this question.
 
 ### Changed
 - **Which file?** starts with the file that has the same name as your app, apart from the version, and no longer lists signature and checksum files.

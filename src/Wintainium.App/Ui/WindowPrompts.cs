@@ -43,5 +43,8 @@ public sealed class WindowPrompts : IUserPrompts
     /// <summary>The box that waits while an app's setup updates it.</summary>
     public SetupAnswer WaitForSetup(SetupQuestion question) => OnUi(() => SetupDialog.Ask(owner, question));
 
+    /// <summary>The box that closes open apps before their update.</summary>
+    public bool CloseApps(CloseQuestion question) => OnUi(() => CloseAppsDialog.Ask(owner, question));
+
     private T OnUi<T>(Func<T> ask) => owner.Dispatcher.CheckAccess() ? ask() : owner.Dispatcher.Invoke(ask);
 }
