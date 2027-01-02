@@ -229,6 +229,23 @@ public sealed class SessionTests : IDisposable
         Assert.True(AppList.Load(s.Data.AppsFile, log).Find("A")!.Json.ContainsKey("mine"));
     }
 
+    [Theory(DisplayName = "X-70: updating a paused app says what its row said before the pause")]
+    [InlineData("v1.0.0", "a-win.zip", "", "Updates of A are paused, and it is already up to date. Run its update anyway? It stays paused afterwards.")]
+    [InlineData("v2.0.0", "a-mac.dmg", "", "Updates of A are paused, and its latest release has no Windows file. Run its update anyway? It stays paused afterwards.")]
+    [InlineData("v2.0.0", "a-win.zip", "v2.0.0", "Updates of A are paused, and v2.0.0 is skipped. Update it this once? It stays paused afterwards.")]
+    [InlineData("v2.0.0", "a-win.zip", "", "Updates of A are paused. Update it this once? It stays paused afterwards.")]
+    public void Paused_question_keeps_the_warning(string latest, string file, string skipped, string question)
+    {
+        var app = new AppEntry { Name = "A", Exe = "a.exe", Source = "github", Repo = "o/a", Paused = true, SkipTag = skipped };
+        var release = new ReleaseInfo { Tag = latest, Date = DateTime.UtcNow, Assets = [new ReleaseAsset(file, "https://gh/" + file)] };
+        AppRow row = StatusEngine.BuildRow(app, new LookupResult { Release = release }, new ExeInfo(true, "1.0.0", DateTime.UtcNow.AddDays(-60)), 3, goldSelf: false);
+        Assert.Equal(Statuses.Paused, row.Status);
+        Assert.Equal(file.EndsWith(".dmg", StringComparison.Ordinal), row.PausedTip.Contains("no Windows file", StringComparison.Ordinal));
+        var prompts = new FakePrompts();
+        Assert.False(RowActions.ConfirmUpdate(row, prompts));
+        Assert.Equal(question, prompts.Asked.Single());
+    }
+
     [Fact(DisplayName = "X-70: an app that can't be tracked has nothing to pause")]
     public void Untracked_apps_cannot_be_paused()
     {

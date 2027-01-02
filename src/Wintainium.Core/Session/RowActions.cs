@@ -125,10 +125,19 @@ public static partial class RowActions
         ArgumentNullException.ThrowIfNull(prompts);
         string question = row.Status == Statuses.ExeNotFound ? $"{row.App} wasn't found on this PC. Get its latest version?"
             : row.Status == Statuses.NoWindowsFile ? $"The latest release of {row.App} has no Windows file. Run its update anyway?"
-            : row.Status == Statuses.Paused ? $"Updates of {row.App} are paused. Update it this once? It stays paused afterwards."
+            : row.Status == Statuses.Paused ? PausedQuestion(row)
             : $"{row.App} is {row.Status}. Run its update anyway?";
         return row.Status == Statuses.Update || prompts.Confirm(question);
     }
+
+    /// <summary>X-70: says what the row said before the pause, so nobody installs the same version again unasked.</summary>
+    private static string PausedQuestion(AppRow row) => row.StatusBeforePause switch
+    {
+        Statuses.UpToDate => $"Updates of {row.App} are paused, and it is already up to date. Run its update anyway?",
+        Statuses.NoWindowsFile => $"Updates of {row.App} are paused, and its latest release has no Windows file. Run its update anyway?",
+        Statuses.Skipped => $"Updates of {row.App} are paused, and {row.LatestTag} is skipped. Update it this once?",
+        _ => $"Updates of {row.App} are paused. Update it this once?",
+    } + " It stays paused afterwards.";
 
     /// <summary>X-28: the row's release is not shown as an update until a newer one comes out. True when saved.</summary>
     public static bool Skip(AppRow row, AppSession session)

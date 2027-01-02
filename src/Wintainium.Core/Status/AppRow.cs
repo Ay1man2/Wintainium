@@ -14,6 +14,7 @@ public sealed class AppRow : INotifyPropertyChanged
     private static readonly PropertyChangedEventArgs Everything = new(null);
 
     private string status = "";
+    private string? beforePause;
     private string pausedTip = "";
     private string installed = "";
     private string latest = "";
@@ -41,6 +42,9 @@ public sealed class AppRow : INotifyPropertyChanged
     public string TagsText => string.Join(", ", Tags);
 
     public required string Status { get => status; init => status = value; }
+
+    /// <summary>The status as it would be if updates weren't paused; the same as <see cref="Status"/> when they aren't.</summary>
+    public string StatusBeforePause { get => beforePause ?? status; init => beforePause = value; }
 
     /// <summary>What "paused" means and how to undo it, for the Status column; "" when the app isn't paused.</summary>
     public string PausedTip { get => pausedTip; init => pausedTip = value; }
@@ -115,6 +119,7 @@ public sealed class AppRow : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(fresh);
         status = fresh.status;
+        beforePause = fresh.beforePause;
         pausedTip = fresh.pausedTip;
         installed = fresh.installed;
         latest = fresh.latest;

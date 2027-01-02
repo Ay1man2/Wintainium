@@ -150,7 +150,7 @@ public static class StatusEngine
             latest is null ? null : new VersionText.LatestSide(latest.Tag, latest.Date?.ToLocalTime(), stale is not null),
             status);
         // after the cells: they show what is new as if nothing was paused. A problem still shows as one.
-        bool newer = status is Statuses.Update or Statuses.Skipped;
+        string beforePause = status;
         if (app.Paused && status is (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.NoWindowsFile))
         {
             status = Statuses.Paused;
@@ -160,8 +160,14 @@ public static class StatusEngine
         {
             Entry = app,
             Status = status,
+            StatusBeforePause = beforePause,
             PausedTip = status != Statuses.Paused ? ""
-                : (newer ? $"{latest!.Tag} is out, but updates of this app are paused." : "Updates of this app are paused.")
+                : beforePause switch
+                {
+                    Statuses.Update or Statuses.Skipped => $"{latest!.Tag} is out, but updates of this app are paused.",
+                    Statuses.NoWindowsFile => "Updates of this app are paused. Its latest release has no Windows file.",
+                    _ => "Updates of this app are paused.",
+                }
                     + " To get them again, right-click it and choose Resume updates.",
             Installed = installed,
             Latest = latest is null ? "" : latest.Tag + (stale is not null ? " (cached)" : ""),

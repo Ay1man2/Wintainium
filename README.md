@@ -200,6 +200,7 @@ Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder
 | `prerelease` | `true` to track nightlies and betas (GitHub) |
 | `tag` | A rolling tag such as `latest` or `continuous`. The newest asset date is used |
 | `tags` | Your own tags for the app, such as `["Emulators", "Handheld"]` (set them in **Edit...**) |
+| `paused` | `true` keeps the app on its version (**Pause updates** in the right-click menu) |
 | `graceDays` | How much newer a release must be before it counts as an update (default 3; raise it for nightlies) |
 | `update` | Update methods, in order of preference (see the table above) |
 | `asset` | Regex that picks the right download from a release |
