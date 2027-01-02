@@ -19,7 +19,7 @@ public sealed class ReplaceExeTests : IDisposable
     public ReplaceExeTests()
     {
         var http = new FakeHttp();
-        foreach (string name in new[] { "tool-1.3.exe", "tool-1.4.exe", "tool-1.5.exe", "tool-setup-1.3.exe", "tool.zip", "app.exe" })
+        foreach (string name in new[] { "tool-1.3.exe", "tool-1.4.exe", "tool-1.5.exe", "tool-setup-1.3.exe", "tool.zip", "app.exe", "7z2601-x64.exe" })
         {
             http.On(Site + name, _ => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(served)) });
         }
@@ -50,12 +50,17 @@ public sealed class ReplaceExeTests : IDisposable
 
     private AppList Saved() => AppList.Load(rig.Dir.File("wintainium-apps.json"), NullLog.Instance);
 
-    private static AppRow Row(AppList list, string file = "tool-1.3.exe", string tag = "v1.3", string installed = "1.2") => new()
+    private static AppRow Row(AppList list, string file = "tool-1.3.exe", string tag = "v1.3", string installed = "1.2", InstalledProgram? windows = null)
     {
-        Entry = list.Find("Tool")!, Status = Statuses.Update, Installed = installed, Latest = tag, LatestTag = tag, Released = "",
-        InstalledCell = new VersionCell(installed, false, ""), LatestCell = new VersionCell(tag.TrimStart('v'), false, ""),
-        Methods = list.Find("Tool")!.Update, Page = "", Exe = list.Find("Tool")!.ExpandedExe, Assets = [new ReleaseAsset(file, Site + file)],
-    };
+        ReleaseAsset[] assets = [new ReleaseAsset(file, Site + file)];
+        AppEntry tool = list.Find("Tool")!;
+        return new()
+        {
+            Entry = tool, Status = Statuses.Update, Installed = installed, Latest = tag, LatestTag = tag, Released = "",
+            InstalledCell = new VersionCell(installed, false, ""), LatestCell = new VersionCell(tag.TrimStart('v'), false, ""),
+            Methods = InPlace.Methods(tool, assets, () => windows is null ? [] : [windows]), Page = "", Exe = tool.ExpandedExe, Assets = assets,
+        };
+    }
 
     private Task<UpdateResult> RunAsync(AppList list, AppRow row, CancellationToken cancel = default) =>
         new Updater(rig.Ctx, list).InvokeMethodAsync(row, "replace", yes: true, cancel: cancel);
@@ -355,6 +360,65 @@ public sealed class ReplaceExeTests : IDisposable
         Assert.Equal(["download", "page"], list.Find("Tool")!.Update);
     }
 
+    [Theory]
+    [InlineData("7zFM.exe", "7z2601-x64.exe", false)] // a setup that isn't called one, for a program of another name
+    [InlineData("tool.exe", "tool-1.3.exe", true)] // called like the program, but a setup put that there
+    public async Task An_installed_program_is_never_replaced_by_itself(string exe, string file, bool listed)
+    {
+        AppList list = Unasked(exe);
+        var windows = new InstalledProgram("k", "Tool", "", Tools, "") { IsApp = true };
+        AppRow row = Row(list, file, windows: listed ? windows : null);
+        Assert.Equal("download", row.Via);
+        await new Updater(rig.Ctx, list).UpdateNowAsync(row);
+        Assert.Empty(rig.Prompts.RenamesAsked);
+        Assert.Equal("MZ old", File.ReadAllText(At(exe)));
+        Assert.Equal([Path.Combine(rig.Ctx.DownloadDir, file)], rig.Shell.Shown);
+        Assert.Equal(["download", "page"], list.Find("Tool")!.Update);
+    }
+
+    [Fact]
+    public async Task Download_picked_from_the_list_only_downloads()
+    {
+        AppList list = Unasked();
+        list.Find("Tool")!.Update = ["zip", "download", "page"];
+        rig.Prompts.Choices.Enqueue(1);
+        await new Updater(rig.Ctx, list).UpdateAppAsync(Row(list));
+        Assert.Equal("MZ old", File.ReadAllText(At("tool-1.2.exe")));
+        Assert.Equal([Path.Combine(rig.Ctx.DownloadDir, "tool-1.3.exe")], rig.Shell.Shown);
+        Assert.Equal(["zip", "download", "page"], list.Find("Tool")!.Update);
+    }
+
+    [Fact]
+    public async Task A_replace_that_fails_shows_the_download()
+    {
+        AppList list = List(rename: false);
+        rig.Progress.OnSeen = s =>
+        {
+            if (s == "working, no cancel")
+            {
+                File.WriteAllText(At("tool-1.2.exe.backup-20261127-1430"), "in the way"); // no backup folder can be made
+            }
+        };
+        Assert.Equal(UpdateResult.NotDone, await RunAsync(list, Row(list)));
+        string file = Assert.Single(rig.Shell.Shown);
+        Assert.Equal("MZ new", File.ReadAllText(file));
+        Assert.Contains($"The download is saved at: {file}", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Equal("MZ old", File.ReadAllText(At("tool-1.2.exe")));
+    }
+
+    [Theory]
+    [InlineData("rufus-4.15.exe", "rufus-4.16.exe", true)]
+    [InlineData("rufus.exe", "rufus-4.16p.exe", false)]
+    [InlineData("Tool.exe", "tool_v1.3_windows_x64_portable.exe", true)]
+    [InlineData("tool-x86.exe", "tool-1.3-beta.2-win64.exe", true)]
+    [InlineData("yt-dlp.exe", "yt-dlp_x86.exe", true)]
+    [InlineData("7zFM.exe", "7z2601-x64.exe", false)]
+    [InlineData("tool.exe", "tool-helper-1.3.exe", false)]
+    [InlineData("tool.exe", "tool-setup-1.3.exe", false)]
+    [InlineData("tool.exe", "tool-1.3.zip", false)]
+    [InlineData("1.2.exe", "1.3.exe", false)]
+    public void Only_a_file_called_like_the_program_is_the_app(string exe, string file, bool fits) => Assert.Equal(fits, InPlace.Fits("/x/" + exe, file));
+
     [Fact]
     public async Task Update_all_asks_too_and_counts_it_as_finished()
     {
@@ -387,6 +451,8 @@ public sealed class ReplaceExeTests : IDisposable
     [InlineData("tool-2026-12-24.exe", "tool-2026-12-25.exe")]
     [InlineData("tool.exe", null)]
     [InlineData("tool2.exe", null)]
+    [InlineData("x264.exe", null)]
+    [InlineData("tool-301.exe", "tool-302.exe")]
     [InlineData("tool-x86_64.exe", null)]
     [InlineData("tool-win32.exe", null)]
     [InlineData("tool-arm64.exe", null)]

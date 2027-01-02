@@ -4,7 +4,7 @@
 
 ### Added
 - Apps that are one `.exe` are updated in place: **UPDATE** puts the new `.exe` where the old one is, so your shortcuts open the new version. Until now it was only downloaded. The old file is backed up and **Undo last update** brings it back. Nothing else in the folder is touched, and a download that looks like a setup is never put in place.
-- When the version is part of the file's name, such as `app-1.2.exe`, **Add app** asks what the file should be called after an update: keep the name, or use the new version's name. With the new name, the shortcuts on your desktop, Start menu and taskbar are changed for you. Apps already in your list are asked once, at their next update. **Edit** changes it, and has **download** if you only want the file.
+- When the version is part of the file's name, such as `app-1.2.exe`, **Add app** asks what the file should be called after an update: keep the name, or use the new version's name. With the new name, the shortcuts on your desktop, Start menu and taskbar are changed for you. Apps already in your list are asked once, at their next update. An app that a setup installed, or whose new file has another name, is still only downloaded unless you pick **replace file** in **Edit**. **Edit** also changes the name choice, and has **download** if you only want the file.
 
 ### Changed
 - **Which file?** starts with the file that has the same name as your app, apart from the version, and no longer lists signature and checksum files.

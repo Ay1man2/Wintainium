@@ -44,8 +44,8 @@ public static class StatusEngine
     /// <summary>Where Wintainium itself runs from, so its own row shows its own version.</summary>
     public sealed record SelfInfo(string AppFolder, string Version);
 
-    /// <summary>Builds one row. <paramref name="lookup"/> is null for manual apps.</summary>
-    public static AppRow BuildRow(AppEntry app, LookupResult? lookup, ExeInfo exe, int defaultGraceDays, bool goldSelf, SelfInfo? self = null)
+    /// <summary>Builds one row. <paramref name="lookup"/> is null for manual apps. Without <paramref name="windows"/> the ways to update are the entry's own.</summary>
+    public static AppRow BuildRow(AppEntry app, LookupResult? lookup, ExeInfo exe, int defaultGraceDays, bool goldSelf, SelfInfo? self = null, Func<IReadOnlyList<InstalledProgram>>? windows = null)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(exe);
@@ -138,7 +138,7 @@ public static class StatusEngine
             status = Statuses.NoWindowsFile;
         }
 
-        IReadOnlyList<string> methods = app.Update;
+        IReadOnlyList<string> methods = exe.Exists && latest is not null && windows is not null ? InPlace.Methods(app, latest.Assets, windows) : app.Update;
         string installed = installedVer.Length > 0 ? installedVer
             : app.HasInstalledTag ? app.InstalledTag
             : exe.Exists && exe.LastWriteUtc is DateTime lw ? lw.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)

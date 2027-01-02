@@ -112,7 +112,7 @@ public sealed class AddPlan
             return NewProgram() is ReleaseAsset newest ? RenameQuestion.For(AppName, AppEntry.Expand(InstalledAt), newest.Name) : null;
         }
 
-        return File is ReleaseAsset chosen && !IsSetup && RenameQuestion.IsProgram(chosen.Name)
+        return File is ReleaseAsset chosen && !IsSetup && InPlace.IsProgram(chosen.Name)
             ? RenameQuestion.For(AppName, Path.Combine(AppEntry.Expand(Folder), chosen.Name)) : null;
     }
 
@@ -126,8 +126,11 @@ public sealed class AddPlan
 
         var app = new AppEntry { Name = AppName, Exe = InstalledAt, Update = [ExeInstaller.Method] };
         app.Source = Source.Source;
-        return RenameQuestion.NewProgram(app, Release.Latest.Assets);
+        return InPlace.NewFile(app, Release.Latest.Assets) is ReleaseAsset file && !InPlace.IsInstalled(app.ExpandedExe, Windows.Value) ? file : null;
     }
+
+    /// <summary>What Windows lists as installed, read when it is needed.</summary>
+    internal Lazy<IReadOnlyList<InstalledProgram>> Windows { get; init; } = new(() => []);
 
     /// <summary>The entry this installs the program of, when the list has it already without one (X-54); null adds a new entry.</summary>
     public AppEntry? Replaces { get; init; }

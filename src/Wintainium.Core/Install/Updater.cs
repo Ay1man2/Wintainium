@@ -50,7 +50,7 @@ public sealed class Updater
         string method = row.Methods[0];
         if (row.Methods.Count > 1)
         {
-            int? pick = ctx.Prompts.Choose($"How do you want to update {row.App}?", [.. row.Methods.Select(m => StatusEngine.MethodLabel(Actual(row, m)))], enterPicks: 0);
+            int? pick = ctx.Prompts.Choose($"How do you want to update {row.App}?", [.. row.Methods.Select(StatusEngine.MethodLabel)], enterPicks: 0);
             if (pick is not int i || i < 0 || i >= row.Methods.Count)
             {
                 return;
@@ -72,7 +72,7 @@ public sealed class Updater
         ctx.Log.Write("");
         ctx.Log.Write($"{row.App}: installed {row.Installed}, latest {row.Latest} ({row.Released})", LogColor.Cyan);
         string method = row.Methods[0];
-        if (ChangesFiles(row, method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell))
+        if (ChangesFiles(method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell))
         {
             ctx.Log.Write($"  {row.App} is running. Close it and try again.", LogColor.Red);
             return;
@@ -96,7 +96,7 @@ public sealed class Updater
         }
 
         IReadOnlyList<int>? ticked = ctx.Prompts.ChooseSeveral(
-            "Which apps do you want to update?", [.. todo.Select(r => $"{r.App}  ({r.Installed} to {r.Latest}, {(Actual(r, r.Methods[0]) == r.Methods[0] ? r.Via : StatusEngine.MethodLabel(ExeInstaller.Method))})")]);
+            "Which apps do you want to update?", [.. todo.Select(r => $"{r.App}  ({r.Installed} to {r.Latest}, {r.Via})")]);
         if (ticked is null)
         {
             ctx.Log.Write("  Cancelled.");
@@ -122,8 +122,8 @@ public sealed class Updater
 
             string method = row.Methods[0];
             ctx.Log.Write("");
-            ctx.Log.Write($"{row.App}: {row.Installed} to {row.Latest}, {StatusEngine.MethodLabel(Actual(row, method))}", LogColor.Cyan);
-            if (ChangesFiles(row, method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell))
+            ctx.Log.Write($"{row.App}: {row.Installed} to {row.Latest}, {StatusEngine.MethodLabel(method)}", LogColor.Cyan);
+            if (ChangesFiles(method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell))
             {
                 ctx.Log.Write($"  {row.App} is running. Skipped.", LogColor.Yellow);
                 running.Add(row.App);
@@ -142,7 +142,7 @@ public sealed class Updater
                 ctx.Log.Write($"  Error: {ex.Message}", LogColor.Red);
             }
 
-            (result switch { UpdateResult.Done => IsDownload(method) && IsDownload(row.Entry.Update[0]) ? downloaded : done, UpdateResult.Running => running, _ => failed }).Add(row.App);
+            (result switch { UpdateResult.Done => InPlace.IsDownload(row.Entry.Update[0]) ? downloaded : done, UpdateResult.Running => running, _ => failed }).Add(row.App);
         }
 
         ctx.Log.Write("");
@@ -243,21 +243,8 @@ public sealed class Updater
     }
 
     /// <summary>Methods that write into the app's folder, which can't work while the app runs.</summary>
-    private static bool ChangesFiles(AppRow row, string method) =>
-        Actual(row, method).ToLowerInvariant() is "zip" or "emudeck" or ExeInstaller.Method;
-
-    private static bool IsDownload(string method) => method.Equals("download", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// What a method is going to do: "download" puts the new .exe in place from the next update on, when the release
-    /// clearly has one and the person never chose (X-63).
-    /// </summary>
-    private static string Actual(AppRow row, string method) =>
-        IsDownload(method) && CanStartReplacing(row) && RenameQuestion.NewProgram(row.Entry, row.Assets) is not null ? ExeInstaller.Method : method;
-
-    /// <summary>True for an app that is an .exe on this PC and still on "download" because nobody chose anything else yet.</summary>
-    private static bool CanStartReplacing(AppRow row) =>
-        row.Entry.RenameFile is null && EntryEdits.CanReplaceExe(row) && File.Exists(row.Entry.ExpandedExe);
+    private static bool ChangesFiles(string method) =>
+        method.ToLowerInvariant() is "zip" or "emudeck" or ExeInstaller.Method;
 
     /// <summary><see cref="InvokeMethodAsync"/>, where Cancel is an answer and not an error.</summary>
     private async Task<UpdateResult> TryMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel, bool offerFolder = true, string step = "")
@@ -361,10 +348,11 @@ public sealed class Updater
             case ExeInstaller.Method:
             case "download":
             {
-                bool replace = !IsDownload(method);
+                bool replace = !InPlace.IsDownload(method);
                 (string? file, string newRule) = await GetFileAsync(row, cancel, asset =>
                 {
-                    replace = replace || (CanStartReplacing(row) && RenameQuestion.IsProgram(asset.Name));
+                    // nobody picked "replace" yet (X-63): a file that isn't clearly the app itself is only downloaded
+                    replace = replace && (!InPlace.IsUnasked(app) || InPlace.Fits(app.ExpandedExe, asset.Name));
                     return !replace ? ctx.DownloadDir : AgreeOnName(row, asset.Name) ? ExeInstaller.DownloadFolder(app, ctx.DownloadDir) : null;
                 }).ConfigureAwait(false);
                 if (file is null)
@@ -584,7 +572,7 @@ public sealed class Updater
     private bool AgreeOnName(AppRow row, string newFile)
     {
         AppEntry app = row.Entry;
-        if (app.RenameFile is not null || !RenameQuestion.IsProgram(newFile) || !File.Exists(app.ExpandedExe) || newFile.Equals(Path.GetFileName(app.ExpandedExe), StringComparison.OrdinalIgnoreCase)
+        if (app.RenameFile is not null || !InPlace.IsProgram(newFile) || !File.Exists(app.ExpandedExe) || newFile.Equals(Path.GetFileName(app.ExpandedExe), StringComparison.OrdinalIgnoreCase)
             || RenameQuestion.For(row.App, app.ExpandedExe, newFile) is not RenameQuestion question)
         {
             return true;
@@ -605,9 +593,9 @@ public sealed class Updater
         bool changed = false;
         foreach (AppEntry e in new[] { row.Entry, list?.Find(row.App) }.OfType<AppEntry>().Distinct())
         {
-            if (e.Update.Any(IsDownload) && !e.Update.Contains(ExeInstaller.Method, StringComparer.OrdinalIgnoreCase))
+            if (InPlace.IsUnasked(e))
             {
-                e.Update = [.. e.Update.Select(m => IsDownload(m) ? ExeInstaller.Method : m)];
+                e.Update = InPlace.Replacing(e.Update);
                 changed = true;
             }
 

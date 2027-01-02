@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Wintainium.Core;
 using Wintainium.Core.Data;
+using Wintainium.Core.Install;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
 using Wintainium.Core.Session;
@@ -53,7 +54,7 @@ public sealed class EditAppTests : IDisposable
             Latest = tag,
             LatestTag = tag,
             Released = "",
-            Methods = e.Update,
+            Methods = InPlace.Methods(e, assets ?? [], () => []),
             Page = "",
             Exe = e.ExpandedExe,
             Assets = assets ?? [],
@@ -342,6 +343,28 @@ public sealed class EditAppTests : IDisposable
         AppEntry e = session!.List.Entries[0];
         Assert.Equal([to], e.Update);
         Assert.Equal(saved, e.RenameFile);
+    }
+
+    [Theory]
+    [InlineData(null, "download", false)] // download can be kept before the first update
+    [InlineData(true, "replace", true)]
+    public void An_app_that_will_be_replaced_shows_it_and_can_stay_on_download(bool? tick, string method, bool rename)
+    {
+        EditApp edit = OpenA(""", "update": ["download", "page"]""", [new ReleaseAsset("a-1.3.exe", "https://x/a-1.3.exe")], broad: []);
+        Assert.Equal(["replace", "page"], edit.Start.Methods);
+        Assert.True(edit.Save(edit.Start with { Methods = [method, "page"], RenameFile = tick }));
+        AppEntry e = session!.List.Entries[0];
+        Assert.Equal([method, "page"], e.Update);
+        Assert.Equal(rename, e.RenameFile);
+    }
+
+    [Fact]
+    public void Another_change_leaves_the_question_about_the_name_open()
+    {
+        EditApp edit = OpenA(""", "update": ["download", "page"]""", [new ReleaseAsset("a-1.3.exe", "https://x/a-1.3.exe")], broad: []);
+        Assert.True(edit.Save(edit.Start with { GraceDays = 9 }));
+        Assert.Equal(["download", "page"], session!.List.Entries[0].Update);
+        Assert.Null(session.List.Entries[0].RenameFile);
     }
 
     [Fact]

@@ -340,6 +340,16 @@ public sealed class AddAppTests : IDisposable
     }
 
     [Fact]
+    public async Task A_program_that_a_setup_installed_is_only_downloaded()
+    {
+        string path = rig.Dir.Write("Tools/tool.exe", "x");
+        rig.Installed.Entries.Add(new InstalledProgram("k", "Tool", $"\"{path}\",0", "", "") { IsApp = true });
+        latest = Release("v1.4", "tool-1.4.exe");
+        await AddAsync("o/tool", Have(path));
+        Assert.Equal(["download", "page"], Saved().Update);
+    }
+
+    [Fact]
     public async Task Nothing_is_asked_about_the_name_of_an_archive_or_a_setup()
     {
         latest = Release("v1.4.2", "Tool-1.4.2-windows-x64.zip");

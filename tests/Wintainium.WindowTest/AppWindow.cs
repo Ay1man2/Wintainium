@@ -286,6 +286,10 @@ internal sealed class AppWindow : IDisposable
     public static IReadOnlyList<(string Name, bool Ticked)> Ticks(AutomationElement dialog) => [.. All(dialog, ControlType.CheckBox)
         .Select(c => (c.Current.Name, ((TogglePattern)c.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState == ToggleState.On))];
 
+    /// <summary>True when a check box has a place in the dialog, also scrolled out of sight. Collapsed ones are still listed, but have no size.</summary>
+    public static bool HasTick(AutomationElement dialog, string box) =>
+        All(dialog, ControlType.CheckBox).Any(b => b.Current.Name == box && b.Current.BoundingRectangle.Width > 0);
+
     /// <summary>Ticks or unticks a dialog's check box by its text.</summary>
     public static void Tick(AutomationElement dialog, string box) =>
         ((TogglePattern)All(dialog, ControlType.CheckBox).First(b => b.Current.Name == box).GetCurrentPattern(TogglePattern.Pattern)).Toggle();

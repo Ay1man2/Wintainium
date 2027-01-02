@@ -440,9 +440,11 @@ internal static class Steps
 
         const string Rename = "Rename the file with each new version";
         AutomationElement edit = OpenEdit(app, SampleData.Single);
-        True(!AppWindow.Ticks(edit).Any(t => t.Name == Rename), "the rename tick should only show for replace file");
+        True(app.IsPicked(edit, "replace file"), "Edit should show what an update will do");
+        app.Pick(edit, "download");
+        app.WaitFor("the rename tick to go", () => !AppWindow.HasTick(edit, Rename));
         app.Pick(edit, "replace file");
-        app.WaitFor("the rename tick", () => AppWindow.Ticks(edit).Any(t => t.Name == Rename && !t.Ticked));
+        app.WaitFor("the rename tick", () => AppWindow.HasTick(edit, Rename));
         AppWindow.Tick(edit, Rename);
         app.WaitFor("the rename tick to be on", () => AppWindow.Ticks(edit).Any(t => t.Name == Rename && t.Ticked));
         app.Shot("edit");

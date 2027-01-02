@@ -1,7 +1,3 @@
-using System.Runtime.InteropServices;
-using Wintainium.Core.Data;
-using Wintainium.Core.Releases;
-
 namespace Wintainium.Core.Install;
 
 /// <summary>
@@ -46,16 +42,4 @@ public sealed record RenameQuestion(string App, string Folder, string Now, strin
 
         return new RenameQuestion(app, Path.GetDirectoryName(exe) ?? "", name, newest is null || newest.Equals(name, StringComparison.OrdinalIgnoreCase) ? next : newest);
     }
-
-    /// <summary>The release's file that would take the place of the app's program, when that is clear; null otherwise.</summary>
-    internal static ReleaseAsset? NewProgram(AppEntry app, IReadOnlyList<ReleaseAsset> assets)
-    {
-        FileMatch match = FileMatch.Find(app, assets, RuntimeInformation.OSArchitecture);
-        ReleaseAsset? file = match.Files.Count == 1 ? match.Files[0] : match.Suggested;
-        return file is not null && IsProgram(file.Name) ? file : null;
-    }
-
-    /// <summary>True for an .exe that isn't called a setup.</summary>
-    internal static bool IsProgram(string file) =>
-        file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && SetupFiles.ByName(file) != true;
 }

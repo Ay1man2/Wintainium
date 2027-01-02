@@ -45,8 +45,8 @@ public static class ExeInstaller
         if (WhyNot(app, old, file) is string why)
         {
             log.Write($"  {why}", LogColor.Yellow);
-            log.Write($"  Nothing was changed. The download is saved at: {file}", LogColor.Yellow);
-            ctx.Shell.ShowInExplorer(file);
+            log.Write("  Nothing was changed.", LogColor.Yellow);
+            ShowDownload(file, ctx);
             return UpdateResult.NotDone;
         }
 
@@ -114,11 +114,13 @@ public static class ExeInstaller
             if (changes.Undo(Sleep).Count > 0)
             {
                 log.Write($"  The update stopped part-way, and {target} could not be put back. The old version is in {backup}", LogColor.Red);
+                ShowDownload(file, ctx);
                 return UpdateResult.NotDone;
             }
 
             Archives.TryDeleteTree(backup);
             log.Write($"  Nothing was changed. {(ex is UnauthorizedAccessException ? $"Wintainium may not write in {dir}." : $"Close any program using {old} and try again.")}", LogColor.Red);
+            ShowDownload(file, ctx);
             return UpdateResult.NotDone;
         }
 
@@ -149,6 +151,13 @@ public static class ExeInstaller
 
         Prune(target, ctx.BackupsToKeep, log);
         return UpdateResult.Done;
+    }
+
+    /// <summary>A download that couldn't be put in place is still there to use by hand.</summary>
+    private static void ShowDownload(string file, InstallContext ctx)
+    {
+        ctx.Log.Write($"  The download is saved at: {file}", LogColor.Yellow);
+        ctx.Shell.ShowInExplorer(file);
     }
 
     /// <summary>Points the shortcuts to a renamed program at its new name and says which.</summary>

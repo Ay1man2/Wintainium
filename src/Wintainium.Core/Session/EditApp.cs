@@ -71,7 +71,7 @@ public sealed record EntryForm
             Tag = e.Tag,
             Asset = e.Asset,
             GraceDays = e.GraceDays,
-            Methods = [.. e.Update.Distinct(StringComparer.OrdinalIgnoreCase)],
+            Methods = EditApp.Distinct(e.Update),
             RenameFile = e.RenameFile,
         };
     }
@@ -122,7 +122,8 @@ public sealed partial class EditApp
         this.session = session ?? throw new ArgumentNullException(nameof(session));
         this.row = row ?? throw new ArgumentNullException(nameof(row));
         this.broad = [.. broad ?? EntryEdits.BroadFolders()];
-        Start = EntryForm.From(row.Entry);
+        // what an update will do, so that picking "download" instead is a change that is saved (X-63)
+        Start = EntryForm.From(row.Entry) with { Methods = Distinct(InPlace.IsUnasked(row.Entry) ? row.Methods : row.Entry.Update) };
         if (row.Assets.Count > 0)
         {
             releases[Key(Start)] = new ReleaseInfo { Tag = row.LatestTag, Assets = row.Assets };
@@ -500,7 +501,7 @@ public sealed partial class EditApp
             }
         }
 
-        if (!form.Methods.SequenceEqual(Start.Methods))
+        if (!form.Methods.SequenceEqual(Start.Methods) || (form.Replaces && form.RenameFile != Start.RenameFile))
         {
             entry.Update = form.Methods;
             if (form.Replaces || form.Methods[0].Equals("download", StringComparison.OrdinalIgnoreCase))
@@ -579,6 +580,8 @@ public sealed partial class EditApp
 
         session.Cache.Save();
     }
+
+    internal static IReadOnlyList<string> Distinct(IReadOnlyList<string> methods) => [.. methods.Distinct(StringComparer.OrdinalIgnoreCase)];
 
     private string? CheckFolder(string dir, string exe) => EntryEdits.CheckZipFolder(dir, row.App, exe, row.Entry.HasInstalledTag ? null : PickProgramFirst, broad);
 
