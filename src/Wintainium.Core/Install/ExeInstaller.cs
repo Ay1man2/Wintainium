@@ -1,7 +1,9 @@
 using Wintainium.Core.Data;
+using Wintainium.Core.Json;
 using Wintainium.Core.Logging;
 using Wintainium.Core.SelfInstall;
 using Wintainium.Core.Session;
+using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Install;
 
@@ -283,6 +285,7 @@ public static class ExeInstaller
                 Backup = Path.GetFileName(backup),
                 Versions = versions,
                 OldTag = app.HasInstalledTag ? app.InstalledTag : "",
+                OldRelease = app.Json.GetField(InstalledRelease.Field),
                 Program = program,
                 Previous = previous?.Path ?? "",
                 Files = previous is null ? [program] : [program, previous],

@@ -69,6 +69,9 @@ public sealed class SetupWatch
         return settled && now.Exists && now != before;
     }
 
+    /// <summary>Whether the program is there and isn't the one from before, without waiting for a second look.</summary>
+    public bool Differs() => Read() is { Exists: true } now && now != before;
+
     private ExeInfo Read()
     {
         ExeInfo exe = ctx.Probe.Probe(app.ExpandedExe);
