@@ -48,7 +48,7 @@ internal static class RunningPrograms
     /// <summary>Asks the program's windows to close, as their X button does.</summary>
     public static void AskToClose(string exe)
     {
-        var ids = Named(exe).Where(p => p.Path is not null && SameFile(p.Path, exe)).Select(p => (uint)p.Id).ToHashSet();
+        var ids = Named(exe).Where(p => p.Id != Environment.ProcessId && p.Path is not null && SameFile(p.Path, exe)).Select(p => (uint)p.Id).ToHashSet();
         if (ids.Count == 0)
         {
             return;
@@ -87,7 +87,7 @@ internal static class RunningPrograms
         }
     }
 
-    /// <summary>The other processes with the program's file name; the path is null when Windows doesn't tell it.</summary>
+    /// <summary>The processes with the program's file name; the path is null when Windows doesn't tell it.</summary>
     private static List<(int Id, string? Path)> Named(string exe)
     {
         var found = new List<(int, string?)>();
@@ -101,7 +101,7 @@ internal static class RunningPrograms
         {
             using (p)
             {
-                if (p.Id != Environment.ProcessId && PathOf(p.Id, out string? path))
+                if (PathOf(p.Id, out string? path))
                 {
                     found.Add((p.Id, path));
                 }

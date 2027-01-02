@@ -729,6 +729,23 @@ public sealed class InstallTests : IDisposable
     }
 
     [Fact]
+    public async Task An_app_skipped_in_Update_all_stays_out_when_it_closes_before_its_turn()
+    {
+        AppRow first = ZipRow("First"), skipped = ZipRow("Skipped");
+        rig.Shell.Running.Add("Skipped");
+        zipBytes = MakeZip(("new.dll", "new"));
+        rig.Progress.OnSeen = _ => rig.Shell.Running.Clear(); // closed while the first app updates
+        rig.Prompts.Ticks.Enqueue([0, 1]);
+        await new Updater(rig.Ctx, null).UpdateAllAsync([first, skipped]);
+        Assert.Empty(rig.Shell.Running);
+        Assert.False(File.Exists(rig.Dir.File("apps/Skipped/new.dll")));
+        Assert.Empty(rig.Shell.Started);
+        Assert.Equal(
+            ["Finished: First", "Skipped because they are running (close them, then update again): Skipped"],
+            rig.Log.Lines.TakeLast(2).Select(l => l.Text));
+    }
+
+    [Fact]
     public async Task Wintainium_and_apps_EmuDeck_updates_itself_are_not_offered_to_close()
     {
         AppRow own = PlainRow(Entry($$"""{ "name": "Own", "exe": "C:/W/Wintainium.exe", "repo": "{{AppInfo.Repo}}", "update": ["zip"] }"""));

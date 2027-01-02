@@ -136,8 +136,8 @@ public sealed class Updater
         }
     }
 
-    /// <summary>One box for all the open apps of Update all, before the first download. The apps to open again at the end.</summary>
-    private List<AppRow> CloseForUpdateAll(IEnumerable<AppRow> rows)
+    /// <summary>One box for all the open apps of Update all, before the first download. The apps to open again at the end, and the programs to leave alone.</summary>
+    private (List<AppRow> Reopen, List<string> Skip) CloseForUpdateAll(IEnumerable<AppRow> rows)
     {
         var open = new List<(AppRow Row, OpenApp App)>();
         foreach (AppRow row in rows)
@@ -151,11 +151,12 @@ public sealed class Updater
 
         if (open.Count > 0)
         {
-            // the answer doesn't matter here: an app that is still open is skipped when its turn comes
             ctx.Prompts.CloseApps(new CloseQuestion([.. open.Select(o => o.App)], ctx.Shell, several: true));
         }
 
-        return [.. open.Where(o => !o.App.AsAdministrator && !ctx.Shell.IsRunning(o.App.Exe)).Select(o => o.Row)];
+        // what is still open now was skipped. It stays out of the run, also when it closes before its turn
+        var skip = open.Where(o => ctx.Shell.IsRunning(o.App.Exe)).Select(o => o.App.Exe).ToList();
+        return ([.. open.Where(o => !o.App.AsAdministrator && !skip.Contains(o.App.Exe)).Select(o => o.Row)], skip);
     }
 
     /// <summary>
@@ -189,7 +190,7 @@ public sealed class Updater
         // goes last of all: it closes Wintainium, which would end the run
         AppRow[] order = [.. ticked.Select(i => todo[i]).OrderBy(r => !UsesInstaller(r) ? 0 : r.Entry.IsSelf ? 2 : 1)];
         string[] setups = [.. order.Where(IsSetup).Select(r => r.App)];
-        List<AppRow> reopen = CloseForUpdateAll(order);
+        (List<AppRow> reopen, List<string> skip) = CloseForUpdateAll(order);
         foreach (AppRow row in order)
         {
             if (cancel.IsCancellationRequested)
@@ -201,7 +202,7 @@ public sealed class Updater
             string method = row.Methods[0];
             ctx.Log.Write("");
             ctx.Log.Write($"{row.App}: {row.Installed} to {row.Latest}, {StatusEngine.MethodLabel(method)}", LogColor.Cyan);
-            if (ChangesFiles(method) && ZipInstaller.IsRunning(row.Entry, ctx.Shell))
+            if (ChangesFiles(method) && (skip.Any(s => EntryEdits.SamePath(s, row.Entry.ExpandedExe)) || ZipInstaller.IsRunning(row.Entry, ctx.Shell)))
             {
                 ctx.Log.Write($"  {row.App} is running. Skipped.", LogColor.Yellow);
                 running.Add(row.App);

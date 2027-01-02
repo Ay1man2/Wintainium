@@ -60,4 +60,8 @@ public class RunningProgramTests
             }
         }
     }
+
+    [WindowsFact]
+    [SupportedOSPlatform("windows")]
+    public void The_own_process_counts_as_running() => Assert.True(new WindowsShell().IsRunning(Environment.ProcessPath!));
 }
