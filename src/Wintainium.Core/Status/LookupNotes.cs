@@ -102,11 +102,12 @@ public static class StatusSummary
     {
         ArgumentNullException.ThrowIfNull(rows);
         int n = rows.Count(r => r.Status == Statuses.Update);
-        int bad = rows.Count(r => r.Status is not (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.NoWindowsFile or Statuses.CantTrack));
+        int bad = rows.Count(r => r.Status is not (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.Paused or Statuses.NoWindowsFile or Statuses.CantTrack));
         int skipped = rows.Count(r => r.Status == Statuses.Skipped);
+        int paused = rows.Count(r => r.Status == Statuses.Paused);
         int noFile = rows.Count(r => r.Status == Statuses.NoWindowsFile);
         string when = "checked " + localNow.ToString("HH:mm", CultureInfo.InvariantCulture);
-        if (n == 0 && bad == 0 && skipped == 0 && noFile == 0)
+        if (n == 0 && bad == 0 && skipped == 0 && paused == 0 && noFile == 0)
         {
             return ($"All {rows.Count} apps are up to date  -  {when}", Tone.Good);
         }
@@ -125,6 +126,11 @@ public static class StatusSummary
         if (skipped > 0)
         {
             parts.Add($"{skipped} skipped");
+        }
+
+        if (paused > 0)
+        {
+            parts.Add($"{paused} paused");
         }
 
         if (noFile > 0)

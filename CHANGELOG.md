@@ -4,6 +4,7 @@
 
 ### Added
 - Apps that are one `.exe` can be updated in place. In **Edit**, pick **replace file**: **UPDATE** then puts the new `.exe` where the old one is, so your shortcuts open the new version. The old file is backed up and **Undo last update** brings it back. Nothing else in the folder is touched, and a download that looks like a setup is never put in place.
+- **Pause updates** in the right-click menu keeps an app on the version you have until you choose **Resume updates**. It shows **paused**, and **Update all**, the number of updates and **Only show updates** leave it out. Exporting your list keeps the pause.
 
 ### Changed
 - **Which file?** starts with the file that has the same name as your app, apart from the version, and no longer lists signature and checksum files.

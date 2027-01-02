@@ -40,7 +40,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **Honest about antivirus:** if Windows Security removes a download, Wintainium shows the detection name and the published hash, and offers a VirusTotal lookup and Microsoft's false-positive form. It never restores files, allows threats or adds exclusions on its own.
 - **VirusTotal scores:** **Check** on a row looks up the app's latest file by its SHA-256 and shows how many antivirus engines flag it, such as 0/67. It needs a free key of your own; without one it opens the report in your browser. See [VirusTotal key](#virustotal-key-optional).
 - **One-click updates:** click **UPDATE** on a row, or **Update all** and deselect what you want to leave out. A progress bar shows the download, with **Cancel** until the backup starts.
-- **Skip and undo:** **Skip this version** hides an update until a newer one is out. **Undo last update...** goes back to the version before a zip update or a replaced `.exe` and keeps saves and settings changed since.
+- **Skip and undo:** **Skip this version** hides an update until a newer one is out. **Pause updates** keeps an app on the version you have until you resume them. **Undo last update...** goes back to the version before a zip update or a replaced `.exe` and keeps saves and settings changed since.
 - **Get apps:** select apps in a searchable list of known emulators and tools and press **Install**. See [Get apps](#get-apps).
 - **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have. A setup file (`.msi`, or a setup `.exe`) is run, and the installed app is tracked.
 - **Edit window:** an app's name, folders, releases, file and update method in one place, almost all by clicking.
@@ -168,6 +168,7 @@ In the window:
 - **Everything else about an app:** right-click its row, or click the **...** at its end.
   - **Edit...** changes its name, program, folder, which releases and file to get, and how it updates. Nothing is written until **Save**.
   - **Skip this version** shows the app as "skipped" until a newer version is out. **Stop skipping** takes it back.
+  - **Pause updates** keeps the app on the version you have and shows it as "paused". **Resume updates** takes it back.
   - **Undo last update...** puts the version before the last update back from its backup. Saves, settings and other files changed since stay as they are. It works for updates that unpacked a zip or replaced the `.exe`, not for an app's own setup.
 - **Scan** finds apps you already have; see [below](#find-what-you-have).
 - **Re-check all**, **Export app list**, **Import app list** and **Setup** are under **More**.
@@ -199,6 +200,7 @@ Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder
 | `prerelease` | `true` to track nightlies and betas (GitHub) |
 | `tag` | A rolling tag such as `latest` or `continuous`. The newest asset date is used |
 | `tags` | Your own tags for the app, such as `["Emulators", "Handheld"]` (set them in **Edit...**) |
+| `paused` | `true` keeps the app on its version (**Pause updates** in the right-click menu) |
 | `graceDays` | How much newer a release must be before it counts as an update (default 3; raise it for nightlies) |
 | `update` | Update methods, in order of preference (see the table above) |
 | `asset` | Regex that picks the right download from a release |

@@ -359,6 +359,7 @@ public sealed partial class ListImport
 
         to.RenameFile = from.RenameFile;
         to.Tags = [.. from.Tags.Select(t => AppTags.Limit(Plain(t, 100).Replace(',', ' ')).Trim()).Take(MaxTags)];
+        to.Paused = from.Paused;
         if (Plain(from.Note, 500) is { Length: > 0 } note)
         {
             to.Note = note;

@@ -24,6 +24,7 @@ internal static class Steps
         ("scan", Scan),
         ("right-click menu", RightClickMenu),
         ("skip a version", SkipVersion),
+        ("pause updates", PauseUpdates),
         ("font choice", FontChoice),
         ("virustotal", VirusTotal),
         ("edit app", EditApp),
@@ -280,7 +281,7 @@ internal static class Steps
         IReadOnlyDictionary<string, AutomationElement> menu = app.RightClick(SampleData.UpToDate);
         app.Shot();
         True(app.IsSelected(SampleData.UpToDate), "right-click did not select the app under the mouse");
-        foreach (string item in new[] { "Update", "Undo last update...", "What's new", "Launch", "Open release page", "Open folder", "Edit...", "Remove from list..." })
+        foreach (string item in new[] { "Update", "Pause updates", "Undo last update...", "What's new", "Launch", "Open release page", "Open folder", "Edit...", "Remove from list..." })
         {
             True(menu.ContainsKey(item), $"the menu has no \"{item}\"; it has: {string.Join(", ", menu.Keys)}");
         }
@@ -314,6 +315,26 @@ internal static class Steps
         app.WaitFor("the row to say UPDATE again", () => app.RowTexts(SampleData.Updatable).Contains("UPDATE"));
         app.WaitUntilReady();
         True(!data.Saved(SampleData.Updatable)!.ContainsKey("skipTag"), "the skipped version is still saved");
+        data.RestoreList();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>A paused app is no update any more; Resume updates brings it back.</summary>
+    private static void PauseUpdates(AppWindow app, SampleData data)
+    {
+        AppWindow.Press(app.RightClick(SampleData.Updatable)["Pause updates"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the row to say paused", () => app.RowTexts(SampleData.Updatable).Contains("paused"));
+        app.WaitUntilReady();
+        app.Shot("paused");
+        True((bool?)data.Saved(SampleData.Updatable)!["paused"] == true, "the pause is not saved");
+        Contains(app.TextOf("Summary"), "1 paused");
+
+        AppWindow.Press(app.RightClick(SampleData.Updatable)["Resume updates"]);
+        app.WaitForNoMenu();
+        app.WaitFor("the row to say UPDATE again", () => app.RowTexts(SampleData.Updatable).Contains("UPDATE"));
+        app.WaitUntilReady();
+        True(!data.Saved(SampleData.Updatable)!.ContainsKey("paused"), "the pause is still saved");
         data.RestoreList();
         app.WaitForApps(SampleData.InListOrder);
     }

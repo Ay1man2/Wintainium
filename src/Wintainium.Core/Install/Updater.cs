@@ -186,7 +186,8 @@ public sealed class Updater
         string question = $"Undo the update of {row.App} from {from} to {to}?";
         bool latest = row.LatestTag.Length == 0 || string.Equals(row.LatestTag, to, StringComparison.OrdinalIgnoreCase);
         bool? skip = null;
-        if (latest && SkippedVersion.CannotSkip(app, to) is null)
+        // a paused app is offered nothing, so there is nothing to skip (X-70)
+        if (latest && !app.Paused && SkippedVersion.CannotSkip(app, to) is null)
         {
             int? pick = ctx.Prompts.Choose(question, [$"Undo, and skip {to} until a newer version is out", $"Undo, and keep offering {to}"], enterPicks: 0);
             if (pick is null)
@@ -315,7 +316,7 @@ public sealed class Updater
                     // X-60: the new exe closes this window, so there is nothing to wait for. After Update all it asks
                     // first, so the results stay readable
                     bool Start() => ctx.Shell.TryStart(file, Path.GetDirectoryName(file) ?? "", log);
-                    log.Write(row.Status == Statuses.Update ? $"  {row.App} closes and opens again with the new version." : $"  Starting {Path.GetFileName(file)}.", LogColor.Cyan);
+                    log.Write(row.StatusBeforePause == Statuses.Update ? $"  {row.App} closes and opens again with the new version." : $"  Starting {Path.GetFileName(file)}.", LogColor.Cyan);
                     if (!(yes ? Start() : OwnUpdate.StartAgreed(Start)))
                     {
                         return UpdateResult.NotDone;
