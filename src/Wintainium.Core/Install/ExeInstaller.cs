@@ -1,6 +1,7 @@
 using Wintainium.Core.Data;
 using Wintainium.Core.Logging;
 using Wintainium.Core.SelfInstall;
+using Wintainium.Core.Session;
 
 namespace Wintainium.Core.Install;
 
@@ -12,6 +13,21 @@ namespace Wintainium.Core.Install;
 public static class ExeInstaller
 {
     public const string Method = "replace";
+
+    /// <summary>
+    /// Where the new file is downloaded to: the download folder, or "new" in it when the app itself is there,
+    /// so that the download never lands on the program it is for.
+    /// </summary>
+    internal static string DownloadFolder(AppEntry app, string downloads)
+    {
+        string folder = downloads;
+        while (EntryEdits.SamePath(folder, Path.GetDirectoryName(app.ExpandedExe) ?? ""))
+        {
+            folder = Path.Combine(folder, "new");
+        }
+
+        return folder;
+    }
 
     /// <summary>
     /// Puts <paramref name="file"/> in the place of the app's program. When the entry says so, it also gets the new

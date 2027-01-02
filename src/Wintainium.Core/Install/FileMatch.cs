@@ -73,7 +73,8 @@ public sealed partial record FileMatch(FoundBy By, IReadOnlyList<ReleaseAsset> F
     private static ReleaseAsset? Likely(AppEntry app, IReadOnlyList<ReleaseAsset> found, Architecture os)
     {
         string program = app.Exe[(app.Exe.LastIndexOfAny(['\\', '/']) + 1)..];
-        return program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+        bool takesExe = app.Update[0].ToLowerInvariant() is ExeInstaller.Method or "download"; // the others unpack or run a file
+        return takesExe && program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
             && found.Where(a => AssetRanking.RunsHere(a.Name, os) && FileRules.SameApartFromNumbers(a.Name, program)).ToArray() is [ReleaseAsset same]
             ? same : AssetRanking.Suggested(found, os);
     }

@@ -96,8 +96,11 @@ public sealed class UndoUpdate
         return last;
     }
 
-    /// <summary>Does it. False when nothing changed; the log says why.</summary>
-    public bool Run(AppEntry app, InstallContext ctx)
+    /// <summary>
+    /// Does it. False when nothing changed; the log says why. <paramref name="renamed"/> saves the old path of a
+    /// program that gets its old name back; when that fails, everything stays as the update left it.
+    /// </summary>
+    public bool Run(AppEntry app, InstallContext ctx, Action<string>? renamed = null)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(ctx);
@@ -139,6 +142,10 @@ public sealed class UndoUpdate
         {
             Directory.CreateDirectory(aside);
             PutBack(aside, changes, kept, Sleep);
+            if (OldProgram is string oldProgram)
+            {
+                renamed?.Invoke(oldProgram);
+            }
         }
 #pragma warning disable CA1031 // whatever stopped it, the folder is put back
         catch (Exception ex)

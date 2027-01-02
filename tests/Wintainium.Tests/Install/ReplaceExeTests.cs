@@ -19,7 +19,7 @@ public sealed class ReplaceExeTests : IDisposable
     public ReplaceExeTests()
     {
         var http = new FakeHttp();
-        foreach (string name in new[] { "tool-1.3.exe", "tool-1.4.exe", "tool-1.5.exe", "tool-setup-1.3.exe", "tool.zip" })
+        foreach (string name in new[] { "tool-1.3.exe", "tool-1.4.exe", "tool-1.5.exe", "tool-setup-1.3.exe", "tool.zip", "app.exe" })
         {
             http.On(Site + name, _ => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(served)) });
         }
@@ -210,6 +210,48 @@ public sealed class ReplaceExeTests : IDisposable
         Assert.Equal(["other.exe", "tool-1.2.exe"], Here);
         Assert.Equal("MZ old", File.ReadAllText(At("tool-1.2.exe")));
         Assert.Equal(At("tool-1.2.exe"), row.Entry.Exe);
+    }
+
+    [Fact]
+    public async Task An_undo_that_cannot_be_saved_leaves_the_update()
+    {
+        AppList list = List(rename: true);
+        rig.Shortcuts.Targets["Tool"] = At("tool-1.2.exe");
+        await RunAsync(list, Row(list));
+        string[] updated = Here;
+        File.Delete(rig.Dir.File("wintainium-apps.json"));
+        Directory.CreateDirectory(rig.Dir.File("wintainium-apps.json/in the way"));
+        rig.Prompts.Choices.Enqueue(1);
+        Assert.False(new Updater(rig.Ctx, list).Undo(Row(list)));
+        Assert.Equal(updated, Here);
+        Assert.Equal("MZ new", File.ReadAllText(At("tool-1.3.exe")));
+        Assert.Equal((At("tool-1.3.exe"), At("tool-1.3.exe")), (list.Find("Tool")!.Exe, rig.Shortcuts.Targets["Tool"]));
+        Assert.NotNull(UndoUpdate.Find(list.Find("Tool")!, out _));
+    }
+
+    [Theory]
+    [InlineData("app.exe", "app.exe", null)]
+    [InlineData("tool-1.2.exe", "tool-1.3.exe", true)]
+    public async Task An_app_in_the_download_folder_is_backed_up_too(string exe, string release, bool? rename)
+    {
+        string old = rig.Dir.Write("dl/" + exe, "MZ old");
+        AppList list = List(rename);
+        list.Find("Tool")!.Exe = old;
+        Assert.Equal(UpdateResult.Done, await RunAsync(list, Row(list, release)));
+        string now = Path.Combine(rig.Ctx.DownloadDir, release);
+        Assert.Equal(now, list.Find("Tool")!.Exe);
+        Assert.Equal("MZ new", File.ReadAllText(now));
+        Assert.Equal("MZ old", File.ReadAllText(Path.Combine(now + ".backup-20261127-1430", exe)));
+    }
+
+    [Fact]
+    public async Task A_failed_download_leaves_an_app_in_the_download_folder()
+    {
+        string old = rig.Dir.Write("dl/gone.exe", "MZ old");
+        AppList list = List();
+        list.Find("Tool")!.Exe = old;
+        Assert.Equal(UpdateResult.NotDone, await RunAsync(list, Row(list, "gone.exe")));
+        Assert.Equal("MZ old", File.ReadAllText(old));
     }
 
     [Fact]

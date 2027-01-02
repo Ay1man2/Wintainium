@@ -201,16 +201,15 @@ public sealed class Updater
             return false;
         }
 
-        if (!undo.Run(app, ctx))
+        string current = app.ExpandedExe;
+        if (!undo.Run(app, ctx, oldProgram => SaveProgram(app, current, oldProgram)))
         {
             return false;
         }
 
         if (undo.OldProgram is string oldProgram)
         {
-            string now = Path.GetFullPath(app.ExpandedExe);
-            SaveProgram(app, now, oldProgram);
-            ExeInstaller.MoveShortcuts(now, oldProgram, ctx);
+            ExeInstaller.MoveShortcuts(Path.GetFullPath(current), oldProgram, ctx);
         }
 
         if (list?.Find(row.App) is AppEntry entry)
@@ -348,7 +347,7 @@ public sealed class Updater
 
             case ExeInstaller.Method:
             {
-                (string? file, string newRule) = await GetFileAsync(row, cancel).ConfigureAwait(false);
+                (string? file, string newRule) = await GetFileAsync(row, cancel, ExeInstaller.DownloadFolder(app, ctx.DownloadDir)).ConfigureAwait(false);
                 if (file is null)
                 {
                     return UpdateResult.NotDone;
@@ -441,7 +440,7 @@ public sealed class Updater
     public async Task<string?> GetAssetFileAsync(AppRow row, CancellationToken cancel = default) => (await GetFileAsync(row, cancel).ConfigureAwait(false)).File;
 
     /// <summary><see cref="GetAssetFileAsync"/>, with the rule to save when the person picked the file.</summary>
-    private async Task<(string? File, string NewRule)> GetFileAsync(AppRow row, CancellationToken cancel)
+    private async Task<(string? File, string NewRule)> GetFileAsync(AppRow row, CancellationToken cancel, string? folder = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         ILog log = ctx.Log;
@@ -464,14 +463,15 @@ public sealed class Updater
             return (null, "");
         }
 
-        string? file = DownloadPaths.GetSafe(ctx.DownloadDir, asset.Name);
+        folder ??= ctx.DownloadDir;
+        string? file = DownloadPaths.GetSafe(folder, asset.Name);
         if (file is null)
         {
             log.Write($"  Not downloading '{asset.Name}': the release gives it an unsafe file name.", LogColor.Red);
             return (null, "");
         }
 
-        Directory.CreateDirectory(ctx.DownloadDir);
+        Directory.CreateDirectory(folder);
         DownloadOutcome got = await downloader.SaveAsync(asset.Url, file, Path.GetFileName(file), cancel).ConfigureAwait(false);
         if (got == DownloadOutcome.Removed)
         {

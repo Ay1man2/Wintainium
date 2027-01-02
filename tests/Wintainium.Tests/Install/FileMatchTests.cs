@@ -33,10 +33,28 @@ public sealed class FileMatchTests
     public void The_file_named_like_the_program_is_suggested(string exe, string? suggested)
     {
         string[] release = ["rufus-4.16.exe", "rufus-4.16.exe.sig", "rufus-4.16_arm64.exe", "rufus-4.16_arm64.exe.sig", "rufus-4.16p.exe", "rufus-4.16p.exe.sig"];
-        var app = new AppEntry { Name = "Rufus", Exe = exe };
+        var app = new AppEntry { Name = "Rufus", Exe = exe, Update = ["download"] };
         FileMatch m = FileMatch.Find(app, [.. release.Select(n => new ReleaseAsset(n, "https://dl.example/" + n))], Architecture.X64);
         Assert.Equal(suggested, m.Suggested?.Name);
         Assert.Equal(["rufus-4.16.exe", "rufus-4.16_arm64.exe", "rufus-4.16p.exe"], m.Files.Select(a => a.Name));
+    }
+
+    [Theory(DisplayName = "X-65: the program's name only counts when an update takes its .exe")]
+    [InlineData("zip", "", "yt-dlp_win.zip")]
+    [InlineData("installer", "", "yt-dlp-win64-setup.exe")]
+    [InlineData("replace", "", "yt-dlp.exe")]
+    [InlineData("replace", "^yt-dlp", "yt-dlp.exe")]
+    [InlineData("zip", "^yt-dlp", "yt-dlp_win.zip")]
+    public void The_programs_name_counts_by_method(string method, string rule, string suggested)
+    {
+        string[] release = ["yt-dlp.exe", method == "installer" ? "yt-dlp-win64-setup.exe" : "yt-dlp_win.zip"];
+        var app = new AppEntry { Name = "yt-dlp", Exe = @"C:\Tools\yt-dlp.exe", Update = [method] };
+        if (rule.Length > 0)
+        {
+            app.Asset = rule;
+        }
+
+        Assert.Equal(suggested, FileMatch.Find(app, [.. release.Select(n => new ReleaseAsset(n, "https://dl.example/" + n))], Architecture.X64).Suggested?.Name);
     }
 
     [Theory(DisplayName = "X-55: a name that differs only in numbers and signs is the same file: '<now>'")]

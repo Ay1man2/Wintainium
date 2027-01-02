@@ -31,6 +31,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
   | `inapp` | Starts the app (or its launcher) so its built-in updater can do the job |
   | `installer` | Downloads the new installer, opens it and waits until you finished it |
   | `zip` | Downloads the archive, backs up the app folder, then unpacks over it |
+  | `replace` | For an app that is one `.exe`: backs up the old file, then puts the new one in its place |
   | `download` | Downloads the file and shows it in Explorer |
   | `page` | Opens the release page |
 
@@ -204,6 +205,7 @@ Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder
 | `downloadUrl` | Download URL template with `{version}`, for projects that host files elsewhere |
 | `emudeckFn` | EmuDeck install function, such as `PCSX2QT_install` |
 | `launch` | Program or script to start for `inapp` updates, if not the exe |
+| `renameFile` | For `replace`: `true` gives the program each new version's file name and changes its shortcuts to it. Without it, the name stays the same |
 | `hint` | Shown when using `inapp` or after a `zip` update, for example "Help > Check for Updates" |
 | `installedTag` | For mods and data packs: the release tag that is installed. Status compares it with the latest tag instead of reading the exe, and `zip` updates record the new one |
 | `installDir` | For mods and data packs: the folder `zip` updates unpack into, and that Launch and Open folder use |
