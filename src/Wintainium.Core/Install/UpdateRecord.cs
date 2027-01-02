@@ -31,6 +31,9 @@ internal sealed record UpdateRecord
     /// <summary>"installedTag" before the update; "" for apps that have none.</summary>
     public string OldTag { get; init; } = "";
 
+    /// <summary>"installedRelease" before the update (X-70); null when the entry had none.</summary>
+    public JsonNode? OldRelease { get; init; }
+
     /// <summary>The file the app is tracked by, also when the release didn't write it.</summary>
     public required RecordedFile Program { get; init; }
 
@@ -46,7 +49,7 @@ internal sealed record UpdateRecord
     public IReadOnlyList<(string Path, string KeptAs)> MovedAside { get; init; } = [];
 
     /// <summary>Describes the files as they are now, so only call it when the update is complete.</summary>
-    public static UpdateRecord Of(FolderUpdate update, string dir, string backup, string program, UpdateVersions versions, string oldTag)
+    public static UpdateRecord Of(FolderUpdate update, string dir, string backup, string program, UpdateVersions versions, string oldTag, JsonNode? oldRelease = null)
     {
         string Rel(string path) => Path.GetRelativePath(dir, path);
         List<RecordedFile> files = [.. update.Written.Select(w => Describe(w.Path, Rel(w.Path), w.Existed))];
@@ -56,6 +59,7 @@ internal sealed record UpdateRecord
             Backup = Path.GetFileName(backup),
             Versions = versions,
             OldTag = oldTag,
+            OldRelease = oldRelease,
             Program = files.Find(f => f.Path.Equals(own, StringComparison.OrdinalIgnoreCase)) ?? Describe(program, own, existed: true),
             Files = files,
             NewFolders = [.. update.NewFolders.Select(Rel)],
@@ -138,6 +142,11 @@ internal sealed record UpdateRecord
             o["previous"] = Previous;
         }
 
+        if (OldRelease is not null)
+        {
+            o["oldRelease"] = OldRelease.DeepClone();
+        }
+
         return o;
     }
 
@@ -157,6 +166,7 @@ internal sealed record UpdateRecord
         OldTag = (string)o["oldTag"]!,
         Program = FileOf(o["program"]!),
         Previous = (string?)o["previous"] ?? "",
+        OldRelease = o["oldRelease"] as JsonObject,
         Files = [.. o["files"]!.AsArray().Select(f => FileOf(f!))],
         NewFolders = [.. o["newFolders"]!.AsArray().Select(f => (string)f!)],
         MovedAside = [.. o["movedAside"]!.AsArray().Select(m => ((string)m!["path"]!, (string)m["keptAs"]!))],

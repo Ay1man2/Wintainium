@@ -10,6 +10,7 @@
 
 ### Fixed
 - **Update all** no longer lists an app as finished when its new file was only downloaded.
+- A fix released within 3 days of the version you have could say **up to date** for an app without a version number inside. Wintainium now remembers which release it installed and compares with that. This counts for apps it installs or updates from now on. Apps with their own grace period, such as nightly builds, still wait that long.
 
 ## v0.8.1 - 2026-12-31
 

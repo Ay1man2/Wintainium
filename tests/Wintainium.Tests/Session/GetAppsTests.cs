@@ -106,7 +106,7 @@ public sealed class GetAppsTests : IDisposable
         return new(HttpStatusCode.OK) { Content = new ByteArrayContent(ms.ToArray()) };
     }
 
-    private static ReleaseInfo Release(string tag, params string[] files) => new() { Tag = tag, Assets = [.. files.Select(f => new ReleaseAsset(f, Base + f))] };
+    private static ReleaseInfo Release(string tag, params string[] files) => new() { Tag = tag, Date = new DateTime(2027, 1, 1, 12, 0, 0, DateTimeKind.Utc), Assets = [.. files.Select(f => new ReleaseAsset(f, Base + f))] };
 
     private GetApps Get(bool sevenZip = true) => new(Catalog.Parse(Made), Add, rig.Log, () => sevenZip, onDisk.Contains);
 
@@ -140,6 +140,7 @@ public sealed class GetAppsTests : IDisposable
         GetApps get = Missing(kite);
         Assert.Equal("My kite:Ready", Show(get));
         latest = Release("v1", "kite-abc123-win64.zip", "kite-abc123-linux.zip");
+        rig.Probe.Set(Path.Combine(rig.Dir.File("Apps"), "My kite", "Kite-QT.exe"), "");
         GetResult r = await get.InstallAsync(get.Apps[0]);
         Assert.Same(kite, r.Added);
 
@@ -148,6 +149,7 @@ public sealed class GetAppsTests : IDisposable
         Assert.Equal(other.Json.ToJsonString(), saved[0].Json.ToJsonString());
         Assert.True(File.Exists(saved[1].Exe), saved[1].Exe);
         Assert.Equal("Kite-QT.exe", Path.GetFileName(saved[1].Exe));
+        Assert.Equal("v1", (string?)saved[1].Json["installedRelease"]!["tag"]); // X-70
         Assert.Equal(["zip", "page", "Fun"], [.. saved[1].Update, .. saved[1].Tags]);
         Assert.Equal(("O/Kite", 1), (saved[1].Repo, (int)saved[1].Json["future"]!));
     }
@@ -310,6 +312,7 @@ public sealed class GetAppsTests : IDisposable
     public async Task Install_unpacks_and_saves_the_entry()
     {
         latest = Release("build-717274790b", "kite-abc123-win64.zip", "kite-abc123-linux.zip");
+        rig.Probe.Set(Path.Combine(rig.Dir.File("Apps"), "Kite", "Kite-QT.exe"), "");
         GetApps get = Get();
         GetResult r = await get.InstallAsync(App(get, "Kite"));
         Assert.Equal("", r.Problem);
@@ -320,6 +323,7 @@ public sealed class GetAppsTests : IDisposable
         Assert.Equal(@"^kite-\w+-win64\.zip$", e.Asset); // the checked pattern, so the next build is found too
         Assert.Equal("latest", e.Tag);
         Assert.Equal(30, e.GraceDays);
+        Assert.Equal("build-717274790b", (string?)e.Json["installedRelease"]!["tag"]); // X-70
         Assert.False(e.Json.ContainsKey("get") || e.Json.ContainsKey("emudeckFn"));
         Assert.Equal("latest", Assert.Single(lookups).Tag);
         Assert.Empty(rig.Prompts.Asked);

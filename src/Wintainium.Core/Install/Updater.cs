@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Wintainium.Core.Data;
+using Wintainium.Core.Json;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
 using Wintainium.Core.SelfInstall;
@@ -219,6 +221,15 @@ public sealed class Updater
                 entry.InstalledTag = undo.OldTag;
             }
 
+            if (undo.OldRelease is JsonNode release)
+            {
+                entry.Json.SetField(InstalledRelease.Field, release.DeepClone());
+            }
+            else
+            {
+                entry.Json.RemoveField(InstalledRelease.Field);
+            }
+
             if (skip is bool s)
             {
                 entry.SkipTag = s ? to : "";
@@ -334,10 +345,7 @@ public sealed class Updater
                 UpdateResult result = await ZipInstaller.InstallAsync(app, file, ctx, yes, offerFolder, new UpdateVersions(row.Installed, row.LatestTag), cancel).ConfigureAwait(false);
                 if (result == UpdateResult.Done)
                 {
-                    if (app.HasInstalledTag)
-                    {
-                        SaveInstalledTag(row);
-                    }
+                    SaveInstalledRelease(row);
 
                     Remember(row, newRule);
                 }
@@ -357,10 +365,7 @@ public sealed class Updater
                 UpdateResult result = ExeInstaller.Install(app, file, ctx, new UpdateVersions(row.Installed, row.LatestTag), now => SaveProgram(app, old, now), cancel);
                 if (result == UpdateResult.Done)
                 {
-                    if (app.HasInstalledTag)
-                    {
-                        SaveInstalledTag(row);
-                    }
+                    SaveInstalledRelease(row);
 
                     Remember(row, newRule);
                 }
@@ -414,10 +419,7 @@ public sealed class Updater
 
         if (answer == SetupAnswer.Updated)
         {
-            if (row.Entry.HasInstalledTag)
-            {
-                SaveInstalledTag(row);
-            }
+            SaveInstalledRelease(row);
 
             log.Write($"  {row.App} is updated.", LogColor.Green);
             return UpdateResult.Done;
@@ -603,8 +605,11 @@ public sealed class Updater
         }
     }
 
-    /// <summary>Records the release now installed, for apps tracked by release tag (mods, data packs).</summary>
-    private void SaveInstalledTag(AppRow row)
+    /// <summary>
+    /// Records the release now installed: as the tag for apps tracked by release (mods, data packs), and next to
+    /// the program's date for the others (X-70).
+    /// </summary>
+    private void SaveInstalledRelease(AppRow row)
     {
         AppEntry? app = list?.Find(row.App);
         if (app is null || row.LatestTag.Length == 0)
@@ -612,8 +617,33 @@ public sealed class Updater
             return;
         }
 
-        // the tag itself: v0.3.0 saved the shown text, which could end in " (cached)"
-        app.InstalledTag = row.LatestTag;
-        list!.Save();
+        if (app.HasInstalledTag)
+        {
+            // the tag itself: v0.3.0 saved the shown text, which could end in " (cached)"
+            app.InstalledTag = row.LatestTag;
+            list!.Save();
+            return;
+        }
+
+        JsonNode? before = app.Json.GetField(InstalledRelease.Field)?.DeepClone();
+        InstalledRelease.Write(app, row.LatestTag, row.LatestDate, ctx.Probe.Probe(app.ExpandedExe));
+        try
+        {
+            list!.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // the update itself worked; without the note the dates decide, as they always did
+            if (before is null)
+            {
+                app.Json.RemoveField(InstalledRelease.Field);
+            }
+            else
+            {
+                app.Json.SetField(InstalledRelease.Field, before);
+            }
+
+            ctx.Log.Write($"  Could not note which release of {row.App} is installed: {ex.Message}", LogColor.Yellow);
+        }
     }
 }

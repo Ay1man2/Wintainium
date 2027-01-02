@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Wintainium.Core.Data;
 using Wintainium.Core.Logging;
 using Wintainium.Core.SelfInstall;
@@ -32,6 +33,9 @@ public sealed class UndoUpdate
 
     /// <summary>"installedTag" before the update.</summary>
     public string OldTag => record.OldTag;
+
+    /// <summary>"installedRelease" before the update, or null (X-70).</summary>
+    public JsonNode? OldRelease => record.OldRelease;
 
     /// <summary>The program's full path before the update, when the update renamed it (X-63); null otherwise.</summary>
     public string? OldProgram => record.Previous.Length > 0 ? InFolder(record.Previous) : null;

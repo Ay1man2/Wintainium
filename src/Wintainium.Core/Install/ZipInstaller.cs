@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Wintainium.Core.Data;
+using Wintainium.Core.Json;
 using Wintainium.Core.Logging;
+using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Install;
 
@@ -209,7 +211,7 @@ public static partial class ZipInstaller
     {
         try
         {
-            UpdateRecord.Of(update, dir, backup, app.ExpandedExe, versions, app.HasInstalledTag ? app.InstalledTag : "").Save(backup);
+            UpdateRecord.Of(update, dir, backup, app.ExpandedExe, versions, app.HasInstalledTag ? app.InstalledTag : "", app.Json.GetField(InstalledRelease.Field)).Save(backup);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -575,6 +575,8 @@ public sealed partial class AddApp
             log.Write($"  Tracking it by release: {latest.Tag} is installed. Wintainium flags the next one.", LogColor.Cyan);
         }
 
+        InstalledRelease.Write(def, latest.Tag, latest.Date, ctx.Probe.Probe(def.ExpandedExe));
+
         return true;
     }
 
@@ -629,12 +631,13 @@ public sealed partial class AddApp
 
         def.Asset = plan.Asset.Length > 0 ? plan.Asset : AssetPattern(Path.GetFileName(file), plan.Release.Latest!.Tag);
         def.Update = ["installer", "page"];
+        InstalledRelease.Write(def, plan.Release.Latest!.Tag, plan.Release.Latest.Date, ctx.Probe.Probe(def.ExpandedExe));
         log.Write($"  Main program: {def.Exe}");
         return true;
     }
 
     /// <summary>What an install decides. Everything else about an entry stays: its name, page, tags and so on.</summary>
-    private static readonly string[] InstallFields = ["exe", "asset", "update", "installDir", "installedTag", "launch"];
+    private static readonly string[] InstallFields = ["exe", "asset", "update", "installDir", "installedTag", InstalledRelease.Field, "launch"];
 
     /// <summary>Points an entry of the list at the program just installed for it; when saving fails it is as before.</summary>
     private void SaveInstalled(AppEntry entry, AppEntry def)
