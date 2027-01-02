@@ -70,6 +70,17 @@ public sealed class FakePrompts : IUserPrompts
         return Setup(question);
     }
 
+    /// <summary>Answers about the file's name after an update; null is Cancel.</summary>
+    public Queue<bool?> Renames { get; } = new();
+
+    public List<RenameQuestion> RenamesAsked { get; } = [];
+
+    public bool? RenameFile(RenameQuestion question)
+    {
+        RenamesAsked.Add(question);
+        return Renames.Count > 0 ? Renames.Dequeue() : null;
+    }
+
     /// <summary>Typed answers; null is Cancel.</summary>
     public Queue<string?> Answers { get; } = new();
 

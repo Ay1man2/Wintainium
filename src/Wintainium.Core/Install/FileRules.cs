@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
 using Wintainium.Core.Releases;
@@ -97,6 +99,29 @@ public static partial class FileRules
     public static bool SameApartFromNumbers(string a, string b) => Shape(a) == Shape(b);
 
     /// <summary>
+    /// The file's name one version further, such as rufus-4.17.exe for rufus-4.16.exe; null when it has no version in
+    /// it. x64, win32 and the like aren't versions, and neither is a small number alone, as in tool2.exe.
+    /// </summary>
+    public static string? NextVersionName(string fileName)
+    {
+        ArgumentNullException.ThrowIfNull(fileName);
+        int dot = fileName.LastIndexOf('.');
+        string stem = dot > 0 ? fileName[..dot] : fileName;
+
+        // blanked out at the same length, so a place in it is the same place in the name
+        string bare = Parts().Replace(stem.ToLowerInvariant(), m => m.Groups["keep"].Success ? new string(' ', m.Length) : m.Value);
+        if (Version().Match(bare) is not { Success: true } version)
+        {
+            return null;
+        }
+
+        Group last = version.Groups["last"];
+        string digits = last.Value;
+        string next = (BigInteger.Parse(digits, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture).PadLeft(digits.Length, '0');
+        return fileName[..last.Index] + next + fileName[(last.Index + digits.Length)..];
+    }
+
+    /// <summary>
     /// The name without its version: numbers and commit ids become "#", signs between parts "-". Numbers that
     /// tell files of one release apart stay: x64, win32, 64-bit, arm64 and screen shapes such as 21x9.
     /// </summary>
@@ -112,6 +137,10 @@ public static partial class FileRules
 
     [GeneratedRegex(@"(?<keep>(?<![a-z0-9])(?:x86[_-]?64|x86[_-]32|x86|x64|amd64|i[3-6]86|386|(?:32|64)-?bit|arm64|aarch64|armv\d\w*)(?![a-z0-9])|(?<=[a-uw-z])(?:32|64)(?!\.?\d)|(?<![a-z0-9])\d{2,}x\d+(?![a-z0-9]))|(?<![a-z0-9])g?(?=[a-f]*\d)[0-9a-f]{7,40}(?![a-z0-9])|(?<![a-z])v\d+|\d+", RegexOptions.CultureInvariant)]
     private static partial Regex Parts();
+
+    /// <summary>A version number in a name: 4.16, v2, a date, or three digits and more such as 2301.</summary>
+    [GeneratedRegex(@"(?:\d+[._])+(?<last>\d+)|\d{4}-\d{2}-(?<last>\d{2})|(?<![a-z])v(?:\d+[._])*(?<last>\d+)|(?<last>\d{3,})", RegexOptions.CultureInvariant)]
+    private static partial Regex Version();
 
     [GeneratedRegex(@"[ ._+()\[\]-]+", RegexOptions.CultureInvariant)]
     private static partial Regex Signs();

@@ -49,6 +49,12 @@ public sealed record EntryForm
     /// <summary>Update methods in use, the first one first.</summary>
     public required IReadOnlyList<string> Methods { get; init; }
 
+    /// <summary>For "replace": the file gets each new version's name. Null until the person chose.</summary>
+    public bool? RenameFile { get; init; }
+
+    /// <summary>The first method puts a new .exe in place of the old one.</summary>
+    public bool Replaces => Methods.Count > 0 && Methods[0].Equals(ExeInstaller.Method, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The app's folder with %VARIABLES% expanded.</summary>
     public string Folder => InstallDir.Length > 0 ? AppEntry.Expand(InstallDir) : Path.GetDirectoryName(AppEntry.Expand(Exe)) ?? "";
 
@@ -66,6 +72,7 @@ public sealed record EntryForm
             Asset = e.Asset,
             GraceDays = e.GraceDays,
             Methods = [.. e.Update.Distinct(StringComparer.OrdinalIgnoreCase)],
+            RenameFile = e.RenameFile,
         };
     }
 }
@@ -496,6 +503,16 @@ public sealed partial class EditApp
         if (!form.Methods.SequenceEqual(Start.Methods))
         {
             entry.Update = form.Methods;
+            if (form.Replaces || form.Methods[0].Equals("download", StringComparison.OrdinalIgnoreCase))
+            {
+                // picked here, so the next update doesn't ask or change it (X-63)
+                entry.RenameFile = form.RenameFile ?? false;
+            }
+        }
+
+        if (form.RenameFile != Start.RenameFile)
+        {
+            entry.RenameFile = form.RenameFile;
         }
 
         return WriteFollow(entry, form);

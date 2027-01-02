@@ -36,6 +36,12 @@ public interface IUserPrompts
     /// <summary>Waits for a setup that updates an app, until the app changed or the person stops waiting.</summary>
     SetupAnswer WaitForSetup(SetupQuestion question);
 
+    /// <summary>
+    /// Asks what a single .exe is called after its update, before the first one: true for the new version's name,
+    /// false to keep the name, null when cancelled or closed.
+    /// </summary>
+    bool? RenameFile(RenameQuestion question);
+
     /// <summary>A typed answer ("" for Enter on an empty box). Null when the question is cancelled or closed.</summary>
     string? Ask(string question);
 }

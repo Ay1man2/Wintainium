@@ -120,6 +120,15 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- for replace file -->
+            <CheckBox x:Name="RenameCheck" Style="{StaticResource BoxTick}" Margin="-2,0" Checked="Rename_Changed" Unchecked="Rename_Changed"
+                      AutomationProperties.Name="Rename the file with each new version">
+              <StackPanel>
+                <TextBlock Text="Rename the file with each new version" TextWrapping="Wrap"/>
+                <TextBlock Text="Shortcuts on your desktop, Start menu and taskbar are changed for you. Otherwise the file keeps its name."
+                           FontSize="12" Opacity="0.85" TextWrapping="Wrap" Margin="0,2,0,0"/>
+              </StackPanel>
+            </CheckBox>
           </StackPanel>
         </Grid>
 

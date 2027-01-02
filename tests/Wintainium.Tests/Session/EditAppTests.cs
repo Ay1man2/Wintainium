@@ -330,6 +330,30 @@ public sealed class EditAppTests : IDisposable
     }
 
     [Theory]
+    [InlineData("download", "replace", null, false)]
+    [InlineData("download", "replace", true, true)]
+    [InlineData("zip", "download", null, false)] // chosen here, so the next update leaves it
+    [InlineData("download", "zip", null, null)]
+    public void Choosing_how_a_single_exe_updates_settles_its_name(string from, string to, bool? tick, bool? saved)
+    {
+        EditApp edit = OpenA($$""", "update": ["{{from}}"]""", broad: []);
+        Assert.Null(edit.Start.RenameFile);
+        Assert.True(edit.Save(edit.Start with { Methods = [to], RenameFile = tick }));
+        AppEntry e = session!.List.Entries[0];
+        Assert.Equal([to], e.Update);
+        Assert.Equal(saved, e.RenameFile);
+    }
+
+    [Fact]
+    public void The_rename_tick_alone_is_saved()
+    {
+        EditApp edit = OpenA(""", "update": ["replace"], "renameFile": true""");
+        Assert.True(edit.Start is { Replaces: true, RenameFile: true });
+        Assert.True(edit.Save(edit.Start with { RenameFile = false }));
+        Assert.False(session!.List.Entries[0].RenameFile);
+    }
+
+    [Theory]
     [InlineData("zip,page,download", "zip", "zip,page,download")]
     [InlineData("zip,page,download", "download", "download,zip,page")]
     [InlineData("zip,page", "installer", "installer,page")]

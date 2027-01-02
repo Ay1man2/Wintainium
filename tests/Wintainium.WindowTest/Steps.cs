@@ -27,6 +27,7 @@ internal static class Steps
         ("font choice", FontChoice),
         ("virustotal", VirusTotal),
         ("edit app", EditApp),
+        ("single exe", SingleExe),
         ("tags", Tags),
         ("menus and log", MenusAndLog),
         ("export and import", ExportAndImport),
@@ -409,6 +410,43 @@ internal static class Steps
         app.Answer(edit, "Save");
         app.WaitForApps(SampleData.InListOrder);
         app.WaitUntilReady();
+        data.RestoreList();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps(SampleData.InListOrder);
+    }
+
+    /// <summary>The first update of a single .exe asks for its name; Cancel changes nothing. Edit has the same choice.</summary>
+    private static void SingleExe(AppWindow app, SampleData data)
+    {
+        data.AddSingleExe();
+        app.Click("BtnRefresh");
+        app.WaitUntilReady();
+        app.WaitForApps([SampleData.Updatable, SampleData.Single, .. SampleData.InListOrder.Skip(1)]);
+        string before = data.Saved(SampleData.Single)!.ToJsonString();
+        app.PickFromMenu(SampleData.Single, "Update");
+        AutomationElement name = app.Dialog("What should the file be called after an update?");
+        app.WaitForText(name, $"It stays {SampleData.SingleFile}.");
+        app.WaitForText(name, "For example tin-whistle-1.3.exe.");
+        app.Shot("first-update");
+        app.Pick(name, "Use the new version's name");
+        app.Shot("new-name");
+        app.Answer(name, "Cancel");
+        app.WaitUntilReady();
+        True(data.Saved(SampleData.Single)!.ToJsonString() == before, "cancelling the first update changed the app");
+
+        const string Rename = "Rename the file with each new version";
+        AutomationElement edit = OpenEdit(app, SampleData.Single);
+        True(!AppWindow.Ticks(edit).Any(t => t.Name == Rename), "the rename tick should only show for replace file");
+        app.Pick(edit, "replace file");
+        app.WaitFor("the rename tick", () => AppWindow.Ticks(edit).Any(t => t.Name == Rename && !t.Ticked));
+        AppWindow.Tick(edit, Rename);
+        app.WaitFor("the rename tick to be on", () => AppWindow.Ticks(edit).Any(t => t.Name == Rename && t.Ticked));
+        app.Shot("edit");
+        app.Answer(edit, "Save");
+        app.WaitUntilReady();
+        System.Text.Json.Nodes.JsonObject saved = data.Saved(SampleData.Single)!;
+        True(saved["renameFile"]?.GetValue<bool>() == true && saved["update"]!.ToJsonString() == """["replace","page"]""", $"Edit saved {saved.ToJsonString()}");
         data.RestoreList();
         app.Click("BtnRefresh");
         app.WaitUntilReady();

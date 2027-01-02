@@ -296,8 +296,59 @@ public sealed class AddAppTests : IDisposable
         await AddAsync("o/tool", p => p.InstallDir = rig.Dir.File("Here"));
         AppEntry saved = Saved();
         Assert.Equal(rig.Dir.File("Here/Single-1.4.2.exe"), saved.Exe);
-        Assert.Equal(["download", "page"], saved.Update);
+        Assert.Equal(["replace", "page"], saved.Update);
+        Assert.Null(saved.RenameFile); // not asked here, so the first update asks
         Assert.Equal(@"^Single-.+\.exe$", saved.Asset);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_answer_about_the_file_name_is_saved(bool rename)
+    {
+        latest = Release("v1.4.2", "Single-1.4.2.exe");
+        RenameQuestion? asked = null;
+        await AddAsync("o/tool", p =>
+        {
+            asked = p.NameQuestion();
+            p.RenameFile = rename;
+        });
+        Assert.Equal((rig.Dir.File("Apps/tool"), "Single-1.4.2.exe", "Single-1.4.3.exe"), (asked!.Folder, asked.Now, asked.Next));
+        Assert.Equal(rename, Saved().RenameFile);
+    }
+
+    [Theory]
+    [InlineData("tool-1.3.exe", "tool-1.4.exe", "replace", "tool-1.4.exe")]
+    [InlineData("tool-1.4.exe", "tool-1.4.exe", "replace", "tool-1.5.exe")] // the latest already: an example of the next one
+    [InlineData("tool.exe", "tool-1.4.exe", "replace", null)]
+    [InlineData("tool-1.3.exe", "tool-1.4-setup.exe", "download", null)]
+    [InlineData("tool-1.3.exe", "tool-1.4.zip", "download", null)]
+    public async Task An_installed_single_exe_is_updated_where_it_is(string exe, string release, string method, string? next)
+    {
+        string path = rig.Dir.Write("Tools/" + exe, "x");
+        latest = Release("v1.4", release);
+        RenameQuestion? asked = null;
+        await AddAsync("o/tool", Have(path) + (p =>
+        {
+            asked = p.NameQuestion();
+            p.RenameFile = true;
+        }));
+        Assert.Equal(next, asked?.Next);
+        AppEntry saved = Saved();
+        Assert.Equal((path, next is null ? null : true), (saved.Exe, saved.RenameFile));
+        Assert.Equal([method, "page"], saved.Update);
+    }
+
+    [Fact]
+    public async Task Nothing_is_asked_about_the_name_of_an_archive_or_a_setup()
+    {
+        latest = Release("v1.4.2", "Tool-1.4.2-windows-x64.zip");
+        Assert.Null((await Flow().PlanAsync(AddApp.ParseSource("o/tool")!)).NameQuestion());
+        latest = Release("v1.4.2", "Tool-1.4.2.exe");
+        AddPlan plan = await Flow().PlanAsync(AddApp.ParseSource("o/tool")!);
+        Assert.NotNull(plan.NameQuestion());
+        plan.RunSetup = true;
+        Assert.Null(plan.NameQuestion());
     }
 
     [Fact]

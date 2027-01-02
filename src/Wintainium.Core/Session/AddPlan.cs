@@ -98,6 +98,37 @@ public sealed class AddPlan
     /// <summary>The file is run as a setup, which picks its own folder, instead of being put in <see cref="Folder"/> (X-36).</summary>
     public bool IsSetup => (CanBeEither ? RunSetup : null) ?? SetupFiles.ByName(File?.Name) ?? false;
 
+    /// <summary>The answer to <see cref="NameQuestion"/>: give the file each new version's name, or not. Null when it wasn't asked; the first update asks then.</summary>
+    public bool? RenameFile { get; set; }
+
+    /// <summary>
+    /// X-63: what to ask about the file's name after an update, or null when there is nothing to ask: the app isn't
+    /// one .exe, its name has no version in it, or the release doesn't clearly have a new .exe for it.
+    /// </summary>
+    public RenameQuestion? NameQuestion()
+    {
+        if (AlreadyInstalled)
+        {
+            return NewProgram() is ReleaseAsset newest ? RenameQuestion.For(AppName, AppEntry.Expand(InstalledAt), newest.Name) : null;
+        }
+
+        return File is ReleaseAsset chosen && !IsSetup && RenameQuestion.IsProgram(chosen.Name)
+            ? RenameQuestion.For(AppName, Path.Combine(AppEntry.Expand(Folder), chosen.Name)) : null;
+    }
+
+    /// <summary>The release's file that would replace the installed program, when that is clear.</summary>
+    internal ReleaseAsset? NewProgram()
+    {
+        if (!AlreadyInstalled || InstalledOnly || Release.Latest is null || IsFolder || !InstalledAt.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var app = new AppEntry { Name = AppName, Exe = InstalledAt, Update = [ExeInstaller.Method] };
+        app.Source = Source.Source;
+        return RenameQuestion.NewProgram(app, Release.Latest.Assets);
+    }
+
     /// <summary>The entry this installs the program of, when the list has it already without one (X-54); null adds a new entry.</summary>
     public AppEntry? Replaces { get; init; }
 

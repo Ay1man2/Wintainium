@@ -53,6 +53,7 @@ public sealed class ReplaceExeTests : IDisposable
     private static AppRow Row(AppList list, string file = "tool-1.3.exe", string tag = "v1.3", string installed = "1.2") => new()
     {
         Entry = list.Find("Tool")!, Status = Statuses.Update, Installed = installed, Latest = tag, LatestTag = tag, Released = "",
+        InstalledCell = new VersionCell(installed, false, ""), LatestCell = new VersionCell(tag.TrimStart('v'), false, ""),
         Methods = list.Find("Tool")!.Update, Page = "", Exe = list.Find("Tool")!.ExpandedExe, Assets = [new ReleaseAsset(file, Site + file)],
     };
 
@@ -62,7 +63,7 @@ public sealed class ReplaceExeTests : IDisposable
     [Fact]
     public async Task The_new_exe_takes_the_old_ones_place_and_name()
     {
-        AppList list = List();
+        AppList list = List(rename: false);
         rig.Shortcuts.Targets["Tool"] = At("tool-1.2.exe");
         Assert.Equal(UpdateResult.Done, await RunAsync(list, Row(list)));
         Assert.Equal(["other.exe", "tool-1.2.exe", "tool-1.2.exe.backup-20261127-1430"], Here);
@@ -147,7 +148,7 @@ public sealed class ReplaceExeTests : IDisposable
     public async Task A_file_that_is_not_the_app_never_replaces_it(string file, string content, string why)
     {
         served = content;
-        AppList list = List();
+        AppList list = List(rename: false);
         Assert.Equal(UpdateResult.NotDone, await RunAsync(list, Row(list, file)));
         Assert.Equal(["other.exe", "tool-1.2.exe"], Here);
         Assert.Equal("MZ old", File.ReadAllText(At("tool-1.2.exe")));
@@ -160,7 +161,7 @@ public sealed class ReplaceExeTests : IDisposable
     {
         rig.Dir.Write("Tools/tool-1.2.exe", "MZ Nullsoft.NSIS old");
         served = "MZ Nullsoft.NSIS new";
-        AppList list = List();
+        AppList list = List(rename: false);
         Assert.Equal(UpdateResult.Done, await RunAsync(list, Row(list)));
         Assert.Equal(served, File.ReadAllText(At("tool-1.2.exe")));
     }
@@ -194,7 +195,7 @@ public sealed class ReplaceExeTests : IDisposable
     public async Task Running_is_noticed_before_the_download()
     {
         rig.Shell.Running.Add("tool-1.2");
-        AppList list = List();
+        AppList list = List(rename: false);
         await new Updater(rig.Ctx, list).UpdateNowAsync(Row(list));
         Assert.Empty(rig.Http.Requests);
     }
@@ -248,7 +249,7 @@ public sealed class ReplaceExeTests : IDisposable
     public async Task A_failed_download_leaves_an_app_in_the_download_folder()
     {
         string old = rig.Dir.Write("dl/gone.exe", "MZ old");
-        AppList list = List();
+        AppList list = List(rename: false);
         list.Find("Tool")!.Exe = old;
         Assert.Equal(UpdateResult.NotDone, await RunAsync(list, Row(list, "gone.exe")));
         Assert.Equal("MZ old", File.ReadAllText(old));
@@ -265,7 +266,7 @@ public sealed class ReplaceExeTests : IDisposable
                 cancel.Cancel();
             }
         };
-        AppList list = List();
+        AppList list = List(rename: false);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(list, Row(list), cancel.Token));
         Assert.Equal(["other.exe", "tool-1.2.exe"], Here);
     }
@@ -275,11 +276,119 @@ public sealed class ReplaceExeTests : IDisposable
     [InlineData("download", "Only downloaded (put the new file in place yourself): Tool")]
     public async Task Update_all_says_what_was_only_downloaded(string method, string expected)
     {
-        AppList list = List();
+        AppList list = List(rename: false); // chosen, so "download" stays what it is
         list.Find("Tool")!.Update = [method];
         rig.Prompts.Ticks.Enqueue([0]);
         await new Updater(rig.Ctx, list).UpdateAllAsync([Row(list)]);
         Assert.Contains(expected, rig.Log.AllText, StringComparison.Ordinal);
         Assert.Equal(method == "replace", rig.Log.AllText.Contains("Finished: Tool", StringComparison.Ordinal));
     }
+
+    /// <summary>An app from before "replace", or one Scan added: nobody was asked yet.</summary>
+    private AppList Unasked(string exe = "tool-1.2.exe", string method = "download")
+    {
+        rig.Dir.Write("Tools/" + exe, "MZ old");
+        AppList list = List(exe: exe);
+        list.Find("Tool")!.Update = [method, "page"];
+        return list;
+    }
+
+    [Theory]
+    [InlineData("download", false)]
+    [InlineData("download", true)]
+    [InlineData("replace", true)]
+    public async Task The_first_update_asks_once_what_the_file_is_called(string method, bool rename)
+    {
+        AppList list = Unasked(method: method);
+        rig.Prompts.Renames.Enqueue(rename);
+        await new Updater(rig.Ctx, list).UpdateNowAsync(Row(list));
+        RenameQuestion asked = Assert.Single(rig.Prompts.RenamesAsked);
+        Assert.Equal(("Update Tool from 1.2 to 1.3", Tools, "tool-1.2.exe", "tool-1.3.exe"), (asked.Update, asked.Folder, asked.Now, asked.Next));
+        string now = At(rename ? "tool-1.3.exe" : "tool-1.2.exe");
+        Assert.Equal("MZ new", File.ReadAllText(now));
+        AppEntry saved = Saved().Find("Tool")!;
+        Assert.Equal((now, rename), (saved.Exe, saved.RenameFile));
+        Assert.Equal(["replace", "page"], saved.Update);
+        Assert.Empty(rig.Shell.Shown);
+
+        await new Updater(rig.Ctx, list).UpdateNowAsync(Row(list, "tool-1.4.exe", "v1.4", "1.3"));
+        Assert.Single(rig.Prompts.RenamesAsked);
+        Assert.Equal(At(rename ? "tool-1.4.exe" : "tool-1.2.exe"), Saved().Find("Tool")!.Exe);
+    }
+
+    [Fact]
+    public async Task Cancelling_the_name_question_downloads_and_changes_nothing()
+    {
+        AppList list = Unasked();
+        string before = list.Find("Tool")!.Json.ToJsonString();
+        await new Updater(rig.Ctx, list).UpdateNowAsync(Row(list));
+        Assert.Single(rig.Prompts.RenamesAsked);
+        Assert.Empty(rig.Http.Requests);
+        Assert.Equal(before, list.Find("Tool")!.Json.ToJsonString());
+        Assert.Equal(["other.exe", "tool-1.2.exe"], Here);
+        Assert.Contains("  Cancelled.", rig.Log.AllText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_name_without_a_version_stays_without_asking()
+    {
+        AppList list = Unasked("tool.exe");
+        await new Updater(rig.Ctx, list).UpdateNowAsync(Row(list));
+        Assert.Empty(rig.Prompts.RenamesAsked);
+        Assert.Equal("MZ new", File.ReadAllText(At("tool.exe")));
+        Assert.Equal(["replace", "page"], Saved().Find("Tool")!.Update);
+        Assert.Equal(At("tool.exe"), Saved().Find("Tool")!.Exe);
+    }
+
+    [Theory]
+    [InlineData("tool.zip", null)]
+    [InlineData("tool-setup-1.3.exe", null)]
+    [InlineData("tool-1.3.exe", false)] // picked in Edit
+    public async Task Download_stays_for_other_files_and_when_it_was_chosen(string file, bool? chosen)
+    {
+        AppList list = Unasked();
+        list.Find("Tool")!.RenameFile = chosen;
+        await new Updater(rig.Ctx, list).UpdateNowAsync(Row(list, file));
+        Assert.Empty(rig.Prompts.RenamesAsked);
+        Assert.Equal([Path.Combine(rig.Ctx.DownloadDir, file)], rig.Shell.Shown);
+        Assert.Equal("MZ old", File.ReadAllText(At("tool-1.2.exe")));
+        Assert.Equal(["download", "page"], list.Find("Tool")!.Update);
+    }
+
+    [Fact]
+    public async Task Update_all_asks_too_and_counts_it_as_finished()
+    {
+        AppList list = Unasked();
+        rig.Prompts.Ticks.Enqueue([0]);
+        rig.Prompts.Renames.Enqueue(false);
+        await new Updater(rig.Ctx, list).UpdateAllAsync([Row(list)]);
+        Assert.Contains("replace file)", rig.Prompts.Asked[0], StringComparison.Ordinal);
+        Assert.Contains("Finished: Tool", rig.Log.AllText, StringComparison.Ordinal);
+        Assert.Equal("MZ new", File.ReadAllText(At("tool-1.2.exe")));
+    }
+
+    [Fact]
+    public async Task A_running_app_on_download_is_noticed_before_the_question()
+    {
+        rig.Shell.Running.Add("tool-1.2");
+        AppList list = Unasked();
+        await new Updater(rig.Ctx, list).UpdateNowAsync(Row(list));
+        Assert.Empty(rig.Prompts.RenamesAsked);
+        Assert.Empty(rig.Http.Requests);
+    }
+
+    [Theory]
+    [InlineData("rufus-4.16.exe", "rufus-4.17.exe")]
+    [InlineData("rufus-4.16p.exe", "rufus-4.17p.exe")]
+    [InlineData("Tool_v2.exe", "Tool_v3.exe")]
+    [InlineData("tool-v1.2.9-win64.exe", "tool-v1.2.10-win64.exe")]
+    [InlineData("tool-x86_64-1.09.exe", "tool-x86_64-1.10.exe")]
+    [InlineData("7zr2301.exe", "7zr2302.exe")]
+    [InlineData("tool-2026-12-24.exe", "tool-2026-12-25.exe")]
+    [InlineData("tool.exe", null)]
+    [InlineData("tool2.exe", null)]
+    [InlineData("tool-x86_64.exe", null)]
+    [InlineData("tool-win32.exe", null)]
+    [InlineData("tool-arm64.exe", null)]
+    public void Names_with_a_version_are_recognized(string name, string? next) => Assert.Equal(next, FileRules.NextVersionName(name));
 }

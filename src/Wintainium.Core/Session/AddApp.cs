@@ -259,7 +259,9 @@ public sealed partial class AddApp
             else
             {
                 def.Exe = plan.InstalledAt;
-                def.Update = ["download", "page"];
+                // without a clear new .exe it only downloads; the first update looks again (X-63)
+                def.Update = [plan.NewProgram() is null ? "download" : ExeInstaller.Method, "page"];
+                SaveName(def, plan);
             }
 
             if (!ok)
@@ -343,6 +345,15 @@ public sealed partial class AddApp
         }
 
         return def;
+    }
+
+    /// <summary>Keeps the answer about the file's name when it was asked; otherwise the first update asks (X-63).</summary>
+    private static void SaveName(AppEntry def, AddPlan plan)
+    {
+        if (plan.RenameFile is bool rename && plan.NameQuestion() is not null)
+        {
+            def.RenameFile = rename;
+        }
     }
 
     /// <summary>A-05: an installed mod or data pack, tracked by release.</summary>
@@ -489,10 +500,11 @@ public sealed partial class AddApp
             string copy = Path.Combine(dir, Path.GetFileName(file));
             Writing(copy);
             File.Copy(file, copy, overwrite: true);
-            // an entry of the list that replaces its .exe goes on doing that (X-62)
+            // an entry of the list goes on updating the way it did (X-62)
             bool replaces = copy.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                && plan.Replaces?.Update.Contains(ExeInstaller.Method, StringComparer.OrdinalIgnoreCase) == true;
+                && plan.Replaces?.Update.Contains(ExeInstaller.Method, StringComparer.OrdinalIgnoreCase) != false;
             method = replaces ? ExeInstaller.Method : "download";
+            SaveName(def, plan);
         }
 
         log.Write($"  Installed into {dir}", LogColor.Green);
