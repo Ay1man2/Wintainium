@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Microsoft.Win32.SafeHandles;
 using Wintainium.Core.SelfInstall;
 using Wintainium.Core.Session;
 
@@ -21,15 +22,15 @@ internal static class RunningPrograms
     private const uint CloseMessage = 0x10;
 
     /// <summary>
-    /// True while the program runs. A process whose path can't be read counts, and so does one with another path
-    /// while the file is in use: a link or a mapped drive can give the same file two paths.
+    /// True while the program runs. A process whose path can't be read counts, and so does another program of the
+    /// same name while this file is in use: better to wait for no reason than to replace a running program.
     /// </summary>
     public static bool Any(string exe)
     {
         bool others = false;
         foreach ((_, string? path) in Named(exe))
         {
-            if (path is null || EntryEdits.SamePath(path, exe))
+            if (path is null || SameFile(path, exe))
             {
                 return true;
             }
@@ -42,12 +43,12 @@ internal static class RunningPrograms
 
     /// <summary>True when a process of the program runs as administrator and Wintainium doesn't.</summary>
     public static bool AsAdministrator(string exe) =>
-        !Environment.IsPrivilegedProcess && Named(exe).Any(p => p.Path is null || (EntryEdits.SamePath(p.Path, exe) && Elevated(p.Id)));
+        !Environment.IsPrivilegedProcess && Named(exe).Any(p => p.Path is null || (SameFile(p.Path, exe) && Elevated(p.Id)));
 
     /// <summary>Asks the program's windows to close, as their X button does.</summary>
     public static void AskToClose(string exe)
     {
-        var ids = Named(exe).Where(p => p.Path is not null && EntryEdits.SamePath(p.Path, exe)).Select(p => (uint)p.Id).ToHashSet();
+        var ids = Named(exe).Where(p => p.Path is not null && SameFile(p.Path, exe)).Select(p => (uint)p.Id).ToHashSet();
         if (ids.Count == 0)
         {
             return;
@@ -64,6 +65,26 @@ internal static class RunningPrograms
 
             return true;
         }, IntPtr.Zero);
+    }
+
+    /// <summary>A link, a mapped drive or a short name (RUNNER~1) gives the same file another path, so the files themselves are compared too.</summary>
+    private static bool SameFile(string a, string b) =>
+        EntryEdits.SamePath(a, b) || (RealPath(a) is string real && real.Equals(RealPath(b), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The path Windows itself uses for a file; null when it can't be opened.</summary>
+    private static string? RealPath(string file)
+    {
+        try
+        {
+            using SafeFileHandle handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var text = new char[32768];
+            uint length = GetFinalPathNameByHandle(handle, text, (uint)text.Length, 0);
+            return length > 0 && length < text.Length ? new string(text, 0, (int)length) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The other processes with the program's file name; the path is null when Windows doesn't tell it.</summary>
@@ -169,6 +190,10 @@ internal static class RunningPrograms
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, [Out] char[] name, ref int length);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", CharSet = CharSet.Unicode)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint GetFinalPathNameByHandle(SafeFileHandle file, [Out] char[] path, uint size, uint flags);
 
     [DllImport("advapi32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

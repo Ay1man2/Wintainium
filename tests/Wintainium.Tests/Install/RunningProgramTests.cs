@@ -5,7 +5,7 @@ using Wintainium.Tests.Helpers;
 
 namespace Wintainium.Tests.Install;
 
-/// <summary>X-64 with a real program: a copy of Windows' own winver.exe, which only shows a small window.</summary>
+/// <summary>X-64 with a real program that only shows a window, made with the C# compiler that is part of Windows.</summary>
 public class RunningProgramTests
 {
     [WindowsFact]
@@ -13,13 +13,18 @@ public class RunningProgramTests
     public async Task Only_the_program_at_that_path_is_running_and_closes()
     {
         using var dir = new TempDir();
-        string winver = Path.Combine(Environment.SystemDirectory, "winver.exe");
-        string mine = dir.File("a/winver.exe"), other = dir.File("b/winver.exe");
-        foreach (string copy in new[] { mine, other })
+        string source = dir.Write("w.cs", "class P { [System.STAThread] static void Main() { System.Windows.Forms.Application.Run(new System.Windows.Forms.Form()); } }");
+        string mine = dir.File("a/wintainium-test-window.exe"), other = dir.File("b/wintainium-test-window.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(mine)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        string csc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Microsoft.NET\Framework64\v4.0.30319\csc.exe");
+        using (Process build = Process.Start(new ProcessStartInfo(csc, ["/nologo", "/target:winexe", "/r:System.Windows.Forms.dll", "/out:" + mine, source]) { CreateNoWindow = true })!)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-            File.Copy(winver, copy);
+            await build.WaitForExitAsync();
+            Assert.Equal(0, build.ExitCode);
         }
+
+        File.Copy(mine, other);
 
         var shell = new WindowsShell();
         Assert.False(shell.IsRunning(mine));
@@ -27,6 +32,7 @@ public class RunningProgramTests
         try
         {
             p.WaitForInputIdle(10_000);
+            Assert.False(p.HasExited, "the test window closed by itself");
             Assert.True(shell.IsRunning(mine));
             Assert.False(shell.IsRunning(other));
             Assert.False(shell.RunsAsAdministrator(other));
