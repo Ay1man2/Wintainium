@@ -133,7 +133,7 @@ public partial class MainWindow : Window
         try
         {
             AppSession opened = await Task.Run(() => AppSession.Open(
-                dataFolder, log, SecretProtector.ForCurrentUser(), self: new StatusEngine.SelfInfo(AppContext.BaseDirectory, AppInfo.Version), installed: new SelfSetup.InstalledPrograms()));
+                dataFolder, log, SecretProtector.ForCurrentUser(), self: new StatusEngine.SelfInfo(AppContext.BaseDirectory, AppInfo.Version), installed: new SelfSetup.InstalledPrograms(), shortcuts: new SelfSetup.AppShortcuts()));
             if (closed)
             {
                 opened.Dispose();

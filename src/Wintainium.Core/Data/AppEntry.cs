@@ -75,6 +75,23 @@ public sealed class AppEntry
 
     public bool HasInstalledTag => Json.IsTruthy("installedTag");
 
+    /// <summary>For apps that are one .exe: true gives it each new version's file name, false keeps its name. Null until the person chose.</summary>
+    public bool? RenameFile
+    {
+        get => Json.GetField("renameFile") is JsonValue v && v.TryGetValue(out bool b) ? b : null;
+        set
+        {
+            if (value is bool b)
+            {
+                SetBool("renameFile", b);
+            }
+            else
+            {
+                Json.RemoveField("renameFile");
+            }
+        }
+    }
+
     /// <summary>The release the user skipped: it isn't shown as an update. "" when none is.</summary>
     public string SkipTag
     {

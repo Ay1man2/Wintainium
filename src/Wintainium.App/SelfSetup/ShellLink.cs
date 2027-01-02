@@ -129,6 +129,34 @@ internal static class ShellLink
         SHChangeNotify(ShcneUpdateItem, ShcnfPathW, lnk, IntPtr.Zero);
     }
 
+    /// <summary>
+    /// X-63: makes a shortcut open a program's new name, and show its icon when it showed the old one's.
+    /// Arguments, the start folder, a hotkey and the taskbar ID stay, and so does a pin.
+    /// </summary>
+    public static void Retarget(string lnk, string from, string to)
+    {
+        var link = (IShellLinkW)new CShellLink();
+        try
+        {
+            ((IPersistFile)link).Load(lnk, StgmReadWrite);
+            link.SetPath(to);
+            var icon = new StringBuilder(MaxText);
+            link.GetIconLocation(icon, icon.Capacity, out int index);
+            if (string.Equals(Environment.ExpandEnvironmentVariables(icon.ToString()), from, StringComparison.OrdinalIgnoreCase))
+            {
+                link.SetIconLocation(to, index);
+            }
+
+            ((IPersistFile)link).Save(lnk, true);
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(link);
+        }
+
+        SHChangeNotify(ShcneUpdateItem, ShcnfPathW, lnk, IntPtr.Zero);
+    }
+
     private static void SetAppId(IShellLinkW link, string appId)
     {
         var store = (IPropertyStore)link;

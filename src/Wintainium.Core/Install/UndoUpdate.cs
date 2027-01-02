@@ -6,7 +6,7 @@ using Wintainium.Core.SelfInstall;
 namespace Wintainium.Core.Install;
 
 /// <summary>
-/// Takes an app's last zip update back (X-28). Only files that are still as the update left them are
+/// Takes an app's last zip update, or the last time its .exe was replaced (X-62), back (X-28). Only files that are still as the update left them are
 /// changed: replaced ones come back from the backup, new ones go. Saves, settings and anything else
 /// changed or added since stay. It works file by file, so links and junctions in the folder stay too.
 /// The app's own program is put back last: an undo that is cut short can simply be run again.
@@ -33,15 +33,18 @@ public sealed class UndoUpdate
     /// <summary>"installedTag" before the update.</summary>
     public string OldTag => record.OldTag;
 
+    /// <summary>The program's full path before the update, when the update renamed it (X-63); null otherwise.</summary>
+    public string? OldProgram => record.Previous.Length > 0 ? InFolder(record.Previous) : null;
+
     /// <summary>When the backup was made, local time.</summary>
     public DateTime BackupTime => DateTime.ParseExact(
-        Path.GetFileName(Backup).AsSpan(Path.GetFileName(Folder).Length + ".backup-".Length, 13), "yyyyMMdd-HHmm", CultureInfo.InvariantCulture);
+        Path.GetFileName(Backup).AsSpan(Path.GetFileName(Backup).LastIndexOf(".backup-", StringComparison.Ordinal) + ".backup-".Length, 13), "yyyyMMdd-HHmm", CultureInfo.InvariantCulture);
 
-    /// <summary>The app's last zip update, or null with the reason why there is none to undo.</summary>
+    /// <summary>The app's last update that can be undone, or null with the reason why there is none to undo.</summary>
     public static UndoUpdate? Find(AppEntry app, out string whyNot)
     {
         ArgumentNullException.ThrowIfNull(app);
-        whyNot = $"There is no zip update of {app.Name} to undo. Only zip updates made since Wintainium 0.5.0 can be undone.";
+        whyNot = $"There is no update of {app.Name} to undo. Only updates that unpacked a zip or replaced the .exe can be undone.";
         string exe = app.ExpandedExe;
         if (exe.Length == 0 || !Path.IsPathFullyQualified(exe) || !Path.IsPathFullyQualified(ZipInstaller.AppFolder(app)))
         {
@@ -53,7 +56,15 @@ public sealed class UndoUpdate
         (long, int) newest = default;
         for (string? dir = EndTrimmed(Path.GetFullPath(ZipInstaller.AppFolder(app))); dir is not null; dir = Path.GetDirectoryName(dir))
         {
-            foreach ((string backup, (long, int) order) in BackupsOf(dir))
+            Look(dir, dir);
+        }
+
+        // an app that is one .exe has its backups next to it (X-62)
+        Look(Path.GetFullPath(exe), Path.GetDirectoryName(Path.GetFullPath(exe))!);
+
+        void Look(string backedUp, string dir)
+        {
+            foreach ((string backup, (long, int) order) in BackupsOf(backedUp))
             {
                 if (last is not null && order.CompareTo(newest) <= 0)
                 {
@@ -75,7 +86,7 @@ public sealed class UndoUpdate
         }
 
         bool otherTag = app.HasInstalledTag && !string.Equals(app.InstalledTag, last.Versions.To, StringComparison.OrdinalIgnoreCase);
-        if (otherTag || !last.record.Program.Existed || !LooksUnchanged(exe, last.record.Program))
+        if (otherTag || (!last.record.Program.Existed && last.record.Previous.Length == 0) || !LooksUnchanged(exe, last.record.Program))
         {
             whyNot = WasChanged(app);
             return null;
@@ -154,6 +165,10 @@ public sealed class UndoUpdate
         {
             // the update before this one can be undone next
             File.Delete(Path.Combine(Backup, UpdateRecord.FileName));
+            if (kept.Count == 0 && IsExeBackup)
+            {
+                Archives.TryDeleteTree(Backup); // it only held the program that was just put back
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -169,6 +184,9 @@ public sealed class UndoUpdate
 
         return true;
     }
+
+    private bool IsExeBackup => Path.GetFileName(Backup).StartsWith(Path.GetFileName(record.Program.Path) + ".backup-", StringComparison.OrdinalIgnoreCase)
+        && SamePath(Path.GetDirectoryName(Backup)!, Folder);
 
     private void PutBack(string aside, ChangeStack changes, List<string> kept, Action<TimeSpan> sleep)
     {
@@ -356,7 +374,7 @@ public sealed class UndoUpdate
         }
     }
 
-    private static string WasChanged(AppEntry app) => $"{app.Name} was changed after its last zip update, so that update can't be undone.";
+    private static string WasChanged(AppEntry app) => $"{app.Name} was changed after its last update, so that update can't be undone.";
 
     private string InFolder(string rel) => Path.Combine(Folder, rel);
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Apps that are one `.exe` can be updated in place. In **Edit**, pick **replace file**: **UPDATE** then puts the new `.exe` where the old one is, so your shortcuts open the new version. The old file is backed up and **Undo last update** brings it back. Nothing else in the folder is touched, and a download that looks like a setup is never put in place.
+
+### Fixed
+- **Update all** no longer lists an app as finished when its new file was only downloaded.
+
 ## v0.8.1 - 2026-12-31
 
 ### Added

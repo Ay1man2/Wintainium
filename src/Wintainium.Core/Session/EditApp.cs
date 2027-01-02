@@ -93,6 +93,7 @@ public sealed partial class EditApp
     [
         ("zip", "backs up the folder, unpacks the release"),
         ("installer", "downloads the installer, opens it and waits for it"),
+        (ExeInstaller.Method, "backs up the old .exe, puts the new one in its place"),
         ("download", "downloads the file and shows it in Explorer"),
         ("inapp", "starts the app, to use its own updater"),
         ("emudeck", "uses EmuDeck's own installer"),
@@ -177,6 +178,7 @@ public sealed partial class EditApp
     {
         "zip" => EntryEdits.CannotSwitchToZip(row) is null,
         "installer" or "download" => EntryEdits.HasDownloads(row.Entry),
+        ExeInstaller.Method => EntryEdits.CanReplaceExe(row),
         "inapp" => !row.Self && !row.Entry.HasInstalledTag,
         "emudeck" => row.Entry.EmudeckFn.Length > 0,
         _ => true,

@@ -49,7 +49,7 @@ public sealed record KnownApp(string Name, string About, string How, string Asse
         }
 
         var source = new AddSource(entry.Source, entry.Repo, entry.Url, entry.Api, entry.Name) { Tag = entry.Tag, Known = true, DownloadUrl = entry.DownloadUrl };
-        bool gets = EntryEdits.HasDownloads(entry) && (entry.Asset.Length > 0 || entry.Update.Any(m => m.ToLowerInvariant() is "zip" or "installer" or "download"));
+        bool gets = EntryEdits.HasDownloads(entry) && (entry.Asset.Length > 0 || entry.Update.Any(m => m.ToLowerInvariant() is "zip" or "installer" or "replace" or "download"));
         string how = !gets ? "page"
             : entry.Update[0].Equals("installer", StringComparison.OrdinalIgnoreCase) ? "setup"
             : entry.Asset.Contains(".7z", StringComparison.OrdinalIgnoreCase) ? "7z"
