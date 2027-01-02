@@ -68,6 +68,10 @@ public static class EntryEdits
         return HasDownloads(e) ? null : $"{row.App} has no release files to download.";
     }
 
+    /// <summary>True when an update can put a new .exe in the place of the app's own (X-62).</summary>
+    internal static bool CanReplaceExe(AppRow row) =>
+        !row.Self && !row.Entry.HasInstalledTag && HasDownloads(row.Entry) && row.Exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>True when the entry's releases have files Wintainium can download.</summary>
     internal static bool HasDownloads(AppEntry e) =>
         e.DownloadUrl.Length > 0 || DownloadSources.Contains(e.Source, StringComparer.OrdinalIgnoreCase);

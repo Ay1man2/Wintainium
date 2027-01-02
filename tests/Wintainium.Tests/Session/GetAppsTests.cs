@@ -83,7 +83,8 @@ public sealed class GetAppsTests : IDisposable
     {
         rig = new InstallRig(new FakeHttp()
             .On(Base + "kite-abc123-win64.zip", _ => Zip("other.exe", "Kite-QT.exe", "kite.exe"))
-            .On(Base + "boat-1.5.zip", _ => Zip("boat.exe")));
+            .On(Base + "boat-1.5.zip", _ => Zip("boat.exe"))
+            .On(Base + "oar-1.5.exe", _ => new(HttpStatusCode.OK) { Content = new ByteArrayContent([.. "MZ"u8]) }));
         rig.Dir.Write("apps.json", "[]");
         list = AppList.Load(rig.Dir.File("apps.json"), rig.Log);
     }
@@ -166,6 +167,20 @@ public sealed class GetAppsTests : IDisposable
         Assert.Null(r.Added);
         Assert.Contains("Open release page", r.Problem, StringComparison.Ordinal);
         Assert.Equal(before, e.Json.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("replace")]
+    [InlineData("download")]
+    public async Task A_missing_single_exe_keeps_the_way_it_updates(string method)
+    {
+        AppEntry e = Listed($$"""{ "name": "Oar", "exe": "C:\\gone\\oar-1.4.exe", "source": "github", "repo": "x/oar", "asset": "^oar-.+\\.exe$", "update": ["{{method}}", "page"], "renameFile": true }""");
+        latest = Release("v1.5", "oar-1.5.exe");
+        GetApps get = Missing(e);
+        Assert.NotNull((await get.InstallAsync(get.Apps[0])).Added);
+        Assert.Equal("oar-1.5.exe", Path.GetFileName(e.Exe));
+        Assert.Equal([method, "page"], e.Update);
+        Assert.True(e.RenameFile);
     }
 
     [Fact]

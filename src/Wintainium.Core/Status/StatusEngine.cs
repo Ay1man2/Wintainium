@@ -18,6 +18,7 @@ public static class StatusEngine
         ["inapp"] = "in-app",
         ["installer"] = "installer",
         ["zip"] = "zip install",
+        ["replace"] = "replace file",
         ["download"] = "download",
         ["page"] = "release page",
     };

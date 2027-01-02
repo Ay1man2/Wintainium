@@ -16,7 +16,7 @@ public sealed record UpdateVersions(string From, string To);
 internal sealed record RecordedFile(string Path, long Size, long Ticks, string Sha256, bool Existed);
 
 /// <summary>
-/// What a zip update did (X-28), saved in its backup folder once the update is complete. Undo needs it
+/// What a zip update, or replacing an .exe (X-62), did (X-28), saved in its backup folder once the update is complete. Undo needs it
 /// to tell the release's own files from saves and settings, which must stay.
 /// </summary>
 internal sealed record UpdateRecord
@@ -33,6 +33,9 @@ internal sealed record UpdateRecord
 
     /// <summary>The file the app is tracked by, also when the release didn't write it.</summary>
     public required RecordedFile Program { get; init; }
+
+    /// <summary>The program's file name before an update that renamed it (X-63); "" when it kept its name.</summary>
+    public string Previous { get; init; } = "";
 
     public required IReadOnlyList<RecordedFile> Files { get; init; }
 
@@ -94,11 +97,11 @@ internal sealed record UpdateRecord
     private bool StaysInside(string dir)
     {
         string root = Path.GetFullPath(dir) + Path.DirectorySeparatorChar;
-        return Files.Select(f => f.Path).Append(Program.Path).Concat(NewFolders).Concat(MovedAside.SelectMany(m => new[] { m.Path, m.KeptAs }))
+        return Files.Select(f => f.Path).Append(Program.Path).Append(Previous.Length > 0 ? Previous : Program.Path).Concat(NewFolders).Concat(MovedAside.SelectMany(m => new[] { m.Path, m.KeptAs }))
             .All(p => p.Length > 0 && Path.GetFullPath(Path.Combine(root, p)).StartsWith(root, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static RecordedFile Describe(string path, string rel, bool existed)
+    internal static RecordedFile Describe(string path, string rel, bool existed)
     {
         FileInfo f = Real(path);
         return new RecordedFile(rel, f.Length, f.LastWriteTimeUtc.Ticks, Hash(f.FullName), existed);
@@ -117,17 +120,26 @@ internal sealed record UpdateRecord
         return Convert.ToHexString(SHA256.HashData(s));
     }
 
-    private JsonObject ToJson() => new()
+    private JsonObject ToJson()
     {
-        ["backup"] = Backup,
-        ["from"] = Versions.From,
-        ["to"] = Versions.To,
-        ["oldTag"] = OldTag,
-        ["program"] = ToJson(Program),
-        ["files"] = new JsonArray([.. Files.Select(ToJson)]),
-        ["newFolders"] = new JsonArray([.. NewFolders.Select(f => (JsonNode)f)]),
-        ["movedAside"] = new JsonArray([.. MovedAside.Select(m => (JsonNode)new JsonObject { ["path"] = m.Path, ["keptAs"] = m.KeptAs })]),
-    };
+        var o = new JsonObject
+        {
+            ["backup"] = Backup,
+            ["from"] = Versions.From,
+            ["to"] = Versions.To,
+            ["oldTag"] = OldTag,
+            ["program"] = ToJson(Program),
+            ["files"] = new JsonArray([.. Files.Select(ToJson)]),
+            ["newFolders"] = new JsonArray([.. NewFolders.Select(f => (JsonNode)f)]),
+            ["movedAside"] = new JsonArray([.. MovedAside.Select(m => (JsonNode)new JsonObject { ["path"] = m.Path, ["keptAs"] = m.KeptAs })]),
+        };
+        if (Previous.Length > 0)
+        {
+            o["previous"] = Previous;
+        }
+
+        return o;
+    }
 
     private static JsonNode ToJson(RecordedFile f) => new JsonObject
     {
@@ -144,6 +156,7 @@ internal sealed record UpdateRecord
         Versions = new UpdateVersions((string)o["from"]!, (string)o["to"]!),
         OldTag = (string)o["oldTag"]!,
         Program = FileOf(o["program"]!),
+        Previous = (string?)o["previous"] ?? "",
         Files = [.. o["files"]!.AsArray().Select(f => FileOf(f!))],
         NewFolders = [.. o["newFolders"]!.AsArray().Select(f => (string)f!)],
         MovedAside = [.. o["movedAside"]!.AsArray().Select(m => ((string)m!["path"]!, (string)m["keptAs"]!))],

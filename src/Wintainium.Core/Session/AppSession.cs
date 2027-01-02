@@ -19,8 +19,9 @@ public sealed class AppSession : IDisposable
     private readonly IExeProbe probe;
     private readonly StatusEngine.SelfInfo? self;
     private readonly IInstalledPrograms? installed;
+    private readonly IShortcuts? shortcuts;
 
-    private AppSession(DataFolder data, ILog log, HttpClient http, bool ownsHttp, ISecretProtector protector, IExeProbe probe, StatusEngine.SelfInfo? self, IInstalledPrograms? installed)
+    private AppSession(DataFolder data, ILog log, HttpClient http, bool ownsHttp, ISecretProtector protector, IExeProbe probe, StatusEngine.SelfInfo? self, IInstalledPrograms? installed, IShortcuts? shortcuts)
     {
         Data = data;
         Log = log;
@@ -29,6 +30,7 @@ public sealed class AppSession : IDisposable
         this.probe = probe;
         this.self = self;
         this.installed = installed;
+        this.shortcuts = shortcuts;
         Settings = Settings.Load(data.SettingsFile);
         Cache = ReleaseCache.Load(data.CacheFile);
         Token = new TokenStore(data.TokenFile, protector);
@@ -66,7 +68,8 @@ public sealed class AppSession : IDisposable
         HttpClient? http = null,
         IExeProbe? probe = null,
         StatusEngine.SelfInfo? self = null,
-        IInstalledPrograms? installed = null)
+        IInstalledPrograms? installed = null,
+        IShortcuts? shortcuts = null)
     {
         ArgumentNullException.ThrowIfNull(log);
         ArgumentNullException.ThrowIfNull(protector);
@@ -78,7 +81,7 @@ public sealed class AppSession : IDisposable
         http ??= NewHttpClient();
         try
         {
-            return new AppSession(data, log, http, owns, protector, probe ?? new FileExeProbe(), self, installed);
+            return new AppSession(data, log, http, owns, protector, probe ?? new FileExeProbe(), self, installed, shortcuts);
         }
         catch
         {
@@ -210,6 +213,7 @@ public sealed class AppSession : IDisposable
         Threats = threats,
         Progress = progress,
         Installed = installed,
+        Shortcuts = shortcuts,
         Probe = probe,
         DownloadDir = DownloadDir,
         EmuDeckExe = EmuDeckExe,

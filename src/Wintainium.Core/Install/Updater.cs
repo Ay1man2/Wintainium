@@ -3,6 +3,7 @@ using Wintainium.Core.Data;
 using Wintainium.Core.Logging;
 using Wintainium.Core.Releases;
 using Wintainium.Core.SelfInstall;
+using Wintainium.Core.Session;
 using Wintainium.Core.Status;
 
 namespace Wintainium.Core.Install;
@@ -105,6 +106,7 @@ public sealed class Updater
         var done = new List<string>();
         var running = new List<string>();
         var failed = new List<string>();
+        var downloaded = new List<string>();
         var notStarted = new List<string>();
         // setups need clicking through, so they come one after another once everything else is done. Wintainium's own
         // goes last of all: it closes Wintainium, which would end the run
@@ -140,18 +142,19 @@ public sealed class Updater
                 ctx.Log.Write($"  Error: {ex.Message}", LogColor.Red);
             }
 
-            (result switch { UpdateResult.Done => done, UpdateResult.Running => running, _ => failed }).Add(row.App);
+            (result switch { UpdateResult.Done => method.Equals("download", StringComparison.OrdinalIgnoreCase) ? downloaded : done, UpdateResult.Running => running, _ => failed }).Add(row.App);
         }
 
         ctx.Log.Write("");
         Report("Finished", done, LogColor.Green);
+        Report("Only downloaded (put the new file in place yourself)", downloaded, LogColor.Yellow);
         Report("Skipped because they are running (close them, then update again)", running, LogColor.Yellow);
         Report("Not updated (see above)", failed, LogColor.Yellow);
         Report("Not started", notStarted, LogColor.Yellow);
     }
 
     /// <summary>
-    /// "Undo last update" (X-28): asks, then puts the version before the app's last zip update back. The
+    /// "Undo last update" (X-28): asks, then puts the version before the app's last update back. The
     /// version just undone can be skipped in the same step, so it isn't offered again right away.
     /// True when it was undone.
     /// </summary>
@@ -198,9 +201,15 @@ public sealed class Updater
             return false;
         }
 
-        if (!undo.Run(app, ctx))
+        string current = app.ExpandedExe;
+        if (!undo.Run(app, ctx, oldProgram => SaveProgram(app, current, oldProgram)))
         {
             return false;
+        }
+
+        if (undo.OldProgram is string oldProgram)
+        {
+            ExeInstaller.MoveShortcuts(Path.GetFullPath(current), oldProgram, ctx);
         }
 
         if (list?.Find(row.App) is AppEntry entry)
@@ -235,7 +244,7 @@ public sealed class Updater
 
     /// <summary>Methods that write into the app's folder, which can't work while the app runs.</summary>
     private static bool ChangesFiles(string method) =>
-        method.Equals("zip", StringComparison.OrdinalIgnoreCase) || method.Equals("emudeck", StringComparison.OrdinalIgnoreCase);
+        method.ToLowerInvariant() is "zip" or "emudeck" or ExeInstaller.Method;
 
     /// <summary><see cref="InvokeMethodAsync"/>, where Cancel is an answer and not an error.</summary>
     private async Task<UpdateResult> TryMethodAsync(AppRow row, string method, bool yes, CancellationToken cancel, bool offerFolder = true, string step = "")
@@ -336,6 +345,29 @@ public sealed class Updater
                 return result;
             }
 
+            case ExeInstaller.Method:
+            {
+                (string? file, string newRule) = await GetFileAsync(row, cancel, ExeInstaller.DownloadFolder(app, ctx.DownloadDir)).ConfigureAwait(false);
+                if (file is null)
+                {
+                    return UpdateResult.NotDone;
+                }
+
+                string old = row.Entry.ExpandedExe;
+                UpdateResult result = ExeInstaller.Install(app, file, ctx, new UpdateVersions(row.Installed, row.LatestTag), now => SaveProgram(app, old, now), cancel);
+                if (result == UpdateResult.Done)
+                {
+                    if (app.HasInstalledTag)
+                    {
+                        SaveInstalledTag(row);
+                    }
+
+                    Remember(row, newRule);
+                }
+
+                return result;
+            }
+
             case "download":
             {
                 (string? file, string newRule) = await GetFileAsync(row, cancel).ConfigureAwait(false);
@@ -408,7 +440,7 @@ public sealed class Updater
     public async Task<string?> GetAssetFileAsync(AppRow row, CancellationToken cancel = default) => (await GetFileAsync(row, cancel).ConfigureAwait(false)).File;
 
     /// <summary><see cref="GetAssetFileAsync"/>, with the rule to save when the person picked the file.</summary>
-    private async Task<(string? File, string NewRule)> GetFileAsync(AppRow row, CancellationToken cancel)
+    private async Task<(string? File, string NewRule)> GetFileAsync(AppRow row, CancellationToken cancel, string? folder = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         ILog log = ctx.Log;
@@ -431,14 +463,15 @@ public sealed class Updater
             return (null, "");
         }
 
-        string? file = DownloadPaths.GetSafe(ctx.DownloadDir, asset.Name);
+        folder ??= ctx.DownloadDir;
+        string? file = DownloadPaths.GetSafe(folder, asset.Name);
         if (file is null)
         {
             log.Write($"  Not downloading '{asset.Name}': the release gives it an unsafe file name.", LogColor.Red);
             return (null, "");
         }
 
-        Directory.CreateDirectory(ctx.DownloadDir);
+        Directory.CreateDirectory(folder);
         DownloadOutcome got = await downloader.SaveAsync(asset.Url, file, Path.GetFileName(file), cancel).ConfigureAwait(false);
         if (got == DownloadOutcome.Removed)
         {
@@ -520,6 +553,53 @@ public sealed class Updater
             // the update itself worked; the question just comes again next time
             entry.Asset = before;
             ctx.Log.Write($"  Could not remember the file you picked: {ex.Message}", LogColor.Yellow);
+        }
+    }
+
+    /// <summary>
+    /// X-63: saves the program's new path for every entry that used the old one. When the list can't be
+    /// saved, the entries are put back and the error goes on.
+    /// </summary>
+    private void SaveProgram(AppEntry app, string from, string to)
+    {
+        var before = new List<(AppEntry Entry, string Exe, string Launch)>();
+        foreach (AppEntry e in (list?.Entries ?? []).Append(app).Distinct())
+        {
+            bool exe = EntryEdits.SamePath(e.ExpandedExe, from);
+            bool launch = EntryEdits.SamePath(e.ExpandedLaunch, from);
+            if (!exe && !launch)
+            {
+                continue;
+            }
+
+            before.Add((e, e.Exe, e.Launch));
+            if (exe)
+            {
+                e.Exe = EntryEdits.KeepVariables(e.Exe, to);
+            }
+
+            if (launch)
+            {
+                e.Launch = EntryEdits.KeepVariables(e.Launch, to);
+            }
+        }
+
+        try
+        {
+            list?.Save();
+        }
+        catch
+        {
+            foreach ((AppEntry e, string exe, string launch) in before)
+            {
+                e.Exe = exe;
+                if (launch.Length > 0)
+                {
+                    e.Launch = launch;
+                }
+            }
+
+            throw;
         }
     }
 

@@ -154,6 +154,25 @@ public sealed class FakeInstalled : IInstalledPrograms
     public IReadOnlyList<InstalledProgram> List() => [.. Entries];
 }
 
+/// <summary>Shortcuts by name, with the program each one opens.</summary>
+public sealed class FakeShortcuts : IShortcuts
+{
+    public Dictionary<string, string> Targets { get; } = [];
+
+    public HashSet<string> Locked { get; } = [];
+
+    public ShortcutChange Retarget(string oldExe, string newExe)
+    {
+        string[] hits = [.. Targets.Where(t => t.Value.Equals(oldExe, StringComparison.OrdinalIgnoreCase)).Select(t => t.Key)];
+        foreach (string name in hits.Except(Locked))
+        {
+            Targets[name] = newExe;
+        }
+
+        return new ShortcutChange([.. hits.Except(Locked)], [.. hits.Intersect(Locked)]);
+    }
+}
+
 /// <summary>The programs on this PC with their versions; a test's setup changes them.</summary>
 public sealed class FakeProbe : IExeProbe
 {
@@ -238,6 +257,7 @@ public sealed class InstallRig : IDisposable
             Threats = Threats,
             Progress = Progress,
             Installed = Installed,
+            Shortcuts = Shortcuts,
             Probe = Probe,
             Processes = Runner,
             DownloadDir = Dir.File("dl"),
@@ -272,6 +292,8 @@ public sealed class InstallRig : IDisposable
 
     public FakeInstalled Installed { get; } = new();
 
+    public FakeShortcuts Shortcuts { get; } = new();
+
     public FakeProbe Probe { get; } = new();
 
     public DateTime Now { get; set; } = new(2026, 11, 27, 14, 30, 0);
@@ -291,6 +313,7 @@ public sealed class InstallRig : IDisposable
             Threats = Threats,
             Progress = Progress,
             Installed = Installed,
+            Shortcuts = Shortcuts,
             Probe = Probe,
             Processes = Runner,
             DownloadDir = Ctx.DownloadDir,

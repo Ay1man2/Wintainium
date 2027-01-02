@@ -162,6 +162,7 @@ public sealed class StatusTests : IDisposable
         Assert.Equal("in-app", StatusEngine.MethodLabel("inapp"));
         Assert.Equal("installer", StatusEngine.MethodLabel("installer"));
         Assert.Equal("zip install", StatusEngine.MethodLabel("zip"));
+        Assert.Equal("replace file", StatusEngine.MethodLabel("replace"));
         Assert.Equal("", StatusEngine.MethodLabel("teleport"));
     }
 

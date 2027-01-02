@@ -31,6 +31,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
   | `inapp` | Starts the app (or its launcher) so its built-in updater can do the job |
   | `installer` | Downloads the new installer, opens it and waits until you finished it |
   | `zip` | Downloads the archive, backs up the app folder, then unpacks over it |
+  | `replace` | For an app that is one `.exe`: backs up the old file, then puts the new one in its place |
   | `download` | Downloads the file and shows it in Explorer |
   | `page` | Opens the release page |
 
@@ -39,7 +40,7 @@ It is one Windows program with a dark, sortable window. It reads each project's 
 - **Honest about antivirus:** if Windows Security removes a download, Wintainium shows the detection name and the published hash, and offers a VirusTotal lookup and Microsoft's false-positive form. It never restores files, allows threats or adds exclusions on its own.
 - **VirusTotal scores:** **Check** on a row looks up the app's latest file by its SHA-256 and shows how many antivirus engines flag it, such as 0/67. It needs a free key of your own; without one it opens the report in your browser. See [VirusTotal key](#virustotal-key-optional).
 - **One-click updates:** click **UPDATE** on a row, or **Update all** and deselect what you want to leave out. A progress bar shows the download, with **Cancel** until the backup starts.
-- **Skip and undo:** **Skip this version** hides an update until a newer one is out. **Undo last update...** goes back to the version before a zip update and keeps saves and settings changed since.
+- **Skip and undo:** **Skip this version** hides an update until a newer one is out. **Undo last update...** goes back to the version before a zip update or a replaced `.exe` and keeps saves and settings changed since.
 - **Get apps:** select apps in a searchable list of known emulators and tools and press **Install**. See [Get apps](#get-apps).
 - **Add apps from a URL:** paste or drop a GitHub, GitLab, Forgejo or itch.io link and press **Install**. Name, file and folder are filled in; **Edit** changes them or tracks a copy you already have. A setup file (`.msi`, or a setup `.exe`) is run, and the installed app is tracked.
 - **Edit window:** an app's name, folders, releases, file and update method in one place, almost all by clicking.
@@ -64,7 +65,7 @@ What it does to keep that reasonable:
 - **Integrity check on downloads:** where a release publishes a SHA-256 checksum, or GitHub lists one for the file, the download is checked against it and deleted on a mismatch. This catches corrupted or altered downloads, not a compromised release: the checksum comes from the same place as the file. A file without any checksum is downloaded anyway, and Wintainium says so. A checksum file that is there but can't be used stops the download.
 - **SmartScreen for downloads:** a downloaded installer or file keeps Windows' "downloaded from the internet" mark, so Windows checks it before it runs. Programs and scripts unpacked from a zip keep that mark too.
 - **Hands off your security settings:** it never restores quarantined files, allows threats, or adds Defender exclusions. When Windows Security removes something, it explains why and leaves the decision to you.
-- **Nothing runs by surprise:** nothing is updated until you click Update or confirm the Update all list. An app's own installer opens only for an app you chose to update, and updating Wintainium itself closes it and opens it again. An EmuDeck update started from its own row asks first, and zip installs back up the app folder first. **Cancel** stops an update until its backup starts.
+- **Nothing runs by surprise:** nothing is updated until you click Update or confirm the Update all list. An app's own installer opens only for an app you chose to update, and updating Wintainium itself closes it and opens it again. An EmuDeck update started from its own row asks first, zip installs back up the app folder first, and replacing an `.exe` backs up that file. **Cancel** stops an update until its backup starts.
 
 A safe way to start is `Wintainium.exe --list` from a terminal, which only reads and prints the status table.
 
@@ -167,7 +168,7 @@ In the window:
 - **Everything else about an app:** right-click its row, or click the **...** at its end.
   - **Edit...** changes its name, program, folder, which releases and file to get, and how it updates. Nothing is written until **Save**.
   - **Skip this version** shows the app as "skipped" until a newer version is out. **Stop skipping** takes it back.
-  - **Undo last update...** puts the version before the last zip update back from its backup. Saves, settings and other files changed since stay as they are. It works for zip updates made with v0.5.0 or newer.
+  - **Undo last update...** puts the version before the last update back from its backup. Saves, settings and other files changed since stay as they are. It works for updates that unpacked a zip or replaced the `.exe`, not for an app's own setup.
 - **Scan** finds apps you already have; see [below](#find-what-you-have).
 - **Re-check all**, **Export app list**, **Import app list** and **Setup** are under **More**.
 - **Log** at the bottom left shows what Wintainium did.
@@ -204,6 +205,7 @@ Apps live in `wintainium-apps.json` next to `Wintainium.exe` (the install folder
 | `downloadUrl` | Download URL template with `{version}`, for projects that host files elsewhere |
 | `emudeckFn` | EmuDeck install function, such as `PCSX2QT_install` |
 | `launch` | Program or script to start for `inapp` updates, if not the exe |
+| `renameFile` | For `replace`: `true` gives the program each new version's file name and changes its shortcuts to it. Without it, the name stays the same |
 | `hint` | Shown when using `inapp` or after a `zip` update, for example "Help > Check for Updates" |
 | `installedTag` | For mods and data packs: the release tag that is installed. Status compares it with the latest tag instead of reading the exe, and `zip` updates record the new one |
 | `installDir` | For mods and data packs: the folder `zip` updates unpack into, and that Launch and Open folder use |
