@@ -23,6 +23,9 @@ public static class Statuses
     /// <summary>There is an update, but the user skipped that version (X-28).</summary>
     public const string Skipped = "skipped";
 
+    /// <summary>The user paused this app's updates: no release is offered until they resume them (X-70).</summary>
+    public const string Paused = "paused";
+
     /// <summary>Being looked up now, with no saved answer to show meanwhile.</summary>
     public const string Checking = "checking...";
 }

@@ -191,6 +191,73 @@ public sealed class SessionTests : IDisposable
         Assert.True(AppList.Load(s.Data.AppsFile, log).Find("A")!.Json.ContainsKey("mine"));
     }
 
+    [Fact(DisplayName = "X-70: a paused app stays out of the updates until they are resumed")]
+    public void Pause_and_resume()
+    {
+        string exe = dir.Write("A/a.exe", "x");
+        dir.Write("wintainium-apps.json", $$"""[ { "name": "A", "exe": "{{Esc(exe)}}", "source": "github", "mine": 1, "installedTag": "v1" } ]""");
+        using AppSession s = AppSession.Open(dir.Path, log, new FakeProtector(), client);
+        AppRow Check(string tag) => StatusEngine.BuildRow(
+            s.List.Find("A")!, new LookupResult { Release = new ReleaseInfo { Tag = tag, Date = DateTime.UtcNow } }, new FileExeProbe().Probe(exe), 3, goldSelf: false);
+
+        Assert.Equal("", Check("v2").PausedTip);
+        Assert.True(RowActions.PauseOrResume(Check("v2"), s));
+        Assert.Contains("  Updates of A are paused.", log.AllText, StringComparison.Ordinal);
+        Assert.True(AppList.Load(s.Data.AppsFile, log).Find("A")!.Paused);
+
+        // every release, not only the one that was out when it was paused
+        AppRow paused = Check("v3");
+        Assert.Equal((Statuses.Paused, "3"), (paused.Status, paused.LatestCell.Text));
+        Assert.StartsWith("v3 is out, but updates of this app are paused.", paused.PausedTip, StringComparison.Ordinal);
+        Assert.False(RowViews.IsVisible(paused, null, onlyUpdates: true));
+        Assert.Contains("0 update(s) available.", RowViews.Table([paused]).Select(l => l.Text));
+        Assert.Equal(Statuses.Paused, Check("v1").Status);
+        Assert.StartsWith("Updates of this app are paused.", Check("v1").PausedTip, StringComparison.Ordinal);
+
+        // problems still show
+        Assert.Equal(Statuses.LookupFailed, StatusEngine.BuildRow(paused.Entry, null, new FileExeProbe().Probe(exe), 3, goldSelf: false).Status);
+        Assert.Equal(Statuses.ExeNotFound, StatusEngine.BuildRow(
+            paused.Entry, new LookupResult { Release = new ReleaseInfo { Tag = "v3" } }, new ExeInfo(false, "", null), 3, goldSelf: false).Status);
+
+        var prompts = new FakePrompts();
+        Assert.False(RowActions.ConfirmUpdate(paused, prompts));
+        Assert.Equal("Updates of A are paused. Update it this once? It stays paused afterwards.", prompts.Asked.Single());
+
+        Assert.True(RowActions.PauseOrResume(paused, s));
+        Assert.Equal(Statuses.Update, Check("v3").Status);
+        Assert.False(File.ReadAllText(s.Data.AppsFile).Contains("paused", StringComparison.Ordinal));
+        Assert.True(AppList.Load(s.Data.AppsFile, log).Find("A")!.Json.ContainsKey("mine"));
+    }
+
+    [Theory(DisplayName = "X-70: updating a paused app says what its row said before the pause")]
+    [InlineData("v1.0.0", "a-win.zip", "", "Updates of A are paused, and it is already up to date. Run its update anyway? It stays paused afterwards.")]
+    [InlineData("v2.0.0", "a-mac.dmg", "", "Updates of A are paused, and its latest release has no Windows file. Run its update anyway? It stays paused afterwards.")]
+    [InlineData("v2.0.0", "a-win.zip", "v2.0.0", "Updates of A are paused, and v2.0.0 is skipped. Update it this once? It stays paused afterwards.")]
+    [InlineData("v2.0.0", "a-win.zip", "", "Updates of A are paused. Update it this once? It stays paused afterwards.")]
+    public void Paused_question_keeps_the_warning(string latest, string file, string skipped, string question)
+    {
+        var app = new AppEntry { Name = "A", Exe = "a.exe", Source = "github", Repo = "o/a", Paused = true, SkipTag = skipped };
+        var release = new ReleaseInfo { Tag = latest, Date = DateTime.UtcNow, Assets = [new ReleaseAsset(file, "https://gh/" + file)] };
+        AppRow row = StatusEngine.BuildRow(app, new LookupResult { Release = release }, new ExeInfo(true, "1.0.0", DateTime.UtcNow.AddDays(-60)), 3, goldSelf: false);
+        Assert.Equal(Statuses.Paused, row.Status);
+        Assert.Equal(file.EndsWith(".dmg", StringComparison.Ordinal), row.PausedTip.Contains("no Windows file", StringComparison.Ordinal));
+        var prompts = new FakePrompts();
+        Assert.False(RowActions.ConfirmUpdate(row, prompts));
+        Assert.Equal(question, prompts.Asked.Single());
+    }
+
+    [Fact(DisplayName = "X-70: an app that can't be tracked has nothing to pause")]
+    public void Untracked_apps_cannot_be_paused()
+    {
+        string exe = dir.Write("A/a.exe", "x");
+        dir.Write("wintainium-apps.json", $$"""[ { "name": "A", "exe": "{{Esc(exe)}}", "source": "manual" } ]""");
+        using AppSession s = AppSession.Open(dir.Path, log, new FakeProtector(), client);
+        AppRow row = StatusEngine.BuildRow(s.List.Find("A")!, null, new FileExeProbe().Probe(exe), 3, goldSelf: false);
+        Assert.False(RowActions.CanPause(row));
+        Assert.False(RowActions.PauseOrResume(row, s));
+        Assert.False(s.List.Find("A")!.Paused);
+    }
+
     [Theory(DisplayName = "X-28: a rolling tag can't be skipped, since its name never changes")]
     [InlineData("nightly", "nightly")]
     [InlineData("build-1", "Build-1")]

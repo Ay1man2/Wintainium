@@ -159,6 +159,7 @@
         <ContextMenu x:Name="RowMenu" Opened="RowMenu_Opened">
           <MenuItem Header="Update" Click="MenuUpdate_Click" InputGestureText="Double-click"/>
           <MenuItem x:Name="SkipItem" Header="Skip this version" Click="MenuSkip_Click" ToolTipService.ShowOnDisabled="True"/>
+          <MenuItem x:Name="PauseItem" Header="Pause updates" Click="MenuPause_Click"/>
           <MenuItem x:Name="UndoItem" Header="Undo last update..." Click="MenuUndo_Click" ToolTipService.ShowOnDisabled="True"/>
           <MenuItem Header="What's new" Click="MenuNotes_Click"/>
           <MenuItem Header="Launch" Click="MenuLaunch_Click"/>
@@ -219,6 +220,9 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="no Windows file">
                   <Setter TargetName="pill" Property="ToolTip" Value="The latest release only has files for other systems, such as Mac or Linux. UPDATE shows as soon as there is one for Windows."/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="paused">
+                  <Setter TargetName="pill" Property="ToolTip" Value="{Binding PausedTip}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="can't track">
                   <Setter TargetName="pill" Property="Background" Value="#3F5178"/>

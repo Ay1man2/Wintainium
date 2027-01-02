@@ -51,13 +51,16 @@ public sealed class AddPlan
 
     public bool Prerelease => Release.Prerelease;
 
-    /// <summary>The name as typed; empty means the project's own name.</summary>
+    /// <summary>The name as typed; empty means the picked program's own name, else the one in the link.</summary>
     public string Name { get; set; } = "";
+
+    /// <summary>The name the picked program gives itself (<see cref="AddApp.ProgramNameOf"/>); "" when it has none to use (X-61).</summary>
+    public string ProgramName { get; set; } = "";
 
     /// <summary>The user's own tags for the new entry.</summary>
     public IReadOnlyList<string> Tags { get; set; } = [];
 
-    public string AppName => Name.Trim() is { Length: > 0 } n ? n : Source.ShortName;
+    public string AppName => Name.Trim() is { Length: > 0 } n ? n : AlreadyInstalled && ProgramName.Length > 0 ? ProgramName : Source.ShortName;
 
     /// <summary>itch.io downloads go through its website, so only an installed copy can be tracked (A-03).</summary>
     public bool InstalledOnly => Source.Source == "itch";
@@ -97,6 +100,40 @@ public sealed class AddPlan
 
     /// <summary>The file is run as a setup, which picks its own folder, instead of being put in <see cref="Folder"/> (X-36).</summary>
     public bool IsSetup => (CanBeEither ? RunSetup : null) ?? SetupFiles.ByName(File?.Name) ?? false;
+
+    /// <summary>The answer to <see cref="NameQuestion"/>: give the file each new version's name, or not. Null when it wasn't asked; the first update asks then.</summary>
+    public bool? RenameFile { get; set; }
+
+    /// <summary>
+    /// X-63: what to ask about the file's name after an update, or null when there is nothing to ask: the app isn't
+    /// one .exe, its name has no version in it, or the release doesn't clearly have a new .exe for it.
+    /// </summary>
+    public RenameQuestion? NameQuestion()
+    {
+        if (AlreadyInstalled)
+        {
+            return NewProgram() is ReleaseAsset newest ? RenameQuestion.For(AppName, AppEntry.Expand(InstalledAt), newest.Name) : null;
+        }
+
+        return File is ReleaseAsset chosen && !IsSetup && InPlace.IsProgram(chosen.Name)
+            ? RenameQuestion.For(AppName, Path.Combine(AppEntry.Expand(Folder), chosen.Name)) : null;
+    }
+
+    /// <summary>The release's file that would replace the installed program, when that is clear.</summary>
+    internal ReleaseAsset? NewProgram()
+    {
+        if (!AlreadyInstalled || InstalledOnly || Release.Latest is null || IsFolder || !InstalledAt.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var app = new AppEntry { Name = AppName, Exe = InstalledAt, Update = [ExeInstaller.Method] };
+        app.Source = Source.Source;
+        return InPlace.NewFile(app, Release.Latest.Assets) is ReleaseAsset file && !InPlace.IsInstalled(app.ExpandedExe, Windows.Value) ? file : null;
+    }
+
+    /// <summary>What Windows lists as installed, read when it is needed.</summary>
+    internal Lazy<IReadOnlyList<InstalledProgram>> Windows { get; init; } = new(() => []);
 
     /// <summary>The entry this installs the program of, when the list has it already without one (X-54); null adds a new entry.</summary>
     public AppEntry? Replaces { get; init; }

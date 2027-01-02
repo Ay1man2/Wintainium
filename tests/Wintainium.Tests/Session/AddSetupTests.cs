@@ -151,7 +151,7 @@ public sealed class AddSetupTests : IDisposable
     {
         await AddAsync("Prism-12.0.0-portable.exe");
         Assert.Empty(rig.Prompts.Asked);
-        Assert.Equal(["download", "page"], Assert.Single(list.Entries).Update);
+        Assert.Equal(["replace", "page"], Assert.Single(list.Entries).Update);
     }
 
     [Theory]

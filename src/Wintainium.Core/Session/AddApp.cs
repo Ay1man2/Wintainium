@@ -141,7 +141,7 @@ public sealed partial class AddApp
     public async Task<AddPlan> PlanAsync(AddSource source, bool prerelease = false, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return new AddPlan(source, installRoot, await LookUpAsync(source, prerelease, cancel).ConfigureAwait(false));
+        return new AddPlan(source, installRoot, await LookUpAsync(source, prerelease, cancel).ConfigureAwait(false)) { Windows = new(() => ctx.Installed?.Apps() ?? []) };
     }
 
     /// <summary>A plan for a known app, with what is known about its file and program.</summary>
@@ -221,6 +221,19 @@ public sealed partial class AddApp
             || (s.Api.Length > 0 && s.Api.Equals(e.Api, StringComparison.OrdinalIgnoreCase))))?.Name;
     }
 
+    /// <summary>The name of the program picked as already installed, or "" (X-61). Reads the file, so not for the window's thread.</summary>
+    public string ProgramNameOf(AddPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return plan.AlreadyInstalled && plan.InstalledAt.Length > 0 && !plan.IsFolder ? NameIn(plan.InstalledAt, plan) : "";
+    }
+
+    private string NameIn(string exe, AddPlan plan)
+    {
+        string path = AppEntry.Expand(exe);
+        return ProgramName.From(path, ctx.Probe.Probe(path), plan.Source.ShortName);
+    }
+
     /// <summary>
     /// Does what the plan says, then saves the new entry. Returns the entry, or null when nothing was
     /// added; whatever it had installed is then taken away again (X-16).
@@ -237,6 +250,7 @@ public sealed partial class AddApp
         }
 
         installed = null;
+        plan.ProgramName = ProgramNameOf(plan);
         AppEntry def = NewEntry(plan.Source, plan.AppName, plan.Prerelease);
         def.Tags = plan.Tags;
         bool itch = plan.Source.Source == "itch";
@@ -259,7 +273,9 @@ public sealed partial class AddApp
             else
             {
                 def.Exe = plan.InstalledAt;
-                def.Update = ["download", "page"];
+                // without a clear new .exe it only downloads
+                def.Update = [plan.NewProgram() is null ? "download" : ExeInstaller.Method, "page"];
+                SaveName(def, plan);
             }
 
             if (!ok)
@@ -269,6 +285,13 @@ public sealed partial class AddApp
             }
 
             cancel.ThrowIfCancellationRequested();
+            if (!plan.AlreadyInstalled && plan.Name.Trim().Length == 0 && def.InstalledTag.Length == 0
+                && NameIn(def.Launch.Length > 0 ? def.Launch : def.Exe, plan) is { Length: > 0 } own && !list.Contains(own))
+            {
+                // only known now that the program is here; a name another app in the list has isn't taken
+                def.Name = own;
+            }
+
             if (plan.Replaces is AppEntry entry)
             {
                 SaveInstalled(entry, def);
@@ -343,6 +366,15 @@ public sealed partial class AddApp
         }
 
         return def;
+    }
+
+    /// <summary>Keeps the answer about the file's name when it was asked; otherwise the first update asks (X-63).</summary>
+    private static void SaveName(AppEntry def, AddPlan plan)
+    {
+        if (plan.RenameFile is bool rename && plan.NameQuestion() is not null)
+        {
+            def.RenameFile = rename;
+        }
     }
 
     /// <summary>A-05: an installed mod or data pack, tracked by release.</summary>
@@ -489,10 +521,11 @@ public sealed partial class AddApp
             string copy = Path.Combine(dir, Path.GetFileName(file));
             Writing(copy);
             File.Copy(file, copy, overwrite: true);
-            // an entry of the list that replaces its .exe goes on doing that (X-62)
+            // an entry of the list goes on updating the way it did (X-62)
             bool replaces = copy.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                && plan.Replaces?.Update.Contains(ExeInstaller.Method, StringComparer.OrdinalIgnoreCase) == true;
+                && plan.Replaces?.Update.Contains(ExeInstaller.Method, StringComparer.OrdinalIgnoreCase) != false;
             method = replaces ? ExeInstaller.Method : "download";
+            SaveName(def, plan);
         }
 
         log.Write($"  Installed into {dir}", LogColor.Green);

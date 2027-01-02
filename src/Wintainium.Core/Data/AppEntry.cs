@@ -109,6 +109,23 @@ public sealed class AppEntry
         }
     }
 
+    /// <summary>The user paused this app's updates. Older versions ignore the field; it is left out when they aren't paused.</summary>
+    public bool Paused
+    {
+        get => Json.IsTruthy("paused");
+        set
+        {
+            if (value)
+            {
+                SetBool("paused", true);
+            }
+            else
+            {
+                Json.RemoveField("paused");
+            }
+        }
+    }
+
     /// <summary>The user's own tags. Older versions ignore the field; it is left out when there are none.</summary>
     public IReadOnlyList<string> Tags
     {

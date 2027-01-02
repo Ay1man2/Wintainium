@@ -34,6 +34,7 @@ public static class StatusEngine
         [Statuses.CantTrack] = 3,
         [Statuses.UpToDate] = 4,
         [Statuses.Skipped] = 4,
+        [Statuses.Paused] = 4,
         [Statuses.NoWindowsFile] = 4,
         [Statuses.Checking] = 4,
     };
@@ -44,8 +45,8 @@ public static class StatusEngine
     /// <summary>Where Wintainium itself runs from, so its own row shows its own version.</summary>
     public sealed record SelfInfo(string AppFolder, string Version);
 
-    /// <summary>Builds one row. <paramref name="lookup"/> is null for manual apps.</summary>
-    public static AppRow BuildRow(AppEntry app, LookupResult? lookup, ExeInfo exe, int defaultGraceDays, bool goldSelf, SelfInfo? self = null)
+    /// <summary>Builds one row. <paramref name="lookup"/> is null for manual apps. Without <paramref name="windows"/> the ways to update are the entry's own.</summary>
+    public static AppRow BuildRow(AppEntry app, LookupResult? lookup, ExeInfo exe, int defaultGraceDays, bool goldSelf, SelfInfo? self = null, Func<IReadOnlyList<InstalledProgram>>? windows = null)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(exe);
@@ -143,7 +144,7 @@ public static class StatusEngine
             status = Statuses.NoWindowsFile;
         }
 
-        IReadOnlyList<string> methods = app.Update;
+        IReadOnlyList<string> methods = exe.Exists && latest is not null && windows is not null ? InPlace.Methods(app, latest.Assets, windows) : app.Update;
         string installed = installedVer.Length > 0 ? installedVer
             : app.HasInstalledTag ? app.InstalledTag
             : exe.Exists && exe.LastWriteUtc is DateTime lw ? lw.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
@@ -153,10 +154,26 @@ public static class StatusEngine
             new VersionText.InstalledSide(installedVer, app.HasInstalledTag ? app.InstalledTag : "", exe.Exists ? exe.LastWriteUtc?.ToLocalTime() : null),
             latest is null ? null : new VersionText.LatestSide(latest.Tag, latest.Date?.ToLocalTime(), stale is not null),
             status);
+        // after the cells: they show what is new as if nothing was paused. A problem still shows as one.
+        string beforePause = status;
+        if (app.Paused && status is (Statuses.Update or Statuses.UpToDate or Statuses.Skipped or Statuses.NoWindowsFile))
+        {
+            status = Statuses.Paused;
+        }
+
         return new AppRow
         {
             Entry = app,
             Status = status,
+            StatusBeforePause = beforePause,
+            PausedTip = status != Statuses.Paused ? ""
+                : beforePause switch
+                {
+                    Statuses.Update or Statuses.Skipped => $"{latest!.Tag} is out, but updates of this app are paused.",
+                    Statuses.NoWindowsFile => "Updates of this app are paused. Its latest release has no Windows file.",
+                    _ => "Updates of this app are paused.",
+                }
+                    + " To get them again, right-click it and choose Resume updates.",
             Installed = installed,
             Latest = latest is null ? "" : latest.Tag + (stale is not null ? " (cached)" : ""),
             LatestTag = latest?.Tag ?? "",

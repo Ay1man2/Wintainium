@@ -1,0 +1,22 @@
+<UserControl x:Class="Wintainium.App.Ui.FileNameChoice"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock x:Name="Head" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <!-- 2 less at the sides for the focus borders, so they line up with the text -->
+    <RadioButton x:Name="Keep" Style="{StaticResource BoxOption}" Margin="-2,0,-2,6" Padding="14,9" HorizontalContentAlignment="Left" GroupName="FileName"
+                 Checked="Choice_Checked">
+      <StackPanel>
+        <TextBlock x:Name="KeepText" TextWrapping="Wrap"/>
+        <TextBlock x:Name="KeepNote" FontSize="12" FontWeight="Normal" Opacity="0.85" TextWrapping="Wrap" Margin="0,2,0,0"/>
+      </StackPanel>
+    </RadioButton>
+    <RadioButton x:Name="Rename" Style="{StaticResource BoxOption}" Margin="-2,0" Padding="14,9" HorizontalContentAlignment="Left" GroupName="FileName"
+                 Checked="Choice_Checked">
+      <StackPanel>
+        <TextBlock x:Name="RenameText" TextWrapping="Wrap"/>
+        <TextBlock x:Name="RenameNote" FontSize="12" FontWeight="Normal" Opacity="0.85" TextWrapping="Wrap" Margin="0,2,0,0"/>
+      </StackPanel>
+    </RadioButton>
+  </StackPanel>
+</UserControl>
